@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
+import { ChallengeSharePanel } from '@/components/class/ChallengeSharePanel';
 import type {
   Difficulty,
   LanguageCode,
@@ -872,6 +873,17 @@ function TeacherChallengesContent() {
           })}
         </div>
       )}
+
+      {/* P2.2 CROSS-TEACHER CHALLENGE SHARING */}
+      <ChallengeSharePanel
+        challenges={challenges.map((c) => ({
+          id: c.id,
+          title: c.title,
+          language: c.language,
+          difficulty: c.difficulty,
+        }))}
+        onAccepted={() => void loadClassData()}
+      />
 
       {/* CREATE / EDIT CHALLENGE MODAL */}
       {editorOpen && (
