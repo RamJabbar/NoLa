@@ -1,0 +1,596 @@
+import http from 'node:http';
+import next from 'next';
+import { Server as SocketIOServer, type Socket } from 'socket.io';
+import {
+  parseCookieHeader,
+  STUDENT_COOKIE_NAME,
+  TEACHER_COOKIE_NAME,
+  verifySessionToken,
+} from './src/lib/auth';
+import { closeDb, getDb } from './src/lib/db';
+import { generateId, normalizeClassCode, sanitizeBoardElements } from './src/lib/security';
+import type {
+  ActiveQuizState,
+  AttendanceRecord,
+  BoardElement,
+  ClientToServerEvents,
+  EditAccessRequest,
+  QuizQuestion,
+  ServerToClientEvents,
+  StudentSessionUser,
+  TeacherSessionUser,
+} from './src/types';
+
+interface SocketData {
+  teacher: TeacherSessionUser | null;
+  student: StudentSessionUser | null;
+  joinedSessions: Set<string>;
+}
+
+type NoLaIO = SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
+type NoLaSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
+
+const globalForIo = globalThis as unknown as {
+  __nolaIo?: NoLaIO;
+};
+
+interface SessionRow {
+  id: string;
+  class_id: string;
+  title: string;
+  board_state_json: string;
+  active_quiz_json: string | null;
+  edit_lock_student_id: string | null;
+  edit_requests_json: string;
+  is_active: number;
+  updated_at: string;
+  teacher_id: string;
+  class_code: string;
+}
+
+function sessionRoom(sessionId: string): string {
+  return `session:${sessionId}`;
+}
+
+function classRoom(classId: string): string {
+  return `class:${classId}`;
+}
+
+function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function getSessionWithClass(sessionId?: string, classCode?: string): SessionRow | null {
+  const db = getDb();
+  if (sessionId) {
+    const row = db
+      .prepare(
+        `SELECT s.id, s.class_id, s.title, s.board_state_json, s.active_quiz_json,
+                s.edit_lock_student_id, s.edit_requests_json, s.is_active, s.updated_at,
+                c.teacher_id, c.class_code
+         FROM sessions s
+         JOIN classes c ON c.id = s.class_id
+         WHERE s.id = ?`
+      )
+      .get(sessionId) as SessionRow | undefined;
+    if (row) return row;
+  }
+
+  if (classCode) {
+    const code = normalizeClassCode(classCode);
+    if (code) {
+      const row = db
+        .prepare(
+          `SELECT s.id, s.class_id, s.title, s.board_state_json, s.active_quiz_json,
+                  s.edit_lock_student_id, s.edit_requests_json, s.is_active, s.updated_at,
+                  c.teacher_id, c.class_code
+           FROM sessions s
+           JOIN classes c ON c.id = s.class_id
+           WHERE c.class_code = ? COLLATE NOCASE
+           ORDER BY s.is_active DESC, s.started_at DESC
+           LIMIT 1`
+        )
+        .get(code) as SessionRow | undefined;
+      if (row) return row;
+    }
+  }
+
+  return null;
+}
+
+function listSessionAttendance(sessionId: string): AttendanceRecord[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT a.id, a.session_id, a.student_id, st.nickname, a.status, a.joined_at, a.updated_at
+       FROM attendance a
+       JOIN students st ON st.id = a.student_id
+       WHERE a.session_id = ?
+       ORDER BY a.joined_at ASC`
+    )
+    .all(sessionId) as Array<{
+    id: string;
+    session_id: string;
+    student_id: string;
+    nickname: string;
+    status: 'present' | 'absent';
+    joined_at: string;
+    updated_at: string;
+  }>;
+
+  return rows.map((r) => ({
+    id: r.id,
+    sessionId: r.session_id,
+    studentId: r.student_id,
+    nickname: r.nickname,
+    status: r.status,
+    joinedAt: r.joined_at,
+    updatedAt: r.updated_at,
+  }));
+}
+
+function isTeacherOwner(socket: NoLaSocket, session: SessionRow): boolean {
+  return Boolean(socket.data.teacher && socket.data.teacher.id === session.teacher_id);
+}
+
+function sanitizeActiveQuizForSocket(
+  quiz: ActiveQuizState | null,
+  includeAnswers: boolean
+): ActiveQuizState | null {
+  if (!quiz) return null;
+  if (includeAnswers || !quiz.isOpen) return quiz;
+  return {
+    ...quiz,
+    questions: quiz.questions.map((q) => {
+      const { correctAnswer: _hidden, ...rest } = q;
+      return rest as unknown as QuizQuestion;
+    }),
+  };
+}
+
+function attachSocketHandlers(io: NoLaIO): void {
+  io.use((socket, nextMiddleware) => {
+    const cookies = parseCookieHeader(socket.handshake.headers.cookie);
+    const teacherToken = verifySessionToken(cookies[TEACHER_COOKIE_NAME]);
+    const studentToken = verifySessionToken(cookies[STUDENT_COOKIE_NAME]);
+
+    socket.data.teacher = teacherToken?.role === 'teacher' ? teacherToken : null;
+    socket.data.student = studentToken?.role === 'student' ? studentToken : null;
+    socket.data.joinedSessions = new Set<string>();
+    nextMiddleware();
+  });
+
+  io.on('connection', (socket: NoLaSocket) => {
+    socket.on('join_session', (payload) => {
+      try {
+        const session = getSessionWithClass(payload?.sessionId, payload?.classCode);
+        if (!session) {
+          socket.emit('error_message', {
+            code: 'SESSION_NOT_FOUND',
+            message: 'Sesi kelas tidak ditemukan.',
+          });
+          return;
+        }
+
+        const room = sessionRoom(session.id);
+        void socket.join(room);
+        void socket.join(classRoom(session.class_id));
+        socket.data.joinedSessions.add(session.id);
+
+        const db = getDb();
+        const now = new Date().toISOString();
+
+        if (payload.role === 'student') {
+          const studentId = socket.data.student?.id ?? payload.studentId;
+          if (studentId) {
+            const studentRow = db
+              .prepare('SELECT id, class_id, nickname FROM students WHERE id = ? AND class_id = ?')
+              .get(studentId, session.class_id) as
+              | { id: string; class_id: string; nickname: string }
+              | undefined;
+
+            if (studentRow) {
+              // Auto-mark student present on joining session
+              db.prepare(
+                `INSERT INTO attendance (id, session_id, student_id, status, joined_at, updated_at)
+                 VALUES (?, ?, ?, 'present', ?, ?)
+                 ON CONFLICT(session_id, student_id)
+                 DO UPDATE SET status = 'present', updated_at = excluded.updated_at`
+              ).run(generateId('att'), session.id, studentRow.id, now, now);
+            }
+          }
+        }
+
+        const attendance = listSessionAttendance(session.id);
+        const elements = safeJsonParse<BoardElement[]>(session.board_state_json, []);
+        const rawActiveQuiz = safeJsonParse<ActiveQuizState | null>(session.active_quiz_json, null);
+        const activeQuiz = sanitizeActiveQuizForSocket(
+          rawActiveQuiz,
+          isTeacherOwner(socket, session)
+        );
+        const editRequests = safeJsonParse<EditAccessRequest[]>(session.edit_requests_json, []);
+
+        socket.emit('session_state', {
+          sessionId: session.id,
+          elements,
+          attendance,
+          activeQuiz,
+          editLockStudentId: session.edit_lock_student_id,
+          editRequests,
+        });
+
+        io.to(room).emit('attendance_state', {
+          sessionId: session.id,
+          attendance,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] join_session error:', err);
+        socket.emit('error_message', {
+          code: 'JOIN_FAILED',
+          message: 'Gagal bergabung ke sesi kelas.',
+        });
+      }
+    });
+
+    socket.on('leave_session', (payload) => {
+      if (!payload?.sessionId) return;
+      void socket.leave(sessionRoom(payload.sessionId));
+      socket.data.joinedSessions.delete(payload.sessionId);
+    });
+
+    socket.on('board_update', (payload) => {
+      try {
+        if (!payload?.sessionId) return;
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session) {
+          socket.emit('error_message', {
+            code: 'SESSION_NOT_FOUND',
+            message: 'Sesi tidak ditemukan.',
+          });
+          return;
+        }
+
+        let authorized = false;
+        let actorRole: 'teacher' | 'student' = payload.actorRole === 'student' ? 'student' : 'teacher';
+        let actorId = payload.actorId ?? '';
+
+        if (actorRole === 'teacher') {
+          if (isTeacherOwner(socket, session)) {
+            authorized = true;
+            actorId = socket.data.teacher!.id;
+          }
+        } else {
+          const verifiedStudentId = socket.data.student?.id;
+          if (
+            verifiedStudentId &&
+            session.edit_lock_student_id &&
+            session.edit_lock_student_id === verifiedStudentId
+          ) {
+            authorized = true;
+            actorId = verifiedStudentId;
+          }
+        }
+
+        if (!authorized) {
+          socket.emit('error_message', {
+            code: 'EDIT_NOT_AUTHORIZED',
+            message: 'Anda tidak memiliki izin edit untuk papan tulis sesi ini.',
+          });
+          return;
+        }
+
+        const sanitizedElements = sanitizeBoardElements(payload.elements);
+        const updatedAt = new Date().toISOString();
+        const db = getDb();
+
+        db.prepare(
+          'UPDATE sessions SET board_state_json = ?, updated_at = ? WHERE id = ?'
+        ).run(JSON.stringify(sanitizedElements), updatedAt, session.id);
+
+        io.to(sessionRoom(session.id)).emit('board_state', {
+          sessionId: session.id,
+          elements: sanitizedElements,
+          updatedAt,
+          actorRole,
+          actorId,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] board_update error:', err);
+        socket.emit('error_message', {
+          code: 'BOARD_UPDATE_FAILED',
+          message: 'Gagal menyimpan pembaruan papan tulis.',
+        });
+      }
+    });
+
+    socket.on('attendance_update', (payload) => {
+      try {
+        if (!payload?.sessionId || !payload?.studentId) return;
+        if (payload.status !== 'present' && payload.status !== 'absent') return;
+
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session || !isTeacherOwner(socket, session)) {
+          socket.emit('error_message', {
+            code: 'FORBIDDEN',
+            message: 'Hanya guru kelas yang dapat mengubah absensi.',
+          });
+          return;
+        }
+
+        const db = getDb();
+        const studentExists = db
+          .prepare('SELECT id FROM students WHERE id = ? AND class_id = ?')
+          .get(payload.studentId, session.class_id);
+        if (!studentExists) {
+          socket.emit('error_message', {
+            code: 'STUDENT_NOT_FOUND',
+            message: 'Siswa tidak terdaftar di kelas ini.',
+          });
+          return;
+        }
+
+        const now = new Date().toISOString();
+        db.prepare(
+          `INSERT INTO attendance (id, session_id, student_id, status, joined_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(session_id, student_id)
+           DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`
+        ).run(generateId('att'), session.id, payload.studentId, payload.status, now, now);
+
+        const attendance = listSessionAttendance(session.id);
+        io.to(sessionRoom(session.id)).emit('attendance_state', {
+          sessionId: session.id,
+          attendance,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] attendance_update error:', err);
+      }
+    });
+
+    socket.on('quiz_update', (payload) => {
+      try {
+        if (!payload?.sessionId) return;
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session || !isTeacherOwner(socket, session)) {
+          socket.emit('error_message', {
+            code: 'FORBIDDEN',
+            message: 'Hanya guru kelas yang dapat mengontrol kuis langsung.',
+          });
+          return;
+        }
+
+        const db = getDb();
+        const now = new Date().toISOString();
+        const serializedQuiz = payload.quiz ? JSON.stringify(payload.quiz) : null;
+
+        db.prepare(
+          'UPDATE sessions SET active_quiz_json = ?, updated_at = ? WHERE id = ?'
+        ).run(serializedQuiz, now, session.id);
+
+        const broadcastQuiz = sanitizeActiveQuizForSocket(payload.quiz ?? null, false);
+
+        io.to(sessionRoom(session.id)).emit('quiz_state', {
+          sessionId: session.id,
+          quiz: broadcastQuiz,
+          stats: payload.stats ?? null,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] quiz_update error:', err);
+      }
+    });
+
+    socket.on('wheel_result', (payload) => {
+      try {
+        if (!payload?.sessionId || !payload?.result) return;
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session || !isTeacherOwner(socket, session)) {
+          socket.emit('error_message', {
+            code: 'FORBIDDEN',
+            message: 'Hanya guru kelas yang dapat menyiarkan hasil roda undian.',
+          });
+          return;
+        }
+
+        io.to(sessionRoom(session.id)).emit('wheel_result', {
+          sessionId: session.id,
+          result: payload.result,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] wheel_result error:', err);
+      }
+    });
+
+    // P2: Student requests temporary edit access (at most 1 lock holder at a time)
+    socket.on('edit_access_request', (payload) => {
+      try {
+        if (!payload?.sessionId) return;
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session) return;
+
+        const studentSession = socket.data.student;
+        if (!studentSession || studentSession.classId !== session.class_id) {
+          socket.emit('error_message', {
+            code: 'FORBIDDEN',
+            message: 'Masuk sebagai siswa kelas ini untuk meminta izin edit.',
+          });
+          return;
+        }
+
+        const requests = safeJsonParse<EditAccessRequest[]>(session.edit_requests_json, []);
+        const alreadyHolder = session.edit_lock_student_id === studentSession.id;
+        const alreadyRequested = requests.some((r) => r.studentId === studentSession.id);
+
+        if (!alreadyHolder && !alreadyRequested) {
+          requests.push({
+            studentId: studentSession.id,
+            nickname: studentSession.nickname,
+            requestedAt: new Date().toISOString(),
+          });
+
+          const db = getDb();
+          db.prepare(
+            'UPDATE sessions SET edit_requests_json = ?, updated_at = ? WHERE id = ?'
+          ).run(JSON.stringify(requests), new Date().toISOString(), session.id);
+        }
+
+        io.to(sessionRoom(session.id)).emit('edit_access_state', {
+          sessionId: session.id,
+          editLockStudentId: session.edit_lock_student_id,
+          editRequests: requests,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] edit_access_request error:', err);
+      }
+    });
+
+    // P2: Teacher grants single exclusive edit lock to one student at a time
+    socket.on('edit_access_grant', (payload) => {
+      try {
+        if (!payload?.sessionId || !payload?.studentId) return;
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session || !isTeacherOwner(socket, session)) {
+          socket.emit('error_message', {
+            code: 'FORBIDDEN',
+            message: 'Hanya guru yang dapat memberikan izin edit papan.',
+          });
+          return;
+        }
+
+        const db = getDb();
+        const studentExists = db
+          .prepare('SELECT id FROM students WHERE id = ? AND class_id = ?')
+          .get(payload.studentId, session.class_id);
+        if (!studentExists) return;
+
+        const remainingRequests = safeJsonParse<EditAccessRequest[]>(
+          session.edit_requests_json,
+          []
+        ).filter((r) => r.studentId !== payload.studentId);
+
+        db.prepare(
+          'UPDATE sessions SET edit_lock_student_id = ?, edit_requests_json = ?, updated_at = ? WHERE id = ?'
+        ).run(
+          payload.studentId,
+          JSON.stringify(remainingRequests),
+          new Date().toISOString(),
+          session.id
+        );
+
+        io.to(sessionRoom(session.id)).emit('edit_access_state', {
+          sessionId: session.id,
+          editLockStudentId: payload.studentId,
+          editRequests: remainingRequests,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] edit_access_grant error:', err);
+      }
+    });
+
+    // P2: Teacher revokes edit lock (or denies request), or lock-holding student releases lock
+    socket.on('edit_access_revoke', (payload) => {
+      try {
+        if (!payload?.sessionId) return;
+        const session = getSessionWithClass(payload.sessionId);
+        if (!session) return;
+
+        const isOwner = isTeacherOwner(socket, session);
+        const isSelfRelease =
+          Boolean(socket.data.student?.id) &&
+          socket.data.student?.id === session.edit_lock_student_id &&
+          (!payload.studentId || payload.studentId === socket.data.student?.id);
+
+        if (!isOwner && !isSelfRelease) {
+          socket.emit('error_message', {
+            code: 'FORBIDDEN',
+            message: 'Tidak diizinkan mencabut izin edit.',
+          });
+          return;
+        }
+
+        const requests = safeJsonParse<EditAccessRequest[]>(session.edit_requests_json, []);
+        const nextRequests = payload.studentId
+          ? requests.filter((r) => r.studentId !== payload.studentId)
+          : requests;
+
+        const nextLock =
+          !payload.studentId || session.edit_lock_student_id === payload.studentId
+            ? null
+            : session.edit_lock_student_id;
+
+        const db = getDb();
+        db.prepare(
+          'UPDATE sessions SET edit_lock_student_id = ?, edit_requests_json = ?, updated_at = ? WHERE id = ?'
+        ).run(nextLock, JSON.stringify(nextRequests), new Date().toISOString(), session.id);
+
+        io.to(sessionRoom(session.id)).emit('edit_access_state', {
+          sessionId: session.id,
+          editLockStudentId: nextLock,
+          editRequests: nextRequests,
+        });
+      } catch (err) {
+        console.error('[NoLa Socket] edit_access_revoke error:', err);
+      }
+    });
+  });
+}
+
+async function startServer(): Promise<void> {
+  const dev = process.env.NODE_ENV !== 'production';
+  const hostname = process.env.HOSTNAME || '0.0.0.0';
+  const port = Number.parseInt(process.env.PORT || '3000', 10);
+
+  // Initialize SQLite schema & idempotent demo seed on startup
+  getDb();
+
+  const nextApp = next({ dev, hostname, port });
+  const handle = nextApp.getRequestHandler();
+
+  await nextApp.prepare();
+
+  const httpServer = http.createServer((req, res) => {
+    void handle(req, res);
+  });
+
+  const io: NoLaIO = new SocketIOServer(httpServer, {
+    path: '/socket.io',
+    addTrailingSlash: false,
+    transports: ['websocket', 'polling'],
+    // Keep Next.js dev HMR WebSocket upgrades working alongside Socket.IO
+    destroyUpgrade: false,
+  });
+
+  globalForIo.__nolaIo = io;
+  attachSocketHandlers(io);
+
+  httpServer.listen(port, hostname, () => {
+    console.log(`[NoLa] Server ready on http://localhost:${port} (env: ${dev ? 'development' : 'production'})`);
+  });
+
+  const shutdown = (signal: string) => {
+    console.log(`[NoLa] Received ${signal}, shutting down cleanly...`);
+    const forceTimer = setTimeout(() => {
+      closeDb();
+      process.exit(0);
+    }, 1500);
+    forceTimer.unref();
+
+    io.close(() => {
+      httpServer.close(() => {
+        clearTimeout(forceTimer);
+        closeDb();
+        process.exit(0);
+      });
+      httpServer.closeAllConnections?.();
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+void startServer();
