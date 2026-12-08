@@ -1,0 +1,848 @@
+'use client';
+
+import type { BoardElement } from '@/types';
+
+const FONT_FAMILY =
+  "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+
+const TYPE_LABELS: Record<BoardElement['type'], string> = {
+  text: 'Catatan',
+  concept_map: 'Peta Konsep',
+  list: 'Daftar / Kosakata',
+  table: 'Tabel',
+  translation: 'Terjemahan',
+  groups: 'Kelompok',
+};
+
+const TYPE_DEFAULTS: Record<BoardElement['type'], { bg: string; border: string; badge: string }> = {
+  text: { bg: '#fefce8', border: '#d97706', badge: '#92400e' },
+  concept_map: { bg: '#f0f9ff', border: '#0284c7', badge: '#075985' },
+  list: { bg: '#f0fdf4', border: '#16a34a', badge: '#166534' },
+  table: { bg: '#ffffff', border: '#0f766e', badge: '#115e59' },
+  translation: { bg: '#f5f3ff', border: '#7c3aed', badge: '#5b21b6' },
+  groups: { bg: '#eff6ff', border: '#2563eb', badge: '#1e40af' },
+};
+
+function sanitizeFilename(title: string): string {
+  const base = (title || 'nola-board')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return base || 'nola-board';
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const paragraphs = text.replace(/\r/g, '').split('\n');
+  const lines: string[] = [];
+
+  for (const para of paragraphs) {
+    if (!para.trim()) {
+      lines.push('');
+      continue;
+    }
+    const words = para.split(/\s+/);
+    let current = '';
+
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        // Handle extra-long single tokens gracefully
+        if (ctx.measureText(word).width > maxWidth) {
+          let chunk = '';
+          for (const ch of word) {
+            if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          current = chunk;
+        } else {
+          current = word;
+        }
+      }
+    }
+    if (current) lines.push(current);
+  }
+
+  return lines.length > 0 ? lines : [''];
+}
+
+interface ParsedConceptNode {
+  label: string;
+  description?: string;
+}
+
+function extractConceptMap(content: Record<string, unknown>): {
+  center: string;
+  nodes: ParsedConceptNode[];
+} {
+  const center =
+    typeof content.center === 'string' && content.center.trim()
+      ? content.center.trim()
+      : 'Topik Utama';
+  const rawNodes = Array.isArray(content.nodes) ? content.nodes : [];
+  const nodes: ParsedConceptNode[] = rawNodes.map((n) => {
+    if (typeof n === 'string') return { label: n };
+    if (n && typeof n === 'object') {
+      const obj = n as Record<string, unknown>;
+      return {
+        label: typeof obj.label === 'string' ? obj.label : String(obj.text ?? ''),
+        description:
+          typeof obj.description === 'string' && obj.description.trim()
+            ? obj.description.trim()
+            : undefined,
+      };
+    }
+    return { label: '' };
+  }).filter((n) => n.label.length > 0);
+  return { center, nodes };
+}
+
+interface ParsedListItem {
+  text: string;
+  article?: string;
+  translation?: string;
+  example?: string;
+}
+
+function extractListItems(content: Record<string, unknown>): {
+  ordered: boolean;
+  items: ParsedListItem[];
+} {
+  const ordered = Boolean(content.ordered);
+  const rawItems = Array.isArray(content.items) ? content.items : [];
+  const items: ParsedListItem[] = rawItems.map((it) => {
+    if (typeof it === 'string') return { text: it };
+    if (it && typeof it === 'object') {
+      const obj = it as Record<string, unknown>;
+      return {
+        text: typeof obj.text === 'string' ? obj.text : String(obj.word ?? ''),
+        article: typeof obj.article === 'string' ? obj.article : undefined,
+        translation: typeof obj.translation === 'string' ? obj.translation : undefined,
+        example: typeof obj.example === 'string' ? obj.example : undefined,
+      };
+    }
+    return { text: '' };
+  }).filter((it) => it.text.length > 0);
+  return { ordered, items };
+}
+
+function extractTable(content: Record<string, unknown>): {
+  headers: string[];
+  rows: string[][];
+} {
+  const headers = Array.isArray(content.headers)
+    ? content.headers.map((h) => String(h ?? ''))
+    : [];
+  const rows = Array.isArray(content.rows)
+    ? content.rows
+        .filter((r) => Array.isArray(r))
+        .map((r) => (r as unknown[]).map((c) => String(c ?? '')))
+    : [];
+  return { headers, rows };
+}
+
+function extractTranslation(content: Record<string, unknown>): {
+  sourceLang: string;
+  targetLang: string;
+  sourceText: string;
+  translatedText: string;
+  englishText?: string;
+} {
+  return {
+    sourceLang: String(content.sourceLanguage ?? '').toUpperCase() || 'SRC',
+    targetLang: String(content.targetLanguage ?? '').toUpperCase() || 'TGT',
+    sourceText: String(content.sourceText ?? content.originalText ?? ''),
+    translatedText: String(content.translatedText ?? content.text ?? ''),
+    englishText:
+      typeof content.englishText === 'string' && content.englishText.trim()
+        ? content.englishText.trim()
+        : undefined,
+  };
+}
+
+function extractGroups(content: Record<string, unknown>): Array<{
+  name: string;
+  members: string[];
+}> {
+  const rawGroups = Array.isArray(content.groups) ? content.groups : [];
+  return rawGroups
+    .filter((g) => g && typeof g === 'object')
+    .map((g, idx) => {
+      const obj = g as Record<string, unknown>;
+      const name = typeof obj.name === 'string' && obj.name ? obj.name : `Kelompok ${idx + 1}`;
+      const rawMembers = Array.isArray(obj.members) ? obj.members : [];
+      const members = rawMembers
+        .map((m) => {
+          if (typeof m === 'string') return m;
+          if (m && typeof m === 'object') {
+            const mo = m as Record<string, unknown>;
+            return typeof mo.nickname === 'string' ? mo.nickname : String(mo.name ?? '');
+          }
+          return '';
+        })
+        .filter(Boolean);
+      return { name, members };
+    });
+}
+
+/**
+ * Estimates required rendered height for a board element so exported cards never clip text.
+ */
+function measureElementHeight(
+  ctx: CanvasRenderingContext2D,
+  el: BoardElement
+): number {
+  const innerWidth = Math.max(180, el.width - 32);
+  const headerH = 54;
+  let bodyH = 40;
+
+  ctx.font = `14px ${FONT_FAMILY}`;
+
+  switch (el.type) {
+    case 'text': {
+      const text = String(el.content.text ?? el.content.body ?? '');
+      const lines = wrapLines(ctx, text, innerWidth);
+      bodyH = lines.length * 21 + 16;
+      break;
+    }
+    case 'concept_map': {
+      const { nodes } = extractConceptMap(el.content);
+      const cols = nodes.length >= 2 ? 2 : 1;
+      const rows = Math.ceil(Math.max(1, nodes.length) / cols);
+      bodyH = 52 + rows * 68 + 16;
+      break;
+    }
+    case 'list': {
+      const { items } = extractListItems(el.content);
+      bodyH = Math.max(40, items.reduce((acc, item) => {
+        const extra = (item.translation ? 16 : 0) + (item.example ? 16 : 0);
+        return acc + 26 + extra;
+      }, 12));
+      break;
+    }
+    case 'table': {
+      const { headers, rows } = extractTable(el.content);
+      const rowCount = (headers.length > 0 ? 1 : 0) + rows.length;
+      bodyH = Math.max(60, rowCount * 32 + 16);
+      break;
+    }
+    case 'translation': {
+      const tr = extractTranslation(el.content);
+      const srcLines = tr.sourceText ? wrapLines(ctx, tr.sourceText, innerWidth - 16) : [];
+      const dstLines = wrapLines(ctx, tr.translatedText, innerWidth - 16);
+      const enLines = tr.englishText ? wrapLines(ctx, tr.englishText, innerWidth - 16) : [];
+      bodyH =
+        34 +
+        (srcLines.length > 0 ? srcLines.length * 19 + 18 : 0) +
+        dstLines.length * 21 +
+        18 +
+        (enLines.length > 0 ? enLines.length * 18 + 12 : 0);
+      break;
+    }
+    case 'groups': {
+      const groups = extractGroups(el.content);
+      const cols = groups.length >= 2 ? 2 : 1;
+      const rows = Math.ceil(Math.max(1, groups.length) / cols);
+      bodyH = rows * 86 + 16;
+      break;
+    }
+  }
+
+  return Math.max(el.height, headerH + bodyH + 14);
+}
+
+function drawElementCard(
+  ctx: CanvasRenderingContext2D,
+  el: BoardElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): void {
+  const palette = TYPE_DEFAULTS[el.type];
+  const cardBg = el.color && /^#[0-9a-fA-F]{3,8}$/.test(el.color) ? el.color : palette.bg;
+
+  // Subtle drop shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(28, 25, 23, 0.08)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 3;
+  drawRoundedRect(ctx, x, y, width, height, 14);
+  ctx.fillStyle = cardBg;
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp border
+  drawRoundedRect(ctx, x, y, width, height, 14);
+  ctx.strokeStyle = palette.border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Header strip
+  const pad = 16;
+  const innerW = width - pad * 2;
+  let cursorY = y + pad;
+
+  // Type badge
+  const typeLabel = TYPE_LABELS[el.type];
+  ctx.font = `600 11px ${FONT_FAMILY}`;
+  const badgeW = ctx.measureText(typeLabel).width + 16;
+  drawRoundedRect(ctx, x + pad, cursorY, badgeW, 20, 6);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.fill();
+  ctx.fillStyle = palette.badge;
+  ctx.fillText(typeLabel, x + pad + 8, cursorY + 14);
+
+  if (el.language) {
+    const langTag = el.language.toUpperCase();
+    const langW = ctx.measureText(langTag).width + 14;
+    drawRoundedRect(ctx, x + width - pad - langW, cursorY, langW, 20, 6);
+    ctx.fillStyle = '#1c1917';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(langTag, x + width - pad - langW + 7, cursorY + 14);
+  }
+
+  cursorY += 28;
+
+  // Title
+  if (el.title) {
+    ctx.font = `700 15px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#1c1917';
+    const titleLines = wrapLines(ctx, el.title, innerW).slice(0, 2);
+    for (const line of titleLines) {
+      ctx.fillText(line, x + pad, cursorY + 12);
+      cursorY += 19;
+    }
+    cursorY += 4;
+  }
+
+  // Divider line
+  ctx.beginPath();
+  ctx.moveTo(x + pad, cursorY);
+  ctx.lineTo(x + width - pad, cursorY);
+  ctx.strokeStyle = 'rgba(28, 25, 23, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  cursorY += 12;
+
+  // Body per element type
+  switch (el.type) {
+    case 'text': {
+      const text = String(el.content.text ?? el.content.body ?? '');
+      ctx.font = `14px ${FONT_FAMILY}`;
+      ctx.fillStyle = '#1c1917';
+      const lines = wrapLines(ctx, text, innerW);
+      for (const line of lines) {
+        if (cursorY > y + height - 12) break;
+        ctx.fillText(line, x + pad, cursorY + 12);
+        cursorY += 20;
+      }
+      break;
+    }
+
+    case 'concept_map': {
+      const { center, nodes } = extractConceptMap(el.content);
+      const centerW = Math.min(innerW - 24, Math.max(150, innerW * 0.62));
+      const centerX = x + (width - centerW) / 2;
+      const centerY = cursorY;
+      const centerH = 34;
+
+      const cols = nodes.length >= 2 ? 2 : 1;
+      const gap = 10;
+      const nodeW = (innerW - gap * (cols - 1)) / cols;
+      const nodeH = 54;
+      const nodesStartY = centerY + centerH + 22;
+
+      // Connector lines first (behind nodes)
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.5;
+      nodes.forEach((_node, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const nx = x + pad + col * (nodeW + gap) + nodeW / 2;
+        const ny = nodesStartY + row * (nodeH + gap);
+        ctx.beginPath();
+        ctx.moveTo(x + width / 2, centerY + centerH);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+      });
+
+      // Center pill
+      drawRoundedRect(ctx, centerX, centerY, centerW, centerH, 10);
+      ctx.fillStyle = '#0f766e';
+      ctx.fill();
+      ctx.font = `700 13px ${FONT_FAMILY}`;
+      ctx.fillStyle = '#ffffff';
+      const cText = wrapLines(ctx, center, centerW - 16)[0] ?? center;
+      const cTw = ctx.measureText(cText).width;
+      ctx.fillText(cText, centerX + (centerW - cTw) / 2, centerY + 21);
+
+      // Branch nodes
+      nodes.forEach((node, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const nx = x + pad + col * (nodeW + gap);
+        const ny = nodesStartY + row * (nodeH + gap);
+        if (ny + nodeH > y + height - 6) return;
+
+        drawRoundedRect(ctx, nx, ny, nodeW, nodeH, 9);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        ctx.font = `600 12px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#1c1917';
+        const labelLines = wrapLines(ctx, node.label, nodeW - 14).slice(0, 2);
+        labelLines.forEach((l, li) => {
+          ctx.fillText(l, nx + 8, ny + 17 + li * 15);
+        });
+
+        if (node.description && labelLines.length === 1) {
+          ctx.font = `11px ${FONT_FAMILY}`;
+          ctx.fillStyle = '#44403c';
+          const desc = wrapLines(ctx, node.description, nodeW - 14)[0] ?? '';
+          ctx.fillText(desc, nx + 8, ny + 36);
+        }
+      });
+      break;
+    }
+
+    case 'list': {
+      const { ordered, items } = extractListItems(el.content);
+      items.forEach((item, idx) => {
+        if (cursorY > y + height - 16) return;
+        const bullet = ordered ? `${idx + 1}.` : '•';
+        const displayMain = item.article && !item.text.toLowerCase().startsWith(item.article + ' ')
+          ? `${item.article} ${item.text}`
+          : item.text;
+
+        ctx.font = `600 13.5px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#1c1917';
+        const mainLine = `${bullet} ${displayMain}`;
+        ctx.fillText(wrapLines(ctx, mainLine, innerW)[0] ?? mainLine, x + pad, cursorY + 12);
+        cursorY += 18;
+
+        if (item.translation) {
+          ctx.font = `12px ${FONT_FAMILY}`;
+          ctx.fillStyle = '#15803d';
+          ctx.fillText(
+            wrapLines(ctx, `   = ${item.translation}`, innerW)[0] ?? '',
+            x + pad,
+            cursorY + 10
+          );
+          cursorY += 16;
+        }
+
+        if (item.example) {
+          ctx.font = `italic 11.5px ${FONT_FAMILY}`;
+          ctx.fillStyle = '#57534e';
+          ctx.fillText(
+            wrapLines(ctx, `   "${item.example}"`, innerW)[0] ?? '',
+            x + pad,
+            cursorY + 10
+          );
+          cursorY += 16;
+        }
+
+        cursorY += 4;
+      });
+      break;
+    }
+
+    case 'table': {
+      const { headers, rows } = extractTable(el.content);
+      const colCount = Math.max(
+        1,
+        headers.length,
+        ...rows.map((r) => r.length)
+      );
+      const colW = innerW / colCount;
+      const rowH = 30;
+
+      if (headers.length > 0) {
+        ctx.fillStyle = '#0f766e';
+        drawRoundedRect(ctx, x + pad, cursorY, innerW, rowH, 6);
+        ctx.fill();
+        ctx.font = `700 12px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#ffffff';
+        headers.forEach((h, ci) => {
+          const cellText = wrapLines(ctx, h, colW - 10)[0] ?? h;
+          ctx.fillText(cellText, x + pad + ci * colW + 6, cursorY + 19);
+        });
+        cursorY += rowH;
+      }
+
+      rows.forEach((row, ri) => {
+        if (cursorY + rowH > y + height - 6) return;
+        ctx.fillStyle = ri % 2 === 0 ? '#ffffff' : '#f4f1ea';
+        ctx.fillRect(x + pad, cursorY, innerW, rowH);
+        ctx.strokeStyle = '#d6d0c4';
+        ctx.lineWidth = 0.75;
+        ctx.strokeRect(x + pad, cursorY, innerW, rowH);
+
+        ctx.font = `12px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#1c1917';
+        for (let ci = 0; ci < colCount; ci++) {
+          const val = row[ci] ?? '';
+          const cellText = wrapLines(ctx, val, colW - 10)[0] ?? val;
+          ctx.fillText(cellText, x + pad + ci * colW + 6, cursorY + 19);
+        }
+        cursorY += rowH;
+      });
+      break;
+    }
+
+    case 'translation': {
+      const tr = extractTranslation(el.content);
+      ctx.font = `700 11.5px ${FONT_FAMILY}`;
+      ctx.fillStyle = '#5b21b6';
+      ctx.fillText(`${tr.sourceLang}  →  ${tr.targetLang}`, x + pad, cursorY + 10);
+      cursorY += 20;
+
+      if (tr.sourceText) {
+        ctx.font = `12.5px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#57534e';
+        for (const line of wrapLines(ctx, tr.sourceText, innerW)) {
+          if (cursorY > y + height - 30) break;
+          ctx.fillText(line, x + pad, cursorY + 11);
+          cursorY += 18;
+        }
+        cursorY += 6;
+      }
+
+      ctx.font = `700 14px ${FONT_FAMILY}`;
+      ctx.fillStyle = '#1c1917';
+      for (const line of wrapLines(ctx, tr.translatedText, innerW)) {
+        if (cursorY > y + height - 14) break;
+        ctx.fillText(line, x + pad, cursorY + 12);
+        cursorY += 20;
+      }
+
+      if (tr.englishText && cursorY < y + height - 14) {
+        cursorY += 4;
+        ctx.font = `12px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#44403c';
+        ctx.fillText(
+          wrapLines(ctx, `EN: ${tr.englishText}`, innerW)[0] ?? '',
+          x + pad,
+          cursorY + 11
+        );
+      }
+      break;
+    }
+
+    case 'groups': {
+      const groups = extractGroups(el.content);
+      const cols = groups.length >= 2 ? 2 : 1;
+      const gap = 10;
+      const cardW = (innerW - gap * (cols - 1)) / cols;
+      const cardH = 74;
+
+      groups.forEach((grp, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const gx = x + pad + col * (cardW + gap);
+        const gy = cursorY + row * (cardH + gap);
+        if (gy + cardH > y + height - 6) return;
+
+        drawRoundedRect(ctx, gx, gy, cardW, cardH, 8);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        ctx.font = `700 12.5px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#1e40af';
+        ctx.fillText(grp.name, gx + 10, gy + 20);
+
+        ctx.font = `12px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#1c1917';
+        const memberLine = grp.members.join(', ') || '—';
+        const wrapped = wrapLines(ctx, memberLine, cardW - 20).slice(0, 2);
+        wrapped.forEach((l, li) => {
+          ctx.fillText(l, gx + 10, gy + 40 + li * 16);
+        });
+      });
+      break;
+    }
+  }
+}
+
+/**
+ * Renders the NoLa whiteboard elements onto an offscreen 2x high-DPI HTML5 Canvas
+ * and returns a crisp PNG data URL.
+ */
+export function renderBoardToDataUrl(
+  elements: BoardElement[],
+  title = 'Papan Tulis NoLa'
+): string {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas 2D context is not available in this browser.');
+  }
+
+  const padding = 48;
+  const headerHeight = 76;
+  const dpr = 2;
+
+  let worldMinX = 0;
+  let worldMinY = 0;
+  let worldWidth = 960;
+  let worldHeight = 520;
+
+  const measuredHeights = new Map<string, number>();
+
+  if (elements.length > 0) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const el of elements) {
+      const h = measureElementHeight(ctx, el);
+      measuredHeights.set(el.id, h);
+      minX = Math.min(minX, el.x);
+      minY = Math.min(minY, el.y);
+      maxX = Math.max(maxX, el.x + el.width);
+      maxY = Math.max(maxY, el.y + h);
+    }
+
+    worldMinX = minX;
+    worldMinY = minY;
+    worldWidth = Math.max(820, maxX - minX + padding * 2);
+    worldHeight = Math.max(460, maxY - minY + padding * 2);
+  }
+
+  const totalWidth = Math.ceil(worldWidth);
+  const totalHeight = Math.ceil(headerHeight + worldHeight);
+
+  canvas.width = totalWidth * dpr;
+  canvas.height = totalHeight * dpr;
+  ctx.scale(dpr, dpr);
+
+  // Warm paper background
+  ctx.fillStyle = '#faf8f5';
+  ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+  // Subtle dot grid in canvas body
+  ctx.fillStyle = '#dfd9ce';
+  for (let gx = 24; gx < totalWidth; gx += 28) {
+    for (let gy = headerHeight + 24; gy < totalHeight; gy += 28) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Header bar
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, totalWidth, headerHeight);
+  ctx.strokeStyle = '#d6d0c4';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, headerHeight);
+  ctx.lineTo(totalWidth, headerHeight);
+  ctx.stroke();
+
+  // NoLa emblem badge
+  drawRoundedRect(ctx, 28, 20, 68, 36, 10);
+  ctx.fillStyle = '#0f766e';
+  ctx.fill();
+  ctx.font = `800 16px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('NoLa', 41, 44);
+
+  // Title text
+  ctx.font = `700 20px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#1c1917';
+  const cleanTitle = (title || 'Materi Papan Tulis NoLa').trim();
+  const titleShown = wrapLines(ctx, cleanTitle, totalWidth - 320)[0] ?? cleanTitle;
+  ctx.fillText(titleShown, 112, 38);
+
+  // Subtitle + date
+  const dateStr = new Date().toLocaleDateString('id-ID', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  ctx.font = `12px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#57534e';
+  ctx.fillText(`Papan Tulis Pintar untuk Pembelajaran Bahasa • ${dateStr}`, 112, 57);
+
+  if (elements.length === 0) {
+    ctx.font = `600 18px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#57534e';
+    const emptyMsg = 'Belum ada elemen di papan tulis.';
+    const tw = ctx.measureText(emptyMsg).width;
+    ctx.fillText(emptyMsg, (totalWidth - tw) / 2, headerHeight + worldHeight / 2);
+  } else {
+    for (const el of elements) {
+      const drawX = el.x - worldMinX + padding;
+      const drawY = headerHeight + (el.y - worldMinY) + padding;
+      const drawH = measuredHeights.get(el.id) ?? el.height;
+      drawElementCard(ctx, el, drawX, drawY, el.width, drawH);
+    }
+  }
+
+  return canvas.toDataURL('image/png');
+}
+
+/**
+ * Exports the current NoLa whiteboard directly as a crisp 2x high-DPI PNG download.
+ */
+export function exportBoardToPng(
+  elements: BoardElement[],
+  title = 'Papan Tulis NoLa'
+): void {
+  const dataUrl = renderBoardToDataUrl(elements, title);
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = `${sanitizeFilename(title)}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+/**
+ * Exports the current NoLa whiteboard to PDF via a clean print sheet
+ * containing the high-DPI rendered board image (with hidden iframe fallback if popups are blocked).
+ */
+export function exportBoardToPdf(
+  elements: BoardElement[],
+  title = 'Papan Tulis NoLa'
+): void {
+  const dataUrl = renderBoardToDataUrl(elements, title);
+  const safeTitle = escapeHtml(title || 'Materi Papan Tulis NoLa');
+
+  const printHtml = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${safeTitle} — NoLa</title>
+  <style>
+    @page { margin: 12mm; size: auto; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: ${FONT_FAMILY};
+      background: #ffffff;
+      color: #1c1917;
+    }
+    .sheet {
+      width: 100%;
+      text-align: center;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      border: 1px solid #e7e5e4;
+      border-radius: 8px;
+    }
+    .footer {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #57534e;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <img id="board-img" src="${dataUrl}" alt="${safeTitle}" />
+    <div class="footer">Diekspor dari NoLa — Papan Tulis Pintar untuk Pembelajaran Bahasa</div>
+  </div>
+</body>
+</html>`;
+
+  // Use a clean hidden iframe so browser popup blockers never prevent PDF export
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+
+  const iframeWin = iframe.contentWindow;
+  const iframeDoc = iframeWin?.document;
+  if (!iframeWin || !iframeDoc) {
+    document.body.removeChild(iframe);
+    window.print();
+    return;
+  }
+
+  iframeDoc.open();
+  iframeDoc.write(printHtml);
+  iframeDoc.close();
+
+  const triggerPrint = () => {
+    try {
+      iframeWin.focus();
+      iframeWin.print();
+    } finally {
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 1500);
+    }
+  };
+
+  const img = iframeDoc.getElementById('board-img') as HTMLImageElement | null;
+  if (img && !img.complete) {
+    img.onload = triggerPrint;
+    img.onerror = triggerPrint;
+  } else {
+    setTimeout(triggerPrint, 120);
+  }
+}

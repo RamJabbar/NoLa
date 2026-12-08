@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+:root {
+  /* Warm, clean, high-contrast educational palette (WCAG AA >= 4.5:1) */
+  --nola-bg: #faf8f5;
+  --nola-surface: #ffffff;
+  --nola-surface-subtle: #f4f1ea;
+  --nola-border: #d6d0c4;
+  --nola-border-strong: #a8a29e;
+
+  --nola-ink: #1c1917;
+  --nola-ink-secondary: #44403c;
+  --nola-ink-muted: #57534e;
+
+  --nola-primary: #0f766e;
+  --nola-primary-hover: #115e59;
+  --nola-primary-soft: #ccfbf1;
+  --nola-primary-ink: #134e4a;
+
+  --nola-accent: #b45309;
+  --nola-accent-soft: #fef3c7;
+
+  --nola-success: #15803d;
+  --nola-success-soft: #dcfce7;
+  --nola-warning: #a16207;
+  --nola-warning-soft: #fef9c3;
+  --nola-danger: #b91c1c;
+  --nola-danger-soft: #fee2e2;
+
+  --nola-radius-sm: 0.5rem;
+  --nola-radius-md: 0.75rem;
+  --nola-radius-lg: 1rem;
+
+  --nola-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --nola-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@theme inline {
+  --color-nola-bg: var(--nola-bg);
+  --color-nola-surface: var(--nola-surface);
+  --color-nola-surface-subtle: var(--nola-surface-subtle);
+  --color-nola-border: var(--nola-border);
+  --color-nola-ink: var(--nola-ink);
+  --color-nola-ink-secondary: var(--nola-ink-secondary);
+  --color-nola-ink-muted: var(--nola-ink-muted);
+  --color-nola-primary: var(--nola-primary);
+  --color-nola-primary-hover: var(--nola-primary-hover);
+  --color-nola-primary-soft: var(--nola-primary-soft);
+  --color-nola-accent: var(--nola-accent);
+  --color-nola-accent-soft: var(--nola-accent-soft);
+  --color-nola-success: var(--nola-success);
+  --color-nola-warning: var(--nola-warning);
+  --color-nola-danger: var(--nola-danger);
+  --font-sans: var(--nola-font-sans);
+  --font-mono: var(--nola-font-mono);
+}
+
+@layer base {
+  html {
+    font-size: 100%;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--nola-bg);
+    color: var(--nola-ink);
+    font-family: var(--nola-font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    min-height: 100dvh;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* High-visibility keyboard accessibility focus ring */
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2.5px solid var(--nola-primary);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /* Prevent iOS/Android mobile auto-zoom on form focus while keeping rem scaling */
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
+/* Skip navigation link for keyboard & screen-reader users */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  background-color: var(--nola-primary);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: var(--nola-radius-sm);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Touch-friendly target utility for low-end mobile devices */
+.touch-target {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+/* Subtle dot-grid backdrop for interactive whiteboard canvas */
+.board-grid-bg {
+  background-color: #fffdf9;
+  background-image: radial-gradient(#d6d0c4 1.1px, transparent 1.1px);
+  background-size: 1.5rem 1.5rem;
+}
+
+/* Elevated card surface */
+.nola-card {
+  background-color: var(--nola-surface);
+  border: 1px solid var(--nola-border);
+  border-radius: var(--nola-radius-lg);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05);
+}
+
+/* Primary action button */
+.nola-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1.125rem;
+  background-color: var(--nola-primary);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  border-radius: var(--nola-radius-md);
+  transition: background-color 150ms ease, transform 100ms ease;
+}
+
+.nola-btn-primary:hover:not(:disabled) {
+  background-color: var(--nola-primary-hover);
+}
+
+.nola-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Secondary outline button */
+.nola-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1.125rem;
+  background-color: var(--nola-surface);
+  color: var(--nola-ink);
+  border: 1.5px solid var(--nola-border-strong);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  border-radius: var(--nola-radius-md);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.nola-btn-secondary:hover:not(:disabled) {
+  background-color: var(--nola-surface-subtle);
+  border-color: var(--nola-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Clean print/PDF export styles for classroom materials */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .board-grid-bg {
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
+
+  .nola-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
