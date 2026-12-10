@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { hashPassword } from '@/lib/auth';
@@ -32,7 +33,10 @@ const globalForDb = globalThis as unknown as {
 };
 
 function resolveDbPath(overridePath?: string): string {
-  const configured = overridePath ?? process.env.NOLA_DB_PATH ?? 'data/nola.db';
+  const defaultPath = process.env.VERCEL
+    ? path.join(os.tmpdir(), 'nola.db')
+    : 'data/nola.db';
+  const configured = overridePath ?? process.env.NOLA_DB_PATH ?? defaultPath;
   if (configured === ':memory:') {
     return ':memory:';
   }
