@@ -1,0 +1,250 @@
+import { NextResponse } from 'next/server';
+import { getTeacherSession } from '@/lib/auth';
+import { DEFAULT_POINT_WEIGHTS, getDb } from '@/lib/db';
+import { calculateStudentLevel } from '@/lib/logic/scoring';
+import { aggregateFrequentMissedWords } from '@/lib/logic/speaking';
+import { jsonError, safeJsonParse } from '@/app/api/_lib/helpers';
+import type { LanguageCode, PointWeights, WordComparisonResult } from '@/types';
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const teacher = await getTeacherSession(request);
+  if (!teacher) {
+    return jsonError('Masuk sebagai guru untuk membuka dasbor progres kelas.', 401);
+  }
+
+  const url = new URL(request.url);
+  const classIdParam = url.searchParams.get('classId')?.trim();
+  const db = getDb();
+
+  let cls:
+    | {
+        id: string;
+        teacher_id: string;
+        name: string;
+        class_code: string;
+        language: LanguageCode;
+        leaderboard_enabled: number;
+        point_weights_json: string;
+      }
+    | undefined;
+
+  if (classIdParam) {
+    cls = db
+      .prepare(
+        `SELECT id, teacher_id, name, class_code, language, leaderboard_enabled, point_weights_json
+         FROM classes
+         WHERE id = ?`
+      )
+      .get(classIdParam) as typeof cls;
+
+    if (!cls) {
+      return jsonError('Kelas tidak ditemukan.', 404);
+    }
+    if (cls.teacher_id !== teacher.id) {
+      return jsonError('Anda tidak memiliki izin mengakses dasbor kelas ini.', 403);
+    }
+  } else {
+    cls = db
+      .prepare(
+        `SELECT id, teacher_id, name, class_code, language, leaderboard_enabled, point_weights_json
+         FROM classes
+         WHERE teacher_id = ?
+         ORDER BY created_at DESC
+         LIMIT 1`
+      )
+      .get(teacher.id) as typeof cls;
+
+    if (!cls) {
+      return NextResponse.json(
+        {
+          classInfo: null,
+          summary: {
+            avgScore: 0,
+            activeStudentsCount: 0,
+            totalStudents: 0,
+            totalSubmissions: 0,
+            totalSpeakingAttempts: 0,
+            challengeCount: 0,
+          },
+          students: [],
+          topMissedWords: [],
+        },
+        { status: 200 }
+      );
+    }
+  }
+
+  const pointWeights = safeJsonParse<PointWeights>(
+    cls.point_weights_json,
+    DEFAULT_POINT_WEIGHTS
+  );
+
+  const studentRows = db
+    .prepare(
+      `SELECT id, nickname, created_at
+       FROM students
+       WHERE class_id = ?
+       ORDER BY created_at ASC`
+    )
+    .all(cls.id) as Array<{ id: string; nickname: string; created_at: string }>;
+
+  const challengeCountRow = db
+    .prepare('SELECT COUNT(*) AS cnt FROM challenges WHERE class_id = ?')
+    .get(cls.id) as { cnt: number };
+  const challengeCount = Number(challengeCountRow?.cnt ?? 0);
+
+  const submissionRows = db
+    .prepare(
+      `SELECT student_id, challenge_id, score, points_awarded
+       FROM submissions
+       WHERE class_id = ?`
+    )
+    .all(cls.id) as Array<{
+    student_id: string;
+    challenge_id: string;
+    score: number;
+    points_awarded: number;
+  }>;
+
+  const speakingRows = db
+    .prepare(
+      `SELECT student_id, language, wrong_words_json, accuracy
+       FROM speaking_attempts
+       WHERE class_id = ?`
+    )
+    .all(cls.id) as Array<{
+    student_id: string | null;
+    language: LanguageCode;
+    wrong_words_json: string;
+    accuracy: number;
+  }>;
+
+  // Group submissions per student
+  const subsByStudent = new Map<
+    string,
+    Array<{ challengeId: string; score: number; pointsAwarded: number }>
+  >();
+  for (const s of submissionRows) {
+    const list = subsByStudent.get(s.student_id) ?? [];
+    list.push({
+      challengeId: s.challenge_id,
+      score: Number(s.score),
+      pointsAwarded: Number(s.points_awarded),
+    });
+    subsByStudent.set(s.student_id, list);
+  }
+
+  // Group speaking attempts per student & globally for aggregateFrequentMissedWords
+  const speakingByStudent = new Map<
+    string,
+    Array<{ words: WordComparisonResult[]; language: LanguageCode }>
+  >();
+  const allSpeakingForAggregation: Array<{
+    words: WordComparisonResult[];
+    language: LanguageCode;
+  }> = [];
+
+  for (const spk of speakingRows) {
+    const wrongWords = safeJsonParse<string[]>(spk.wrong_words_json, []);
+    const words: WordComparisonResult[] = wrongWords.map((w) => ({
+      targetWord: w,
+      status: 'wrong',
+    }));
+    const item = { words, language: spk.language };
+    allSpeakingForAggregation.push(item);
+
+    if (spk.student_id) {
+      const list = speakingByStudent.get(spk.student_id) ?? [];
+      list.push(item);
+      speakingByStudent.set(spk.student_id, list);
+    }
+  }
+
+  let activeStudentsCount = 0;
+
+  const students = studentRows.map((st) => {
+    const subs = subsByStudent.get(st.id) ?? [];
+    const spkAttempts = speakingByStudent.get(st.id) ?? [];
+
+    // Best points & best score per distinct challenge
+    const bestPtsByChallenge = new Map<string, number>();
+    const bestScoreByChallenge = new Map<string, number>();
+    for (const s of subs) {
+      bestPtsByChallenge.set(
+        s.challengeId,
+        Math.max(bestPtsByChallenge.get(s.challengeId) ?? 0, s.pointsAwarded)
+      );
+      bestScoreByChallenge.set(
+        s.challengeId,
+        Math.max(bestScoreByChallenge.get(s.challengeId) ?? 0, s.score)
+      );
+    }
+
+    let totalPoints = 0;
+    for (const pts of bestPtsByChallenge.values()) {
+      totalPoints += pts;
+    }
+
+    const challengesCompleted = bestScoreByChallenge.size;
+    let avgScore = 0;
+    if (challengesCompleted > 0) {
+      let sumBest = 0;
+      for (const sc of bestScoreByChallenge.values()) sumBest += sc;
+      avgScore = Math.round(sumBest / challengesCompleted);
+    }
+
+    const levelInfo = calculateStudentLevel(totalPoints);
+    const frequentMissedWords = aggregateFrequentMissedWords(spkAttempts, 5);
+
+    if (subs.length > 0 || spkAttempts.length > 0) {
+      activeStudentsCount += 1;
+    }
+
+    return {
+      studentId: st.id,
+      nickname: st.nickname,
+      level: levelInfo.level,
+      totalPoints,
+      challengesCompleted,
+      avgScore,
+      totalAttempts: subs.length,
+      speakingAttemptsCount: spkAttempts.length,
+      frequentMissedWords,
+    };
+  });
+
+  // Overall class average score across all challenge submissions
+  const overallAvgScore =
+    submissionRows.length > 0
+      ? Math.round(
+          submissionRows.reduce((acc, s) => acc + Number(s.score), 0) /
+            submissionRows.length
+        )
+      : 0;
+
+  const topMissedWords = aggregateFrequentMissedWords(allSpeakingForAggregation, 10);
+
+  return NextResponse.json(
+    {
+      classInfo: {
+        id: cls.id,
+        name: cls.name,
+        code: cls.class_code,
+        language: cls.language,
+        leaderboardEnabled: cls.leaderboard_enabled === 1,
+        pointWeights,
+      },
+      summary: {
+        avgScore: overallAvgScore,
+        activeStudentsCount,
+        totalStudents: students.length,
+        totalSubmissions: submissionRows.length,
+        totalSpeakingAttempts: speakingRows.length,
+        challengeCount,
+      },
+      students,
+      topMissedWords,
+    },
+    { status: 200 }
+  );
+}

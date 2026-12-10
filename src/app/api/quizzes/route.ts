@@ -1,0 +1,216 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getBothSessions, getTeacherSession } from '@/lib/auth';
+import { getDb } from '@/lib/db';
+import { generateId, sanitizeText } from '@/lib/security';
+import {
+  computeQuizStats,
+  jsonError,
+  mapQuizRow,
+  parseJsonBody,
+  type QuizDbRow,
+  stripQuizAnswers,
+} from '@/app/api/_lib/helpers';
+import type { QuizQuestion } from '@/types';
+
+const quizQuestionInputSchema = z
+  .object({
+    id: z.string().trim().max(80).optional(),
+    type: z.enum(['mcq', 'fill_blank', 'speaking']),
+    prompt: z.string().trim().min(2, 'Pertanyaan wajib diisi').max(600),
+    options: z.array(z.string().trim().min(1).max(200)).max(6).optional(),
+    correctAnswer: z.string().trim().min(1, 'Jawaban benar wajib diisi').max(300),
+    explanation: z.string().trim().max(600).optional(),
+    language: z.enum(['id', 'en', 'de']).optional(),
+    targetSentence: z.string().trim().max(400).optional(),
+  })
+  .superRefine((q, ctx) => {
+    if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Soal pilihan ganda membutuhkan minimal 2 opsi jawaban.',
+        path: ['options'],
+      });
+    }
+  });
+
+const createQuizSchema = z.object({
+  classId: z.string().trim().min(1, 'classId wajib diisi'),
+  sessionId: z.string().trim().nullable().optional(),
+  title: z.string().trim().min(2, 'Judul kuis minimal 2 karakter').max(150),
+  language: z.enum(['id', 'en', 'de']).optional().default('id'),
+  questions: z
+    .array(quizQuestionInputSchema)
+    .min(1, 'Kuis membutuhkan minimal 1 soal')
+    .max(30, 'Kuis maksimal 30 soal'),
+});
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const { teacher, student } = await getBothSessions(request);
+  if (!teacher && !student) {
+    return jsonError('Autentikasi diperlukan.', 401);
+  }
+
+  const url = new URL(request.url);
+  const classId = url.searchParams.get('classId')?.trim();
+  const sessionId = url.searchParams.get('sessionId')?.trim();
+
+  const db = getDb();
+  let rows: QuizDbRow[] = [];
+  let isTeacherOwner = false;
+
+  if (sessionId) {
+    const sess = db
+      .prepare(
+        `SELECT s.id, s.class_id, c.teacher_id
+         FROM sessions s
+         JOIN classes c ON c.id = s.class_id
+         WHERE s.id = ?`
+      )
+      .get(sessionId) as { id: string; class_id: string; teacher_id: string } | undefined;
+
+    if (!sess) {
+      return jsonError('Sesi tidak ditemukan.', 404);
+    }
+
+    isTeacherOwner = Boolean(teacher && teacher.id === sess.teacher_id);
+    const isClassStudent = Boolean(student && student.classId === sess.class_id);
+    if (!isTeacherOwner && !isClassStudent) {
+      return jsonError('Anda tidak memiliki akses ke kuis sesi ini.', 403);
+    }
+
+    rows = db
+      .prepare(
+        `SELECT * FROM quizzes
+         WHERE session_id = ? OR (class_id = ? AND session_id IS NULL)
+         ORDER BY created_at DESC`
+      )
+      .all(sessionId, sess.class_id) as QuizDbRow[];
+  } else if (classId) {
+    const cls = db
+      .prepare('SELECT id, teacher_id FROM classes WHERE id = ?')
+      .get(classId) as { id: string; teacher_id: string } | undefined;
+    if (!cls) {
+      return jsonError('Kelas tidak ditemukan.', 404);
+    }
+
+    isTeacherOwner = Boolean(teacher && teacher.id === cls.teacher_id);
+    const isClassStudent = Boolean(student && student.classId === cls.id);
+    if (!isTeacherOwner && !isClassStudent) {
+      return jsonError('Anda tidak memiliki akses ke kuis kelas ini.', 403);
+    }
+
+    rows = db
+      .prepare('SELECT * FROM quizzes WHERE class_id = ? ORDER BY created_at DESC')
+      .all(classId) as QuizDbRow[];
+  } else if (teacher) {
+    isTeacherOwner = true;
+    rows = db
+      .prepare('SELECT * FROM quizzes WHERE teacher_id = ? ORDER BY created_at DESC')
+      .all(teacher.id) as QuizDbRow[];
+  } else if (student) {
+    rows = db
+      .prepare('SELECT * FROM quizzes WHERE class_id = ? ORDER BY created_at DESC')
+      .all(student.classId) as QuizDbRow[];
+  }
+
+  const quizzes = rows.map((row) => {
+    const mapped = mapQuizRow(row);
+    const stats = computeQuizStats(mapped.id, mapped.questions);
+    const safeQuestions =
+      !isTeacherOwner && mapped.status === 'live'
+        ? stripQuizAnswers(mapped.questions)
+        : mapped.questions;
+
+    return {
+      ...mapped,
+      questions: safeQuestions,
+      questionCount: mapped.questions.length,
+      stats,
+    };
+  });
+
+  return NextResponse.json({ quizzes }, { status: 200 });
+}
+
+export async function POST(request: Request): Promise<NextResponse> {
+  const teacher = await getTeacherSession(request);
+  if (!teacher) {
+    return jsonError('Masuk sebagai guru untuk membuat kuis.', 401);
+  }
+
+  const parsed = await parseJsonBody(request, createQuizSchema);
+  if (!parsed.ok) return parsed.response;
+
+  const db = getDb();
+  const cls = db
+    .prepare('SELECT id, teacher_id FROM classes WHERE id = ?')
+    .get(parsed.data.classId) as { id: string; teacher_id: string } | undefined;
+
+  if (!cls) {
+    return jsonError('Kelas tidak ditemukan.', 404);
+  }
+  if (cls.teacher_id !== teacher.id) {
+    return jsonError('Anda tidak memiliki izin membuat kuis di kelas ini.', 403);
+  }
+
+  let validSessionId: string | null = null;
+  if (parsed.data.sessionId) {
+    const sess = db
+      .prepare('SELECT id FROM sessions WHERE id = ? AND class_id = ?')
+      .get(parsed.data.sessionId, cls.id) as { id: string } | undefined;
+    if (!sess) {
+      return jsonError('Sesi kelas tidak ditemukan.', 404);
+    }
+    validSessionId = sess.id;
+  }
+
+  const cleanTitle = sanitizeText(parsed.data.title, 150);
+  const sanitizedQuestions: QuizQuestion[] = parsed.data.questions.map((q, idx) => {
+    const cleanOptions = q.options
+      ?.map((opt) => sanitizeText(opt, 200))
+      .filter((opt) => opt.length > 0);
+
+    return {
+      id: sanitizeText(q.id || `q-${idx + 1}-${generateId().slice(0, 8)}`, 80),
+      type: q.type,
+      prompt: sanitizeText(q.prompt, 600),
+      ...(cleanOptions && cleanOptions.length > 0 ? { options: cleanOptions } : {}),
+      correctAnswer: sanitizeText(q.correctAnswer, 300),
+      ...(q.explanation ? { explanation: sanitizeText(q.explanation, 600) } : {}),
+      language: q.language ?? parsed.data.language,
+      ...(q.targetSentence ? { targetSentence: sanitizeText(q.targetSentence, 400) } : {}),
+    };
+  });
+
+  const quizId = generateId('quiz');
+  const now = new Date().toISOString();
+
+  db.prepare(
+    `INSERT INTO quizzes (
+       id, class_id, session_id, teacher_id, title, language,
+       questions_json, is_active, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+  ).run(
+    quizId,
+    cls.id,
+    validSessionId,
+    teacher.id,
+    cleanTitle,
+    parsed.data.language,
+    JSON.stringify(sanitizedQuestions),
+    now,
+    now
+  );
+
+  const row = db.prepare('SELECT * FROM quizzes WHERE id = ?').get(quizId) as QuizDbRow;
+  const quiz = mapQuizRow(row);
+
+  return NextResponse.json(
+    {
+      quiz,
+      stats: computeQuizStats(quiz.id, quiz.questions),
+    },
+    { status: 201 }
+  );
+}

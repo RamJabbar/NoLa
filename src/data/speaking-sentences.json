@@ -1,0 +1,482 @@
+[
+  {
+    "id": "spk-id-01",
+    "language": "id",
+    "text": "Selamat pagi, saya belajar bahasa baru hari ini.",
+    "difficulty": "easy",
+    "topic": "Salam & Sekolah",
+    "translationId": "Selamat pagi, saya belajar bahasa baru hari ini.",
+    "translationEn": "Good morning, I am learning a new language today.",
+    "translationDe": "Guten Morgen, ich lerne heute eine neue Sprache."
+  },
+  {
+    "id": "spk-id-02",
+    "language": "id",
+    "text": "Ibu guru menulis kosakata makanan di papan tulis.",
+    "difficulty": "easy",
+    "topic": "Ruang Kelas",
+    "translationId": "Ibu guru menulis kosakata makanan di papan tulis.",
+    "translationEn": "The teacher writes food vocabulary on the whiteboard.",
+    "translationDe": "Die Lehrerin schreibt Essensvokabeln an die Tafel."
+  },
+  {
+    "id": "spk-id-03",
+    "language": "id",
+    "text": "Kami membaca buku cerita bersama di perpustakaan.",
+    "difficulty": "easy",
+    "topic": "Ruang Kelas",
+    "translationId": "Kami membaca buku cerita bersama di perpustakaan.",
+    "translationEn": "We read storybooks together in the library.",
+    "translationDe": "Wir lesen gemeinsam Geschichtenbücher in der Bibliothek."
+  },
+  {
+    "id": "spk-id-04",
+    "language": "id",
+    "text": "Saya makan roti hangat dan minum segelas susu.",
+    "difficulty": "easy",
+    "topic": "Makanan",
+    "translationId": "Saya makan roti hangat dan minum segelas susu.",
+    "translationEn": "I eat warm bread and drink a glass of milk.",
+    "translationDe": "Ich esse warmes Brot und trinke ein Glas Milch."
+  },
+  {
+    "id": "spk-id-05",
+    "language": "id",
+    "text": "Terima kasih sudah membantu saya menjawab pertanyaan ini.",
+    "difficulty": "easy",
+    "topic": "Salam & Sopan Santun",
+    "translationId": "Terima kasih sudah membantu saya menjawab pertanyaan ini.",
+    "translationEn": "Thank you for helping me answer this question.",
+    "translationDe": "Danke, dass du mir bei dieser Frage geholfen hast."
+  },
+  {
+    "id": "spk-id-06",
+    "language": "id",
+    "text": "Hujan turun membasahi pohon hijau di halaman sekolah.",
+    "difficulty": "easy",
+    "topic": "Alam",
+    "translationId": "Hujan turun membasahi pohon hijau di halaman sekolah.",
+    "translationEn": "Rain falls and wets the green trees in the schoolyard.",
+    "translationDe": "Der Regen fällt und benetzt die grünen Bäume auf dem Schulhof."
+  },
+  {
+    "id": "spk-id-07",
+    "language": "id",
+    "text": "Para siswa berlatih berbicara dengan tenang dan percaya diri.",
+    "difficulty": "medium",
+    "topic": "Latihan Bicara",
+    "translationId": "Para siswa berlatih berbicara dengan tenang dan percaya diri.",
+    "translationEn": "The students practice speaking calmly and confidently.",
+    "translationDe": "Die Schüler üben ruhig und selbstbewusst das Sprechen."
+  },
+  {
+    "id": "spk-id-08",
+    "language": "id",
+    "text": "Panas matahari menyebabkan penguapan air laut menjadi awan.",
+    "difficulty": "medium",
+    "topic": "Siklus Air",
+    "translationId": "Panas matahari menyebabkan penguapan air laut menjadi awan.",
+    "translationEn": "The sun’s heat causes seawater to evaporate into clouds.",
+    "translationDe": "Die Sonnenwärme lässt Meerwasser zu Wolken verdunsten."
+  },
+  {
+    "id": "spk-id-09",
+    "language": "id",
+    "text": "Catatan pelajaran hari ini diterbitkan di mading kelas.",
+    "difficulty": "medium",
+    "topic": "Mading Kelas",
+    "translationId": "Catatan pelajaran hari ini diterbitkan di mading kelas.",
+    "translationEn": "Today’s lesson notes are published on the class bulletin board.",
+    "translationDe": "Die heutigen Unterrichtsnotizen werden auf der Klassenpinnwand veröffentlicht."
+  },
+  {
+    "id": "spk-id-10",
+    "language": "id",
+    "text": "Kami mendengarkan contoh kalimat sebelum mengucapkannya kembali.",
+    "difficulty": "medium",
+    "topic": "Latihan Bicara",
+    "translationId": "Kami mendengarkan contoh kalimat sebelum mengucapkannya kembali.",
+    "translationEn": "We listen to the example sentence before repeating it.",
+    "translationDe": "Wir hören den Beispielsatz an, bevor wir ihn wiederholen."
+  },
+  {
+    "id": "spk-id-11",
+    "language": "id",
+    "text": "Kamus offline memudahkan siswa mencari terjemahan kata sulit.",
+    "difficulty": "medium",
+    "topic": "Kamus",
+    "translationId": "Kamus offline memudahkan siswa mencari terjemahan kata sulit.",
+    "translationEn": "The offline dictionary makes it easy for students to look up difficult words.",
+    "translationDe": "Das Offline-Wörterbuch erleichtert das Nachschlagen schwieriger Wörter."
+  },
+  {
+    "id": "spk-id-12",
+    "language": "id",
+    "text": "Evaporasi, kondensasi, dan presipitasi merupakan tahapan utama siklus air.",
+    "difficulty": "hard",
+    "topic": "Siklus Air",
+    "translationId": "Evaporasi, kondensasi, dan presipitasi merupakan tahapan utama siklus air.",
+    "translationEn": "Evaporation, condensation, and precipitation are the main stages of the water cycle.",
+    "translationDe": "Verdunstung, Kondensation und Niederschlag sind die Hauptphasen des Wasserkreislaufs."
+  },
+  {
+    "id": "spk-id-13",
+    "language": "id",
+    "text": "Peta konsep yang terstruktur membantu siswa memahami hubungan antargagasan.",
+    "difficulty": "hard",
+    "topic": "Pembelajaran",
+    "translationId": "Peta konsep yang terstruktur membantu siswa memahami hubungan antargagasan.",
+    "translationEn": "A structured concept map helps students understand relationships between ideas.",
+    "translationDe": "Eine strukturierte Mindmap hilft Schülern, Zusammenhänge zu verstehen."
+  },
+  {
+    "id": "spk-id-14",
+    "language": "id",
+    "text": "Setiap kelompok mempresentasikan hasil terjemahan mereka di depan kelas.",
+    "difficulty": "hard",
+    "topic": "Kerja Kelompok",
+    "translationId": "Setiap kelompok mempresentasikan hasil terjemahan mereka di depan kelas.",
+    "translationEn": "Each group presents their translation results in front of the class.",
+    "translationDe": "Jede Gruppe präsentiert ihre Übersetzungsergebnisse vor der Klasse."
+  },
+  {
+    "id": "spk-id-15",
+    "language": "id",
+    "text": "Air hujan yang meresap melalui infiltrasi menjaga ketersediaan air tanah.",
+    "difficulty": "hard",
+    "topic": "Siklus Air",
+    "translationId": "Air hujan yang meresap melalui infiltrasi menjaga ketersediaan air tanah.",
+    "translationEn": "Rainwater soaking in through infiltration preserves groundwater availability.",
+    "translationDe": "Durch Versickerung aufgenommenes Regenwasser sichert das Grundwasser."
+  },
+  {
+    "id": "spk-id-16",
+    "language": "id",
+    "text": "Kebiasaan berlatih setiap hari akan meningkatkan kelancaran berbahasa asing.",
+    "difficulty": "hard",
+    "topic": "Kebiasaan Belajar",
+    "translationId": "Kebiasaan berlatih setiap hari akan meningkatkan kelancaran berbahasa asing.",
+    "translationEn": "The habit of practicing every day will improve foreign language fluency.",
+    "translationDe": "Die Gewohnheit täglich zu üben verbessert die Flüssigkeit in Fremdsprachen."
+  },
+  {
+    "id": "spk-en-01",
+    "language": "en",
+    "text": "Good morning, please open your notebook to page five.",
+    "difficulty": "easy",
+    "topic": "Classroom",
+    "translationId": "Selamat pagi, silakan buka buku catatanmu halaman lima.",
+    "translationEn": "Good morning, please open your notebook to page five.",
+    "translationDe": "Guten Morgen, bitte öffne dein Heft auf Seite fünf."
+  },
+  {
+    "id": "spk-en-02",
+    "language": "en",
+    "text": "I would like a glass of cold water, please.",
+    "difficulty": "easy",
+    "topic": "Food & Travel",
+    "translationId": "Saya ingin segelas air dingin, tolong.",
+    "translationEn": "I would like a glass of cold water, please.",
+    "translationDe": "Ich möchte bitte ein Glas kaltes Wasser."
+  },
+  {
+    "id": "spk-en-03",
+    "language": "en",
+    "text": "Excuse me, where is the nearest train station?",
+    "difficulty": "easy",
+    "topic": "Travel",
+    "translationId": "Permisi, di mana stasiun kereta terdekat?",
+    "translationEn": "Excuse me, where is the nearest train station?",
+    "translationDe": "Entschuldigung, wo ist der nächste Bahnhof?"
+  },
+  {
+    "id": "spk-en-04",
+    "language": "en",
+    "text": "Our teacher wrote five new words on the whiteboard.",
+    "difficulty": "easy",
+    "topic": "Classroom",
+    "translationId": "Guru kami menulis lima kata baru di papan tulis.",
+    "translationEn": "Our teacher wrote five new words on the whiteboard.",
+    "translationDe": "Unser Lehrer schrieb fünf neue Wörter an die Tafel."
+  },
+  {
+    "id": "spk-en-05",
+    "language": "en",
+    "text": "Fresh bread and hot soup taste great on rainy days.",
+    "difficulty": "easy",
+    "topic": "Food",
+    "translationId": "Roti segar dan sup panas terasa nikmat saat hari hujan.",
+    "translationEn": "Fresh bread and hot soup taste great on rainy days.",
+    "translationDe": "Frisches Brot und heiße Suppe schmecken an Regentagen großartig."
+  },
+  {
+    "id": "spk-en-06",
+    "language": "en",
+    "text": "Thank you for helping me check this translation.",
+    "difficulty": "easy",
+    "topic": "Classroom",
+    "translationId": "Terima kasih sudah membantuku memeriksa terjemahan ini.",
+    "translationEn": "Thank you for helping me check this translation.",
+    "translationDe": "Danke, dass du mir beim Prüfen dieser Übersetzung geholfen hast."
+  },
+  {
+    "id": "spk-en-07",
+    "language": "en",
+    "text": "Could you please repeat that sentence a little more slowly?",
+    "difficulty": "medium",
+    "topic": "Classroom",
+    "translationId": "Bisakah Anda mengulangi kalimat itu sedikit lebih pelan?",
+    "translationEn": "Could you please repeat that sentence a little more slowly?",
+    "translationDe": "Könnten Sie diesen Satz bitte etwas langsamer wiederholen?"
+  },
+  {
+    "id": "spk-en-08",
+    "language": "en",
+    "text": "The sun warms ocean water and starts evaporation into the sky.",
+    "difficulty": "medium",
+    "topic": "Water Cycle",
+    "translationId": "Matahari menghangatkan air laut dan memulai evaporasi ke langit.",
+    "translationEn": "The sun warms ocean water and starts evaporation into the sky.",
+    "translationDe": "Die Sonne erwärmt Meerwasser und startet die Verdunstung in den Himmel."
+  },
+  {
+    "id": "spk-en-09",
+    "language": "en",
+    "text": "We work in small groups to practice everyday travel dialogues.",
+    "difficulty": "medium",
+    "topic": "Travel",
+    "translationId": "Kami bekerja dalam kelompok kecil untuk melatih dialog perjalanan.",
+    "translationEn": "We work in small groups to practice everyday travel dialogues.",
+    "translationDe": "Wir arbeiten in kleinen Gruppen für alltägliche Reisedialoge."
+  },
+  {
+    "id": "spk-en-10",
+    "language": "en",
+    "text": "Every student can check vocabulary offline using the classroom dictionary.",
+    "difficulty": "medium",
+    "topic": "Dictionary",
+    "translationId": "Setiap siswa dapat memeriksa kosakata secara offline memakai kamus kelas.",
+    "translationEn": "Every student can check vocabulary offline using the classroom dictionary.",
+    "translationDe": "Jeder Schüler kann Vokabeln offline im Klassenwörterbuch nachschlagen."
+  },
+  {
+    "id": "spk-en-11",
+    "language": "en",
+    "text": "How much is a round-trip ticket to the city museum?",
+    "difficulty": "medium",
+    "topic": "Travel",
+    "translationId": "Berapa harga tiket pulang-pergi ke museum kota?",
+    "translationEn": "How much is a round-trip ticket to the city museum?",
+    "translationDe": "Wie viel kostet eine Hin- und Rückfahrkarte zum Stadtmuseum?"
+  },
+  {
+    "id": "spk-en-12",
+    "language": "en",
+    "text": "During condensation, rising water vapor cools down and forms clouds.",
+    "difficulty": "hard",
+    "topic": "Water Cycle",
+    "translationId": "Selama kondensasi, uap air yang naik mendingin dan membentuk awan.",
+    "translationEn": "During condensation, rising water vapor cools down and forms clouds.",
+    "translationDe": "Während der Kondensation kühlt aufsteigender Wasserdampf ab und bildet Wolken."
+  },
+  {
+    "id": "spk-en-13",
+    "language": "en",
+    "text": "Remembering German articles is easier when you learn each noun with examples.",
+    "difficulty": "hard",
+    "topic": "Language Learning",
+    "translationId": "Mengingat artikel Jerman lebih mudah jika belajar setiap kata benda dengan contoh.",
+    "translationEn": "Remembering German articles is easier when you learn each noun with examples.",
+    "translationDe": "Deutsche Artikel merkt man sich leichter, wenn man jedes Nomen mit Beispielen lernt."
+  },
+  {
+    "id": "spk-en-14",
+    "language": "en",
+    "text": "Before boarding the flight, travelers must keep their passports and boarding passes ready.",
+    "difficulty": "hard",
+    "topic": "Travel",
+    "translationId": "Sebelum naik pesawat, pelancong harus menyiapkan paspor dan tiket pesawat.",
+    "translationEn": "Before boarding the flight, travelers must keep their passports and boarding passes ready.",
+    "translationDe": "Vor dem Einsteigen müssen Reisende Reisepass und Bordkarte bereithalten."
+  },
+  {
+    "id": "spk-en-15",
+    "language": "en",
+    "text": "Consistent speaking practice helps learners pronounce unfamiliar words with greater clarity.",
+    "difficulty": "hard",
+    "topic": "Speaking",
+    "translationId": "Latihan bicara konsisten membantu pelajar mengucapkan kata asing dengan lebih jelas.",
+    "translationEn": "Consistent speaking practice helps learners pronounce unfamiliar words with greater clarity.",
+    "translationDe": "Regelmäßige Sprechübung hilft Lernenden, ungewohnte Wörter deutlicher auszusprechen."
+  },
+  {
+    "id": "spk-en-16",
+    "language": "en",
+    "text": "Precipitation returns fresh water to rivers, lakes, and forests across the continent.",
+    "difficulty": "hard",
+    "topic": "Water Cycle",
+    "translationId": "Presipitasi mengembalikan air tawar ke sungai, danau, dan hutan di seluruh benua.",
+    "translationEn": "Precipitation returns fresh water to rivers, lakes, and forests across the continent.",
+    "translationDe": "Niederschlag bringt Süßwasser zurück in Flüsse, Seen und Wälder."
+  },
+  {
+    "id": "spk-de-01",
+    "language": "de",
+    "text": "Die Straße ist heute sehr groß und schön.",
+    "difficulty": "easy",
+    "topic": "Alltag",
+    "translationId": "Jalan itu hari ini sangat luas dan indah.",
+    "translationEn": "The street is very wide and beautiful today.",
+    "translationDe": "Die Straße ist heute sehr groß und schön."
+  },
+  {
+    "id": "spk-de-02",
+    "language": "de",
+    "text": "Ich möchte bitte ein Glas kaltes Wasser trinken.",
+    "difficulty": "easy",
+    "topic": "Essen & Trinken",
+    "translationId": "Saya ingin minum segelas air dingin, tolong.",
+    "translationEn": "I would like to drink a glass of cold water, please.",
+    "translationDe": "Ich möchte bitte ein Glas kaltes Wasser trinken."
+  },
+  {
+    "id": "spk-de-03",
+    "language": "de",
+    "text": "Der Schüler übt jeden Tag die deutsche Sprache.",
+    "difficulty": "easy",
+    "topic": "Schule",
+    "translationId": "Siswa itu berlatih bahasa Jerman setiap hari.",
+    "translationEn": "The student practices the German language every day.",
+    "translationDe": "Der Schüler übt jeden Tag die deutsche Sprache."
+  },
+  {
+    "id": "spk-de-04",
+    "language": "de",
+    "text": "Der rote Apfel schmeckt sehr frisch und süß.",
+    "difficulty": "easy",
+    "topic": "Essen & Trinken",
+    "translationId": "Apel merah itu rasanya sangat segar dan manis.",
+    "translationEn": "The red apple tastes very fresh and sweet.",
+    "translationDe": "Der rote Apfel schmeckt sehr frisch und süß."
+  },
+  {
+    "id": "spk-de-05",
+    "language": "de",
+    "text": "Das Wörterbuch liegt offen auf dem Tisch.",
+    "difficulty": "easy",
+    "topic": "Klassenzimmer",
+    "translationId": "Kamus itu terletak terbuka di atas meja.",
+    "translationEn": "The dictionary is lying open on the desk.",
+    "translationDe": "Das Wörterbuch liegt offen auf dem Tisch."
+  },
+  {
+    "id": "spk-de-06",
+    "language": "de",
+    "text": "Die heiße Suppe mit Gemüse schmeckt wunderbar.",
+    "difficulty": "easy",
+    "topic": "Essen & Trinken",
+    "translationId": "Sup panas dengan sayuran itu rasanya luar biasa.",
+    "translationEn": "The hot soup with vegetables tastes wonderful.",
+    "translationDe": "Die heiße Suppe mit Gemüse schmeckt wunderbar."
+  },
+  {
+    "id": "spk-de-07",
+    "language": "de",
+    "text": "Wir öffnen das Buch und hören zuerst das Beispiel.",
+    "difficulty": "medium",
+    "topic": "Klassenzimmer",
+    "translationId": "Kami membuka buku dan mendengarkan contoh terlebih dahulu.",
+    "translationEn": "We open the book and listen to the example first.",
+    "translationDe": "Wir öffnen das Buch und hören zuerst das Beispiel."
+  },
+  {
+    "id": "spk-de-08",
+    "language": "de",
+    "text": "Zum Frühstück esse ich gern frisches Brot mit Käse.",
+    "difficulty": "medium",
+    "topic": "Essen & Trinken",
+    "translationId": "Untuk sarapan saya suka makan roti segar dengan keju.",
+    "translationEn": "For breakfast I enjoy eating fresh bread with cheese.",
+    "translationDe": "Zum Frühstück esse ich gern frisches Brot mit Käse."
+  },
+  {
+    "id": "spk-de-09",
+    "language": "de",
+    "text": "Viele Schüler gehen morgens zu Fuß in die Schule.",
+    "difficulty": "medium",
+    "topic": "Alltag",
+    "translationId": "Banyak siswa pergi ke sekolah dengan berjalan kaki di pagi hari.",
+    "translationEn": "Many students walk to school on foot in the morning.",
+    "translationDe": "Viele Schüler gehen morgens zu Fuß in die Schule."
+  },
+  {
+    "id": "spk-de-10",
+    "language": "de",
+    "text": "Die Sonne erwärmt das Meer und lässt Wasser verdunsten.",
+    "difficulty": "medium",
+    "topic": "Wasserkreislauf",
+    "translationId": "Matahari menghangatkan laut dan menguapkan air.",
+    "translationEn": "The sun warms the sea and causes water to evaporate.",
+    "translationDe": "Die Sonne erwärmt das Meer und lässt Wasser verdunsten."
+  },
+  {
+    "id": "spk-de-11",
+    "language": "de",
+    "text": "Entschuldigung, können Sie diese Übung noch einmal erklären?",
+    "difficulty": "medium",
+    "topic": "Klassenzimmer",
+    "translationId": "Permisi, bisakah Anda menjelaskan latihan ini sekali lagi?",
+    "translationEn": "Excuse me, could you explain this exercise one more time?",
+    "translationDe": "Entschuldigung, können Sie diese Übung noch einmal erklären?"
+  },
+  {
+    "id": "spk-de-12",
+    "language": "de",
+    "text": "Bei der Kondensation bilden sich große Wolken hoch über den Bergen.",
+    "difficulty": "hard",
+    "topic": "Wasserkreislauf",
+    "translationId": "Saat kondensasi, awan besar terbentuk tinggi di atas pegunungan.",
+    "translationEn": "During condensation, large clouds form high above the mountains.",
+    "translationDe": "Bei der Kondensation bilden sich große Wolken hoch über den Bergen."
+  },
+  {
+    "id": "spk-de-13",
+    "language": "de",
+    "text": "Der Lehrer prüft die Antworten und gibt hilfreiche Rückmeldungen an die Klasse.",
+    "difficulty": "hard",
+    "topic": "Unterricht",
+    "translationId": "Guru memeriksa jawaban dan memberi umpan balik berguna kepada kelas.",
+    "translationEn": "The teacher reviews the answers and gives helpful feedback to the class.",
+    "translationDe": "Der Lehrer prüft die Antworten und gibt hilfreiche Rückmeldungen an die Klasse."
+  },
+  {
+    "id": "spk-de-14",
+    "language": "de",
+    "text": "Mit regelmäßiger Übung können Schüler Umlaute und das Eszett sicher aussprechen.",
+    "difficulty": "hard",
+    "topic": "Aussprache",
+    "translationId": "Dengan latihan rutin, siswa dapat mengucapkan umlaut dan huruf ß dengan mantap.",
+    "translationEn": "With regular practice, students can pronounce umlauts and Eszett confidently.",
+    "translationDe": "Mit regelmäßiger Übung können Schüler Umlaute und das Eszett sicher aussprechen."
+  },
+  {
+    "id": "spk-de-15",
+    "language": "de",
+    "text": "Der Niederschlag bringt das Regenwasser zurück in die Flüsse und grünen Wälder.",
+    "difficulty": "hard",
+    "topic": "Wasserkreislauf",
+    "translationId": "Presipitasi membawa air hujan kembali ke sungai dan hutan yang hijau.",
+    "translationEn": "Precipitation brings rainwater back into rivers and green forests.",
+    "translationDe": "Der Niederschlag bringt das Regenwasser zurück in die Flüsse und grünen Wälder."
+  },
+  {
+    "id": "spk-de-16",
+    "language": "de",
+    "text": "Herzliche Grüße aus unserem Klassenzimmer, wo wir gemeinsam drei Sprachen üben!",
+    "difficulty": "hard",
+    "topic": "Grüße & Schule",
+    "translationId": "Salam hangat dari ruang kelas kami, tempat kita berlatih tiga bahasa bersama!",
+    "translationEn": "Warm greetings from our classroom, where we practice three languages together!",
+    "translationDe": "Herzliche Grüße aus unserem Klassenzimmer, wo wir gemeinsam drei Sprachen üben!"
+  }
+]
