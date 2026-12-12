@@ -13,10 +13,10 @@ import {
   GraduationCap,
   Loader2,
   Megaphone,
+  Play,
   Plus,
   Presentation,
   QrCode,
-  Sparkles,
   Trash2,
   Trophy,
   Users,
@@ -282,7 +282,7 @@ export default function TeacherHubPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
             <GraduationCap className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[var(--nola-ink)]">
+          <h1 className="font-editorial mt-4 text-2xl font-normal text-[var(--nola-ink)]">
             {messages.auth.teacherLoginTitle}
           </h1>
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
@@ -308,7 +308,7 @@ export default function TeacherHubPage() {
               {demoLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
+                <Play className="h-4 w-4" aria-hidden="true" />
               )}
               <span>{messages.auth.demoLoginButton}</span>
             </button>
@@ -333,7 +333,7 @@ export default function TeacherHubPage() {
               {messages.roles.teacher}: {teacher.name}
             </span>
           </span>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-editorial mt-2 text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
             {messages.classes.title}
           </h1>
           <p className="mt-1 text-sm text-[var(--nola-ink-secondary)]">
@@ -410,19 +410,23 @@ export default function TeacherHubPage() {
                   </div>
 
                   {/* Badges */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs font-bold">
                     <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-[var(--nola-ink-secondary)] uppercase">
                       <Globe className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
                       {cls.language}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-[var(--nola-ink-secondary)]">
+                    <span aria-hidden="true" className="whitespace-pre text-[var(--nola-border-strong)]"> · </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-[var(--nola-ink-secondary)] tabular-nums">
                       <Users className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
                       {t('classes.studentsCount', { count: cls.studentCount })}
                     </span>
                     {cls.activeSessionId && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-success-soft)] px-2.5 py-1 text-[var(--nola-success)]">
-                        {messages.classes.activeSession}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="whitespace-pre text-[var(--nola-border-strong)]"> · </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-success-soft)] px-2.5 py-1 text-[var(--nola-success)]">
+                          {messages.classes.activeSession}
+                        </span>
+                      </>
                     )}
                   </div>
                 </div>
@@ -484,12 +488,12 @@ export default function TeacherHubPage() {
             <BookOpen className="h-5 w-5 text-[var(--nola-primary)]" aria-hidden="true" />
             <h2
               id="saved-materials-heading"
-              className="text-xl font-extrabold text-[var(--nola-ink)]"
+              className="font-editorial text-xl font-normal text-[var(--nola-ink)]"
             >
               {messages.materials.title}
             </h2>
           </div>
-          <span className="rounded-full bg-[var(--nola-surface-subtle)] px-3 py-1 text-xs font-bold text-[var(--nola-ink-secondary)]">
+          <span className="rounded-full bg-[var(--nola-surface-subtle)] px-3 py-1 text-xs font-bold text-[var(--nola-ink-secondary)] tabular-nums">
             {materials.length}
           </span>
         </div>
@@ -531,11 +535,12 @@ export default function TeacherHubPage() {
                       </p>
                     )}
 
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--nola-ink-muted)]">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--nola-ink-muted)]">
                       <span className="rounded bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-bold uppercase text-[var(--nola-ink-secondary)]">
                         {mat.language}
                       </span>
-                      <span>
+                      <span aria-hidden="true" className="whitespace-pre text-[var(--nola-border-strong)]"> · </span>
+                      <span className="tabular-nums">
                         {new Date(mat.createdAt).toLocaleDateString()}
                       </span>
                     </div>

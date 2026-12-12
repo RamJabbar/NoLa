@@ -47,10 +47,10 @@ export function sanitizeText(input: unknown, maxLength = 4000): string {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     // Remove script/style tags and their contents
     .replace(/<\s*(script|style)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-    // Strip remaining HTML tags
-    .replace(/<\/?[a-zA-Z][^>]*>/g, '')
-    // Neutralize javascript:/data: URI injections if present inline
-    .replace(/\b(?:javascript|vbscript):/gi, '')
+    // Strip remaining HTML tags (including unclosed tags)
+    .replace(/<\/?[a-zA-Z][^>]*>?/g, '')
+    // Neutralize javascript:/vbscript:/data: URI injections if present inline
+    .replace(/\b(?:javascript|vbscript|data):/gi, '')
     .trim();
 
   if (maxLength > 0 && cleaned.length > maxLength) {

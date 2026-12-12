@@ -11,16 +11,41 @@ import {
 } from '@/app/api/_lib/helpers';
 import type { Difficulty, LanguageCode, PointWeights, QuizQuestion } from '@/types';
 
-const patchQuestionSchema = z.object({
-  id: z.string().trim().max(80).optional(),
-  type: z.enum(['mcq', 'fill_blank', 'speaking']),
-  prompt: z.string().trim().min(2).max(600),
-  options: z.array(z.string().trim().min(1).max(200)).max(6).optional(),
-  correctAnswer: z.string().trim().min(1).max(400).optional(),
-  explanation: z.string().trim().max(600).optional(),
-  language: z.enum(['id', 'en', 'de']).optional(),
-  targetSentence: z.string().trim().max(400).optional(),
-});
+const patchQuestionSchema = z
+  .object({
+    id: z.string().trim().max(80).optional(),
+    type: z.enum(['mcq', 'fill_blank', 'speaking']),
+    prompt: z.string().trim().min(2).max(600),
+    options: z.array(z.string().trim().min(1).max(200)).max(6).optional(),
+    correctAnswer: z.string().trim().min(1).max(400).optional(),
+    explanation: z.string().trim().max(600).optional(),
+    language: z.enum(['id', 'en', 'de']).optional(),
+    targetSentence: z.string().trim().max(400).optional(),
+  })
+  .superRefine((q, ctx) => {
+    if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Soal pilihan ganda membutuhkan minimal 2 opsi.',
+        path: ['options'],
+      });
+    }
+    if (q.type === 'speaking') {
+      if (!q.targetSentence?.trim() && !q.correctAnswer?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Soal berbicara membutuhkan kalimat target (targetSentence).',
+          path: ['targetSentence'],
+        });
+      }
+    } else if (!q.correctAnswer?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Jawaban benar wajib diisi.',
+        path: ['correctAnswer'],
+      });
+    }
+  });
 
 const patchChallengeSchema = z.object({
   title: z.string().trim().min(2).max(150).optional(),
@@ -238,6 +263,9 @@ export async function PATCH(
 
   const nextTitle =
     parsed.data.title !== undefined ? sanitizeText(parsed.data.title, 150) : row.title;
+  if (parsed.data.title !== undefined && nextTitle.length < 2) {
+    return jsonError('Judul challenge minimal 2 karakter setelah sanitasi.', 400);
+  }
   const nextDescription =
     parsed.data.materialSummary !== undefined
       ? sanitizeText(parsed.data.materialSummary, 2000)
@@ -273,6 +301,7 @@ export async function PATCH(
         ? sanitizeText(q.targetSentence, 400)
         : undefined;
       const correctAnswer = sanitizeText(q.correctAnswer || targetSentence || '', 400);
+      const cleanExplanation = q.explanation ? sanitizeText(q.explanation, 600) : '';
 
       return {
         id: sanitizeText(q.id || `chq-${idx + 1}-${generateId().slice(0, 8)}`, 80),
@@ -280,7 +309,7 @@ export async function PATCH(
         prompt: sanitizeText(q.prompt, 600),
         ...(cleanOptions && cleanOptions.length > 0 ? { options: cleanOptions } : {}),
         correctAnswer,
-        ...(q.explanation ? { explanation: sanitizeText(q.explanation, 600) } : {}),
+        ...(cleanExplanation ? { explanation: cleanExplanation } : {}),
         language: q.language ?? nextLanguage,
         ...(q.type === 'speaking'
           ? { targetSentence: targetSentence || correctAnswer }
@@ -289,6 +318,22 @@ export async function PATCH(
             : {}),
       };
     });
+
+    for (const q of nextQuestions) {
+      if (q.prompt.length < 2) {
+        return jsonError('Pertanyaan setiap soal minimal 2 karakter setelah sanitasi.', 400);
+      }
+      if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+        return jsonError('Soal pilihan ganda membutuhkan minimal 2 opsi jawaban yang valid.', 400);
+      }
+      if (q.type === 'speaking') {
+        if (!(q.targetSentence || q.correctAnswer || '').length) {
+          return jsonError('Soal berbicara membutuhkan kalimat target yang valid.', 400);
+        }
+      } else if (!q.correctAnswer.length) {
+        return jsonError('Jawaban benar setiap soal tidak boleh kosong setelah sanitasi.', 400);
+      }
+    }
   } else {
     nextQuestions = safeJsonParse<QuizQuestion[]>(row.questions_json, []);
   }

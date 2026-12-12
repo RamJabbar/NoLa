@@ -268,6 +268,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const cleanTitle = sanitizeText(parsed.data.title, 150);
+  if (cleanTitle.length < 2) {
+    return jsonError('Judul challenge minimal 2 karakter setelah sanitasi.', 400);
+  }
   const cleanSummary = sanitizeText(
     parsed.data.materialSummary ?? parsed.data.description ?? fallbackSummary,
     2000
@@ -284,6 +287,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       q.correctAnswer || targetSentence || '',
       400
     );
+    const cleanExplanation = q.explanation ? sanitizeText(q.explanation, 600) : '';
 
     return {
       id: sanitizeText(q.id || `chq-${idx + 1}-${generateId().slice(0, 8)}`, 80),
@@ -291,7 +295,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       prompt: sanitizeText(q.prompt, 600),
       ...(cleanOptions && cleanOptions.length > 0 ? { options: cleanOptions } : {}),
       correctAnswer,
-      ...(q.explanation ? { explanation: sanitizeText(q.explanation, 600) } : {}),
+      ...(cleanExplanation ? { explanation: cleanExplanation } : {}),
       language: q.language ?? parsed.data.language,
       ...(q.type === 'speaking'
         ? { targetSentence: targetSentence || correctAnswer }
@@ -300,6 +304,22 @@ export async function POST(request: Request): Promise<NextResponse> {
           : {}),
     };
   });
+
+  for (const q of sanitizedQuestions) {
+    if (q.prompt.length < 2) {
+      return jsonError('Pertanyaan setiap soal minimal 2 karakter setelah sanitasi.', 400);
+    }
+    if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+      return jsonError('Soal pilihan ganda membutuhkan minimal 2 opsi jawaban yang valid.', 400);
+    }
+    if (q.type === 'speaking') {
+      if (!(q.targetSentence || q.correctAnswer || '').length) {
+        return jsonError('Soal berbicara membutuhkan kalimat target yang valid.', 400);
+      }
+    } else if (!q.correctAnswer.length) {
+      return jsonError('Jawaban benar setiap soal tidak boleh kosong setelah sanitasi.', 400);
+    }
+  }
 
   let shareCode = '';
   for (let attempt = 0; attempt < 10; attempt++) {

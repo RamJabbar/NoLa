@@ -23,10 +23,10 @@ import {
   Loader2,
   Mic,
   Plus,
-  Sparkles,
   Trash2,
   Trophy,
   Users,
+  Wand2,
   X,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
@@ -617,7 +617,7 @@ function TeacherChallengesContent() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
             <GraduationCap className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[var(--nola-ink)]">
+          <h1 className="font-editorial mt-4 text-2xl font-normal text-[var(--nola-ink)]">
             {messages.auth.teacherLoginTitle}
           </h1>
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
@@ -633,7 +633,7 @@ function TeacherChallengesContent() {
               {demoLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <Trophy className="h-4 w-4" aria-hidden="true" />
               )}
               <span>{messages.auth.demoLoginButton}</span>
             </button>
@@ -664,7 +664,7 @@ function TeacherChallengesContent() {
               </span>
             )}
           </div>
-          <h1 className="mt-1.5 flex items-center gap-2 text-2xl font-extrabold text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-editorial mt-1.5 flex items-center gap-2 text-2xl font-normal text-[var(--nola-ink)] sm:text-3xl">
             <Trophy className="h-7 w-7 text-[var(--nola-accent)]" aria-hidden="true" />
             <span>{messages.challenges.title}</span>
           </h1>
@@ -974,7 +974,7 @@ function TeacherChallengesContent() {
                       {aiGenerating ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       ) : (
-                        <Sparkles className="h-4 w-4" aria-hidden="true" />
+                        <Wand2 className="h-4 w-4" aria-hidden="true" />
                       )}
                       <span>{messages.boardQuiz.generateFromBoard}</span>
                     </button>

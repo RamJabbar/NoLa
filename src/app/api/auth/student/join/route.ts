@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { hashPin, setSessionCookie, verifyPin } from '@/lib/auth';
+import { getStudentSession, hashPin, setSessionCookie, verifyPin } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { generateId, normalizeClassCode, sanitizeNickname } from '@/lib/security';
 import {
@@ -75,6 +75,13 @@ export async function POST(request: Request): Promise<NextResponse> {
         );
       }
     } else if (pin) {
+      const existingSession = await getStudentSession(request);
+      if (existingSession?.id !== studentRow.id) {
+        return jsonError(
+          'Nama panggilan ini sudah terdaftar tanpa PIN. Masuk tanpa PIN jika ini akun Anda, atau gunakan nama panggilan lain.',
+          409
+        );
+      }
       const nextPinHash = hashPin(pin);
       db.prepare('UPDATE students SET pin_hash = ?, updated_at = ? WHERE id = ?').run(
         nextPinHash,

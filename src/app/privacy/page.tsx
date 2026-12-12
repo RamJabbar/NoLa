@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </span>
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+            <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
               {messages.privacy.title}
             </h1>
             <p className="mt-1 text-base text-[var(--nola-ink-secondary)]">

@@ -116,7 +116,7 @@ export default function StudentProfilePage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--nola-accent-soft)] text-[var(--nola-accent)]">
             <QrCode className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[var(--nola-ink)]">
+          <h1 className="font-editorial mt-4 text-2xl font-normal text-[var(--nola-ink)]">
             {messages.auth.joinClassTitle}
           </h1>
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
@@ -188,7 +188,7 @@ export default function StudentProfilePage() {
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-extrabold text-[var(--nola-ink)]">
+                <h1 className="font-editorial text-2xl font-normal text-[var(--nola-ink)]">
                   {student.nickname}
                 </h1>
                 <span className="rounded-full bg-[var(--nola-primary-soft)] px-3 py-0.5 text-xs font-extrabold text-[var(--nola-primary-ink)]">

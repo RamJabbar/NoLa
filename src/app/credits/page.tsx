@@ -6,8 +6,8 @@ import {
   Award,
   BookOpen,
   Code2,
+  Compass,
   Mic,
-  Sparkles,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
 
@@ -52,7 +52,7 @@ export default function CreditsPage() {
             <Award className="h-6 w-6" aria-hidden="true" />
           </span>
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+            <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
               {messages.credits.title}
             </h1>
             <p className="mt-1 text-base text-[var(--nola-ink-secondary)]">
@@ -146,7 +146,7 @@ export default function CreditsPage() {
         <section className="nola-card p-6">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
+              <Compass className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
               <h2 className="text-lg font-bold text-[var(--nola-ink)]">

@@ -16,10 +16,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
         {children}
       </main>
       <footer className="no-print border-t border-[var(--nola-border)] bg-[var(--nola-surface)]">
-        <div className="nola-brand-bar h-0.5 w-full opacity-85" aria-hidden="true" />
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 py-5 text-sm text-[var(--nola-ink-secondary)] sm:flex-row sm:items-center sm:px-6">
           <div className="flex flex-col gap-0.5">
-            <span className="font-bold text-[var(--nola-ink)]">
+            <span className="font-editorial text-base font-normal text-[var(--nola-ink)]">
               {messages.common.appName} — {messages.common.appTagline}
             </span>
             <span className="text-xs text-[var(--nola-ink-muted)]">

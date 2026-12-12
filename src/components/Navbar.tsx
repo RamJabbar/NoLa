@@ -46,6 +46,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { lang, setLang, messages, fontScale, setFontScale, isOnline } = useI18n();
+  const isXLarge = fontScale === 'xlarge';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [auth, setAuth] = useState<AuthMeResponse>({ teacher: null, student: null });
@@ -136,23 +137,22 @@ export function Navbar() {
             : 'Langsung ke konten utama'}
       </a>
 
-      <header className="no-print sticky top-0 z-40 border-b border-[var(--nola-border)] bg-[var(--nola-surface)]/95 backdrop-blur">
-        <div className="nola-brand-bar h-1 w-full" aria-hidden="true" />
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+      <header className="no-print sticky top-0 z-40 overflow-x-clip border-b border-[var(--nola-border)] bg-[var(--nola-surface)]/95 backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6">
           {/* Brand */}
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 rounded-lg py-1 pr-2 font-bold text-[var(--nola-ink)] transition-colors hover:text-[var(--nola-primary)]"
+            className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1 font-bold text-[var(--nola-ink)] transition-colors hover:text-[var(--nola-primary)]"
             aria-label={`${messages.common.appName} — ${messages.common.appTagline}`}
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-[#ff7a1a] via-[#e62b1e] to-[#0b5ef5] text-sm font-extrabold tracking-tight text-white shadow-xs">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--nola-primary)] font-editorial text-sm font-bold text-white">
               NL
             </span>
             <span className="flex flex-col leading-tight">
-              <span className="bg-gradient-to-r from-[#c2410c] via-[#ff6b1a] to-[#0b5ef5] bg-clip-text text-base font-extrabold tracking-tight text-transparent">
+              <span className="text-base font-bold tracking-tight text-[var(--nola-ink)]">
                 {messages.common.appName}
               </span>
-              <span className="hidden text-[0.6875rem] font-bold text-[var(--nola-accent)] xl:inline">
+              <span className="hidden 2xl:inline text-[0.65rem] font-mono uppercase tracking-wider text-[var(--nola-ink-muted)]">
                 kNOwledge LAnguage
               </span>
             </span>
@@ -161,7 +161,7 @@ export function Navbar() {
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden items-center gap-1 lg:flex"
+            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden xl:flex'} min-w-0 shrink overflow-hidden items-center gap-0.5`}
           >
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = isActive(href);
@@ -170,12 +170,12 @@ export function Navbar() {
                   key={href}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors ${active
-                      ? 'bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]'
-                      : 'text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)] hover:text-[var(--nola-ink)]'
+                  className={`inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 2xl:px-2 py-1.5 text-[0.8125rem] font-semibold transition-colors ${active
+                      ? 'border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] text-[var(--nola-ink)]'
+                      : 'border border-transparent text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)] hover:text-[var(--nola-ink)]'
                     }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline" aria-hidden="true" />
                   <span className="whitespace-nowrap">{label}</span>
                 </Link>
               );
@@ -183,7 +183,7 @@ export function Navbar() {
           </nav>
 
           {/* Right Utilities: Language, Font Size, Auth Badge, Mobile Menu Button */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {/* Language Switcher */}
             <div
               role="group"
@@ -199,8 +199,8 @@ export function Navbar() {
                     onClick={() => setLang(item.code as LanguageCode)}
                     aria-pressed={selected}
                     aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
-                    className={`min-h-8 rounded-md px-2 py-1 text-xs font-bold uppercase transition-colors ${selected
-                        ? 'bg-gradient-to-r from-[#0b6efd] to-[#0842c2] text-white shadow-2xs'
+                    className={`min-h-8 rounded-md px-1.5 py-1 text-xs font-bold uppercase transition-colors ${selected
+                        ? 'bg-[var(--nola-ink)] text-white'
                         : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                       }`}
                   >
@@ -226,7 +226,7 @@ export function Navbar() {
                     aria-pressed={selected}
                     aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
                     title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`min-h-8 rounded-md px-2 py-1 text-xs font-bold transition-colors ${selected
+                    className={`min-h-8 rounded-md px-1.5 py-1 text-xs font-bold transition-colors ${selected
                         ? 'bg-[var(--nola-ink)] text-white'
                         : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                       }`}
@@ -239,25 +239,25 @@ export function Navbar() {
 
             {/* Signed-in Teacher / Student Badge (Desktop) */}
             {(auth.teacher || auth.student) && (
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-1 sm:flex">
                 {auth.teacher && (
                   <Link
                     href="/teacher"
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--nola-primary)]/30 bg-[var(--nola-primary-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-primary-ink)] transition-colors hover:bg-[var(--nola-primary)] hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--nola-primary)]/30 bg-[var(--nola-primary-soft)] px-2 py-1 text-xs font-bold text-[var(--nola-primary-ink)] transition-colors hover:bg-[var(--nola-primary)] hover:text-white"
                     title={`${messages.roles.teacher}: ${auth.teacher.name}`}
                   >
                     <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-28 truncate">{auth.teacher.name}</span>
+                    <span className="max-w-16 xl:max-w-24 truncate">{auth.teacher.name}</span>
                   </Link>
                 )}
                 {auth.student && (
                   <Link
                     href={`/class/${encodeURIComponent(auth.student.classCode)}`}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--nola-accent)]/30 bg-[var(--nola-accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-accent)]"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--nola-accent)]/30 bg-[var(--nola-accent-soft)] px-2 py-1 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-accent)]"
                     title={`${messages.roles.student}: ${auth.student.nickname} (${auth.student.classCode})`}
                   >
                     <User className="h-3.5 w-3.5 shrink-0 text-[var(--nola-accent)]" aria-hidden="true" />
-                    <span className="max-w-24 truncate">{auth.student.nickname}</span>
+                    <span className="max-w-16 xl:max-w-24 truncate">{auth.student.nickname}</span>
                   </Link>
                 )}
                 <button
@@ -280,7 +280,7 @@ export function Navbar() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
-              className="touch-target inline-flex items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] text-[var(--nola-ink)] hover:bg-[var(--nola-surface-subtle)] lg:hidden"
+              className={`touch-target inline-flex items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] text-[var(--nola-ink)] hover:bg-[var(--nola-surface-subtle)] ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -295,7 +295,7 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div
             id="mobile-nav-menu"
-            className="border-t border-[var(--nola-border)] bg-[var(--nola-surface)] px-4 py-4 shadow-md lg:hidden"
+            className={`border-t border-[var(--nola-border)] bg-[var(--nola-surface)] px-4 py-4 shadow-md ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
               {navLinks.map(({ href, label, icon: Icon }) => {
@@ -333,7 +333,7 @@ export function Navbar() {
                       onClick={() => setLang(item.code as LanguageCode)}
                       aria-pressed={selected}
                       className={`min-h-9 rounded-md px-3 py-1 text-xs font-bold uppercase ${selected
-                          ? 'bg-gradient-to-r from-[#0b6efd] to-[#0842c2] text-white'
+                          ? 'bg-[var(--nola-ink)] text-white'
                           : 'text-[var(--nola-ink-secondary)]'
                         }`}
                     >

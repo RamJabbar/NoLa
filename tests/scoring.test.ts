@@ -8,6 +8,7 @@ import {
   gradeChallengeSubmission,
   normalizeAnswer,
 } from '@/lib/logic/scoring';
+import { computeLevelFromPoints } from '@/app/api/_lib/helpers';
 
 describe('scoring logic', () => {
   describe('normalizeAnswer', () => {
@@ -193,6 +194,15 @@ describe('scoring logic', () => {
       expect(result.correctCount).toBe(1);
       expect(result.details[0].isCorrect).toBe(true);
     });
+
+    it('ignores forged accuracy: 1.0 when spokenText does not match targetSentence', () => {
+      const result = gradeChallengeSubmission([sampleQuestions[3]], {
+        q4: { spokenText: 'hallo welt', accuracy: 1.0 },
+      });
+      expect(result.correctCount).toBe(0);
+      expect(result.details[0].isCorrect).toBe(false);
+      expect(result.details[0].accuracy).toBeLessThan(0.75);
+    });
   });
 
   describe('calculateStudentLevel', () => {
@@ -258,6 +268,15 @@ describe('scoring logic', () => {
         nextLevelMin: 200,
         progressPercent: 0,
       });
+    });
+
+    it('keeps computeLevelFromPoints(499) synchronized with calculateStudentLevel(499)', () => {
+      const fromHelper = computeLevelFromPoints(499);
+      const fromScoring = calculateStudentLevel(499);
+      expect(fromHelper).toEqual(fromScoring);
+      expect(fromHelper.level).toBe(2);
+      expect(fromHelper.progressPercent).toBe(99);
+      expect(fromHelper.nextLevelMin).toBe(500);
     });
   });
 });

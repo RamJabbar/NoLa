@@ -5,6 +5,7 @@ import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { generateId, sanitizeBoardElements, sanitizeText } from '@/lib/security';
 import {
+  emitBoardState,
   emitToSession,
   jsonError,
   listSessionAttendance,
@@ -89,6 +90,28 @@ export async function POST(
   let wheelResult: WheelResult;
 
   if (parsed.data.result) {
+    const presentIds = new Set(
+      listSessionAttendance(session.id)
+        .filter((a) => a.status === 'present')
+        .map((a) => a.studentId)
+    );
+    if (parsed.data.result.type === 'winner') {
+      if (
+        !parsed.data.result.winner ||
+        !presentIds.has(parsed.data.result.winner.studentId)
+      ) {
+        return jsonError('Roda undian hanya boleh memilih siswa yang berstatus Hadir.', 400);
+      }
+    } else if (parsed.data.result.type === 'groups') {
+      const groups = parsed.data.result.groups ?? [];
+      const hasInvalidMember = groups.some((g) =>
+        g.members.some((m) => !presentIds.has(m.studentId))
+      );
+      if (groups.length === 0 || hasInvalidMember) {
+        return jsonError('Roda undian hanya boleh memilih siswa yang berstatus Hadir.', 400);
+      }
+    }
+
     wheelResult = {
       type: parsed.data.result.type,
       winner: parsed.data.result.winner
@@ -201,7 +224,7 @@ export async function POST(
       'UPDATE sessions SET board_state_json = ?, updated_at = ? WHERE id = ?'
     ).run(JSON.stringify(updatedBoardElements), now, session.id);
 
-    emitToSession(session.id, 'board_state', {
+    emitBoardState(session.id, {
       sessionId: session.id,
       elements: updatedBoardElements,
       updatedAt: now,

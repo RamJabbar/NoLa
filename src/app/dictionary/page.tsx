@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Plus,
   Search,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -305,7 +304,7 @@ export default function DictionaryPage() {
               {allEntries.length} {t('dictionary.wordLabel')}
             </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
             {t('dictionary.title')}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[var(--nola-ink-secondary)] sm:text-base">
@@ -485,7 +484,7 @@ export default function DictionaryPage() {
                     </span>
                     {entry.isCustom && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-900">
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        <BookMarked className="h-3 w-3" aria-hidden="true" />
                         {t('dictionary.customWordBadge')}
                       </span>
                     )}

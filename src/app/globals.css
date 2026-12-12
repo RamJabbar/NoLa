@@ -1,40 +1,41 @@
 @import "tailwindcss";
 
 :root {
-  /* 60% Warm Clean Neutral — 30% Vibrant Orange Primary — 10% Cobalt Blue & Coral Red Accent (WCAG AA >= 4.5:1) */
-  --nola-bg: #fffdfb;
+  /* Warm Paper & Archival Ink Studio Palette (WCAG AA >= 4.5:1) */
+  --nola-bg: #faf8f5;
   --nola-surface: #ffffff;
-  --nola-surface-subtle: #fff7f0;
-  --nola-border: #f3e4d7;
-  --nola-border-strong: #dfc3ac;
+  --nola-surface-subtle: #f4f0e8;
+  --nola-border: #e5dfd5;
+  --nola-border-strong: #cfc6b8;
 
-  --nola-ink: #18181b;
-  --nola-ink-secondary: #3f3f46;
-  --nola-ink-muted: #52525b;
+  --nola-ink: #1a1918;
+  --nola-ink-secondary: #4a4640;
+  --nola-ink-muted: #706a61;
 
-  --nola-primary: #e0530a;
-  --nola-primary-hover: #c2410c;
-  --nola-primary-bright: #ff6b1a;
-  --nola-primary-soft: #ffedd5;
-  --nola-primary-ink: #9a3412;
+  --nola-primary: #c2410c;
+  --nola-primary-hover: #9a3412;
+  --nola-primary-bright: #c2410c;
+  --nola-primary-soft: #fdf0e8;
+  --nola-primary-ink: #7c2d12;
 
-  --nola-accent: #0b5ef5;
-  --nola-accent-bright: #0b6efd;
-  --nola-accent-soft: #e0ecff;
-  --nola-accent-ink: #083596;
+  --nola-accent: #1e40af;
+  --nola-accent-bright: #1d4ed8;
+  --nola-accent-soft: #eef3fc;
+  --nola-accent-ink: #1e3a8a;
 
-  --nola-success: #15803d;
-  --nola-success-soft: #dcfce7;
-  --nola-warning: #b45309;
-  --nola-warning-soft: #fef3c7;
-  --nola-danger: #d9261c;
-  --nola-danger-soft: #fee2e2;
+  --nola-success: #166534;
+  --nola-success-soft: #ecfdf3;
+  --nola-warning: #a16207;
+  --nola-warning-soft: #fef9e7;
+  --nola-danger: #b91c1c;
+  --nola-danger-soft: #fef2f2;
 
-  --nola-radius-sm: 0.5rem;
-  --nola-radius-md: 0.75rem;
-  --nola-radius-lg: 1rem;
+  --nola-radius-sm: 0.375rem;
+  --nola-radius-md: 0.5rem;
+  --nola-radius-lg: 0.75rem;
 
   --nola-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --nola-font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
   --nola-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -55,6 +56,7 @@
   --color-nola-warning: var(--nola-warning);
   --color-nola-danger: var(--nola-danger);
   --font-sans: var(--nola-font-sans);
+  --font-serif: var(--nola-font-serif);
   --font-mono: var(--nola-font-mono);
 }
 
@@ -67,10 +69,6 @@
 
   body {
     background-color: var(--nola-bg);
-    background-image:
-      radial-gradient(circle at 8% 0%, rgba(255, 107, 26, 0.07), transparent 38%),
-      radial-gradient(circle at 92% 4%, rgba(11, 94, 245, 0.045), transparent 34%);
-    background-attachment: fixed;
     color: var(--nola-ink);
     font-family: var(--nola-font-sans);
     font-size: 1rem;
@@ -124,11 +122,21 @@
   min-width: 2.75rem;
 }
 
+/* Editorial display serif & tabular numerals */
+.font-editorial {
+  font-family: var(--nola-font-serif);
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Subtle dot-grid backdrop for interactive whiteboard canvas */
 .board-grid-bg {
   background-color: #ffffff;
-  background-image: radial-gradient(#efe0d2 1px, transparent 1px);
-  background-size: 1.5rem 1.5rem;
+  background-image: radial-gradient(#e4ddd2 1px, transparent 1px);
+  background-size: 1.375rem 1.375rem;
 }
 
 /* Elevated card surface */
@@ -136,15 +144,10 @@
   background-color: var(--nola-surface);
   border: 1px solid var(--nola-border);
   border-radius: var(--nola-radius-lg);
-  box-shadow: 0 1px 3px rgba(224, 83, 10, 0.06);
+  box-shadow: 0 1px 2px rgba(26, 25, 24, 0.04);
 }
 
-/* Brand signature gradient bar (Vibrant Orange -> Coral Red -> Cobalt Blue) */
-.nola-brand-bar {
-  background: linear-gradient(90deg, #ff7a1a 0%, #ff6b1a 48%, #e62b1e 74%, #0b5ef5 100%);
-}
-
-/* Primary action button (Vibrant Orange-to-Coral) */
+/* Primary action button (Terracotta Archival) */
 .nola-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -152,18 +155,23 @@
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.625rem 1.125rem;
-  background: linear-gradient(135deg, #ff7a1a 0%, #e04d0a 100%);
+  background-color: var(--nola-primary);
   color: #ffffff;
+  border: 1px solid rgba(124, 45, 18, 0.2);
   font-weight: 600;
   font-size: 0.9375rem;
   border-radius: var(--nola-radius-md);
-  box-shadow: 0 2px 6px rgba(224, 83, 10, 0.28);
-  transition: filter 150ms ease, transform 100ms ease, box-shadow 150ms ease;
+  box-shadow: 0 1px 2px rgba(26, 25, 24, 0.12);
+  transition: background-color 150ms ease, transform 100ms ease, box-shadow 150ms ease;
 }
 
 .nola-btn-primary:hover:not(:disabled) {
-  filter: brightness(0.93);
-  box-shadow: 0 4px 10px rgba(194, 65, 12, 0.34);
+  background-color: var(--nola-primary-hover);
+  box-shadow: 0 2px 4px rgba(26, 25, 24, 0.16);
+}
+
+.nola-btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .nola-btn-primary:disabled {
@@ -171,7 +179,7 @@
   cursor: not-allowed;
 }
 
-/* Cobalt-to-Royal Blue contrast accent button */
+/* Ink-black contrast accent button */
 .nola-btn-accent {
   display: inline-flex;
   align-items: center;
@@ -179,18 +187,23 @@
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.625rem 1.125rem;
-  background: linear-gradient(135deg, #0b6efd 0%, #0842c2 100%);
+  background-color: var(--nola-ink);
   color: #ffffff;
+  border: 1px solid rgba(26, 25, 24, 0.25);
   font-weight: 700;
   font-size: 0.9375rem;
   border-radius: var(--nola-radius-md);
-  box-shadow: 0 2px 6px rgba(11, 94, 245, 0.25);
-  transition: filter 150ms ease, transform 100ms ease, box-shadow 150ms ease;
+  box-shadow: 0 1px 2px rgba(26, 25, 24, 0.12);
+  transition: background-color 150ms ease, transform 100ms ease, box-shadow 150ms ease;
 }
 
 .nola-btn-accent:hover:not(:disabled) {
-  filter: brightness(0.93);
-  box-shadow: 0 4px 10px rgba(8, 66, 194, 0.32);
+  background-color: #2d2b29;
+  box-shadow: 0 2px 4px rgba(26, 25, 24, 0.18);
+}
+
+.nola-btn-accent:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .nola-btn-accent:disabled {
@@ -208,7 +221,7 @@
   padding: 0.625rem 1.125rem;
   background-color: var(--nola-surface);
   color: var(--nola-ink);
-  border: 1.5px solid var(--nola-border-strong);
+  border: 1px solid var(--nola-border-strong);
   font-weight: 600;
   font-size: 0.9375rem;
   border-radius: var(--nola-radius-md);
@@ -216,8 +229,8 @@
 }
 
 .nola-btn-secondary:hover:not(:disabled) {
-  background-color: var(--nola-primary-soft);
-  border-color: var(--nola-primary-bright);
+  background-color: var(--nola-surface-subtle);
+  border-color: var(--nola-ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

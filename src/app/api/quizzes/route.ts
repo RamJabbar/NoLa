@@ -114,21 +114,23 @@ export async function GET(request: Request): Promise<NextResponse> {
       .all(student.classId) as QuizDbRow[];
   }
 
-  const quizzes = rows.map((row) => {
-    const mapped = mapQuizRow(row);
-    const stats = computeQuizStats(mapped.id, mapped.questions);
-    const safeQuestions =
-      !isTeacherOwner && mapped.status === 'live'
-        ? stripQuizAnswers(mapped.questions)
-        : mapped.questions;
+  const quizzes = rows
+    .map((row) => mapQuizRow(row))
+    .filter((mapped) => isTeacherOwner || mapped.status !== 'draft')
+    .map((mapped) => {
+      const stats = computeQuizStats(mapped.id, mapped.questions);
+      const safeQuestions =
+        !isTeacherOwner && mapped.status !== 'closed'
+          ? stripQuizAnswers(mapped.questions)
+          : mapped.questions;
 
-    return {
-      ...mapped,
-      questions: safeQuestions,
-      questionCount: mapped.questions.length,
-      stats,
-    };
-  });
+      return {
+        ...mapped,
+        questions: safeQuestions,
+        questionCount: mapped.questions.length,
+        stats,
+      };
+    });
 
   return NextResponse.json({ quizzes }, { status: 200 });
 }
@@ -166,10 +168,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const cleanTitle = sanitizeText(parsed.data.title, 150);
+  if (cleanTitle.length < 2) {
+    return jsonError('Judul kuis minimal 2 karakter setelah sanitasi.', 400);
+  }
+
   const sanitizedQuestions: QuizQuestion[] = parsed.data.questions.map((q, idx) => {
     const cleanOptions = q.options
       ?.map((opt) => sanitizeText(opt, 200))
       .filter((opt) => opt.length > 0);
+    const cleanExplanation = q.explanation ? sanitizeText(q.explanation, 600) : '';
+    const cleanTargetSentence = q.targetSentence ? sanitizeText(q.targetSentence, 400) : '';
 
     return {
       id: sanitizeText(q.id || `q-${idx + 1}-${generateId().slice(0, 8)}`, 80),
@@ -177,11 +185,23 @@ export async function POST(request: Request): Promise<NextResponse> {
       prompt: sanitizeText(q.prompt, 600),
       ...(cleanOptions && cleanOptions.length > 0 ? { options: cleanOptions } : {}),
       correctAnswer: sanitizeText(q.correctAnswer, 300),
-      ...(q.explanation ? { explanation: sanitizeText(q.explanation, 600) } : {}),
+      ...(cleanExplanation ? { explanation: cleanExplanation } : {}),
       language: q.language ?? parsed.data.language,
-      ...(q.targetSentence ? { targetSentence: sanitizeText(q.targetSentence, 400) } : {}),
+      ...(cleanTargetSentence ? { targetSentence: cleanTargetSentence } : {}),
     };
   });
+
+  for (const q of sanitizedQuestions) {
+    if (q.prompt.length < 2 || q.correctAnswer.length < 1) {
+      return jsonError(
+        'Setiap soal harus memiliki pertanyaan (min 2 karakter) dan jawaban benar yang valid.',
+        400
+      );
+    }
+    if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+      return jsonError('Soal pilihan ganda membutuhkan minimal 2 opsi jawaban yang valid.', 400);
+    }
+  }
 
   const quizId = generateId('quiz');
   const now = new Date().toISOString();

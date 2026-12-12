@@ -12,6 +12,7 @@ import {
   mapSessionRow,
   parseJsonBody,
   type SessionDbRow,
+  stripQuizAnswers,
 } from '@/app/api/_lib/helpers';
 
 const updateClassSchema = z.object({
@@ -68,12 +69,26 @@ export async function GET(
     SessionDbRow & { present_count: number; absent_count: number }
   >;
 
-  const sessions = sessionRows.map((row) => ({
-    ...mapSessionRow(row),
-    presentCount: Number(row.present_count ?? 0),
-    absentCount: Number(row.absent_count ?? 0),
-    totalAttendance: Number(row.present_count ?? 0) + Number(row.absent_count ?? 0),
-  }));
+  const sessions = sessionRows.map((row) => {
+    const mapped = mapSessionRow(row);
+    if (!isOwner) {
+      mapped.boardState = mapped.boardState.filter((el) => !el.isDraft);
+      if (mapped.activeQuiz && mapped.activeQuiz.isOpen) {
+        mapped.activeQuiz = {
+          ...mapped.activeQuiz,
+          questions: stripQuizAnswers(
+            mapped.activeQuiz.questions
+          ) as typeof mapped.activeQuiz.questions,
+        };
+      }
+    }
+    return {
+      ...mapped,
+      presentCount: Number(row.present_count ?? 0),
+      absentCount: Number(row.absent_count ?? 0),
+      totalAttendance: Number(row.present_count ?? 0) + Number(row.absent_count ?? 0),
+    };
+  });
 
   const activeSession = sessions.find((s) => s.isActive) ?? sessions[0] ?? null;
 

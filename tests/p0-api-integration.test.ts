@@ -12,6 +12,7 @@ import { POST as teacherLoginPost } from '@/app/api/auth/teacher/login/route';
 import { POST as teacherDemoPost } from '@/app/api/auth/teacher/demo/route';
 import { POST as studentJoinPost } from '@/app/api/auth/student/join/route';
 import { GET as classesGet, POST as classesPost } from '@/app/api/classes/route';
+import { GET as classDetailGet } from '@/app/api/classes/[id]/route';
 import { GET as sessionsGet } from '@/app/api/sessions/route';
 import {
   GET as sessionDetailGet,
@@ -25,7 +26,7 @@ import { POST as wheelPost } from '@/app/api/sessions/[id]/wheel/route';
 import { POST as voiceCommandPost } from '@/app/api/ai/voice-command/route';
 import { POST as translatePost } from '@/app/api/ai/translate/route';
 import { POST as generateQuizPost } from '@/app/api/ai/generate-quiz/route';
-import { POST as quizzesPost } from '@/app/api/quizzes/route';
+import { GET as quizzesGet, POST as quizzesPost } from '@/app/api/quizzes/route';
 import {
   GET as quizDetailGet,
   PATCH as quizDetailPatch,
@@ -852,5 +853,295 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
     expect(rawPayload).not.toContain('2468');
     expect(rawPayload).not.toContain(classCode);
     expect(rawPayload).not.toContain(sessionId);
+  });
+
+  it('10. enforces server-side draft filtering, live quiz stripping, PIN claim guard, absent wheel rejection, and quiz grading rules', async () => {
+    // 10a. Teacher adds a draft element on the board alongside published elements
+    const nowIso = new Date().toISOString();
+    const draftEl: BoardElement = {
+      id: 'el-draft-secret',
+      type: 'vocab_card',
+      x: 80,
+      y: 80,
+      width: 320,
+      height: 180,
+      language: 'de',
+      title: 'Draft Kosakata Rahasia',
+      isDraft: true,
+      content: { topic: 'Geheim', items: [] },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    const patchBoardRes = await sessionDetailPatch(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}`,
+        'PATCH',
+        { boardElements: [...boardElements, draftEl] },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(patchBoardRes.status).toBe(200);
+
+    // 10b. Teacher creates a draft quiz with explanation, then tests draft visibility & live answer/explanation stripping
+    const quizQuestions: QuizQuestion[] = [
+      {
+        id: 'q-reg-de',
+        type: 'fill_blank',
+        prompt: 'Lengkapi: die ___ (jalan)',
+        correctAnswer: 'die Straße',
+        explanation: 'Straße ditulis dengan ß setelah vokal panjang.',
+        language: 'de',
+      },
+      {
+        id: 'q-reg-spk',
+        type: 'speaking',
+        prompt: 'Ucapkan:',
+        targetSentence: 'Ich trinke Wasser',
+        correctAnswer: 'Ich trinke Wasser',
+        explanation: 'Pelafalan kalimat sederhana.',
+        language: 'de',
+      },
+    ];
+    const draftQuizRes = await quizzesPost(
+      makeJsonRequest(
+        'http://localhost:3000/api/quizzes',
+        'POST',
+        {
+          classId,
+          sessionId,
+          title: 'Kuis Regresi Bahasa Jerman',
+          language: 'de',
+          questions: quizQuestions,
+        },
+        teacherCookie
+      )
+    );
+    expect(draftQuizRes.status).toBe(201);
+    const draftQuizId = ((await draftQuizRes.json()) as { quiz: { id: string } }).quiz.id;
+
+    // Student cannot see draft quiz in list or fetch it directly (403)
+    const studentListDraftRes = await quizzesGet(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes?classId=${classId}`,
+        'GET',
+        undefined,
+        student1Cookie
+      )
+    );
+    expect(studentListDraftRes.status).toBe(200);
+    const studentListDraftJson = (await studentListDraftRes.json()) as {
+      quizzes: Array<{ id: string }>;
+    };
+    expect(studentListDraftJson.quizzes.some((q) => q.id === draftQuizId)).toBe(false);
+
+    const studentDraftDetailRes = await quizDetailGet(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}`,
+        'GET',
+        undefined,
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+    expect(studentDraftDetailRes.status).toBe(403);
+
+    // Launch quiz live
+    const launchRes = await quizDetailPatch(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}`,
+        'PATCH',
+        { status: 'live' },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+    expect(launchRes.status).toBe(200);
+
+    // 10c. GET /api/classes/[id] as student strips isDraft elements AND strips correctAnswer + explanation on open activeQuiz
+    const studentClassRes = await classDetailGet(
+      makeJsonRequest(
+        `http://localhost:3000/api/classes/${classId}`,
+        'GET',
+        undefined,
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: classId }) }
+    );
+    expect(studentClassRes.status).toBe(200);
+    const studentClassJson = (await studentClassRes.json()) as {
+      activeSession: {
+        boardState: BoardElement[];
+        activeQuiz: {
+          isOpen: boolean;
+          questions: Array<Record<string, unknown>>;
+        } | null;
+      };
+    };
+    expect(studentClassJson.activeSession.boardState.some((el) => el.id === 'el-draft-secret')).toBe(
+      false
+    );
+    expect(studentClassJson.activeSession.activeQuiz?.isOpen).toBe(true);
+    for (const q of studentClassJson.activeSession.activeQuiz?.questions ?? []) {
+      expect(q.correctAnswer).toBeUndefined();
+      expect(q.explanation).toBeUndefined();
+    }
+
+    // 10d. GET /api/sessions/[id] as student hides isDraft elements; PATCH by edit-lock student preserves existing teacher isDraft elements
+    const studentSessionRes = await sessionDetailGet(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}`,
+        'GET',
+        undefined,
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(studentSessionRes.status).toBe(200);
+    const studentSessionJson = (await studentSessionRes.json()) as {
+      session: { boardState: BoardElement[] };
+    };
+    expect(studentSessionJson.session.boardState.some((el) => el.id === 'el-draft-secret')).toBe(
+      false
+    );
+
+    // Grant edit lock to student1, let student1 PATCH boardElements without draftEl, then verify teacher still sees draftEl
+    const grantRes = await sessionDetailPatch(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}`,
+        'PATCH',
+        { editLockStudentId: student1Id },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(grantRes.status).toBe(200);
+
+    const studentEditRes = await sessionDetailPatch(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}`,
+        'PATCH',
+        { boardElements },
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(studentEditRes.status).toBe(200);
+
+    const teacherAfterStudentEdit = await sessionDetailGet(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}`,
+        'GET',
+        undefined,
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    const teacherSessionJson = (await teacherAfterStudentEdit.json()) as {
+      session: { boardState: BoardElement[] };
+    };
+    expect(teacherSessionJson.session.boardState.some((el) => el.id === 'el-draft-secret')).toBe(
+      true
+    );
+
+    // 10e. Unauthenticated caller trying to attach a PIN to an existing PIN-less student ("Raka") gets 409
+    const hijackPinRes = await studentJoinPost(
+      makeJsonRequest('http://localhost:3000/api/auth/student/join', 'POST', {
+        classCode,
+        nickname: 'Raka',
+        pin: '1234',
+      })
+    );
+    expect(hijackPinRes.status).toBe(409);
+
+    // 10f. Wheel endpoint returns 400 when result specifies an absent student (student3Id was marked absent)
+    await attendancePatch(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}/attendance`,
+        'PATCH',
+        { studentId: student3Id, status: 'absent' },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    const invalidWheelRes = await wheelPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}/wheel`,
+        'POST',
+        {
+          mode: 'pick_one',
+          result: {
+            type: 'winner',
+            winner: { studentId: student3Id, nickname: 'Budi' },
+          },
+        },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(invalidWheelRes.status).toBe(400);
+
+    // 10g. Quiz respond: rejects empty-after-sanitization answer (400), accepts German ß <-> ss, and grades speaking server-side
+    const emptySanitizedRes = await quizRespondPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}/respond`,
+        'POST',
+        { questionId: 'q-reg-de', answer: '<script>x</script>' },
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+    expect(emptySanitizedRes.status).toBe(400);
+
+    const ssMatchRes = await quizRespondPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}/respond`,
+        'POST',
+        { questionId: 'q-reg-de', answer: 'die Strasse' },
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+    expect(ssMatchRes.status).toBe(201);
+
+    const speakingMatchRes = await quizRespondPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}/respond`,
+        'POST',
+        { questionId: 'q-reg-spk', answer: 'Ich trinke Wasser' },
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+    expect(speakingMatchRes.status).toBe(201);
+
+    // Close quiz and verify student1 got both ß<->ss and speaking marked correct
+    await quizDetailPatch(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}`,
+        'PATCH',
+        { status: 'closed' },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+
+    const closedDetailRes = await quizDetailGet(
+      makeJsonRequest(
+        `http://localhost:3000/api/quizzes/${draftQuizId}`,
+        'GET',
+        undefined,
+        student1Cookie
+      ),
+      { params: Promise.resolve({ id: draftQuizId }) }
+    );
+    expect(closedDetailRes.status).toBe(200);
+    const closedJson = (await closedDetailRes.json()) as {
+      myResponses: Array<{ questionId: string; isCorrect?: boolean }>;
+    };
+    const rDe = closedJson.myResponses.find((r) => r.questionId === 'q-reg-de');
+    const rSpk = closedJson.myResponses.find((r) => r.questionId === 'q-reg-spk');
+    expect(rDe?.isCorrect).toBe(true);
+    expect(rSpk?.isCorrect).toBe(true);
   });
 });

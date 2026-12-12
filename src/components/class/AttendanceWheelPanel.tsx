@@ -10,7 +10,8 @@ import {
   Loader2,
   RefreshCw,
   Send,
-  Sparkles,
+  Shuffle,
+  Trophy,
   UserCheck,
   Users,
   UserX,
@@ -54,14 +55,12 @@ interface SessionHistoryItem {
 }
 
 const WHEEL_COLORS = [
-  '#0b5ef5',
-  '#ff6b1a',
-  '#0842b8',
-  '#e62b1e',
-  '#2563eb',
-  '#ea580c',
-  '#0284c7',
-  '#dc2626',
+  '#1e40af',
+  '#c2410c',
+  '#166534',
+  '#b91c1c',
+  '#a16207',
+  '#334155',
 ];
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -282,7 +281,7 @@ export function AttendanceWheelPanel({
               : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
           }`}
         >
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <Trophy className="h-4 w-4" aria-hidden="true" />
           <span>{messages.attendance.spinWheelTitle}</span>
         </button>
       </div>
@@ -590,7 +589,7 @@ export function AttendanceWheelPanel({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <Shuffle className="h-4 w-4" aria-hidden="true" />
                     <span>{messages.attendance.spinNow}</span>
                   </>
                 )}

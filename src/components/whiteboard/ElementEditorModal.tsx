@@ -42,6 +42,9 @@ interface EditableVocabCard {
   article: '' | 'der' | 'die' | 'das';
   meaningId: string;
   example: string;
+  meaningEn?: string;
+  exampleTranslation?: string;
+  source?: string;
 }
 
 interface EditableSentencePart {
@@ -229,6 +232,13 @@ export function ElementEditorModal({
                 : '',
             meaningId: String(obj.meaningId ?? obj.translation ?? ''),
             example: String(obj.example ?? ''),
+            ...(typeof obj.meaningEn === 'string' && obj.meaningEn
+              ? { meaningEn: obj.meaningEn }
+              : {}),
+            ...(typeof obj.exampleTranslation === 'string' && obj.exampleTranslation
+              ? { exampleTranslation: obj.exampleTranslation }
+              : {}),
+            ...(typeof obj.source === 'string' && obj.source ? { source: obj.source } : {}),
           };
         });
       setVocabCards(
@@ -378,8 +388,10 @@ export function ElementEditorModal({
               word: v.word.trim(),
               ...(v.article ? { article: v.article } : {}),
               meaningId: v.meaningId.trim(),
+              ...(v.meaningEn ? { meaningEn: v.meaningEn } : {}),
               example: v.example.trim(),
-              source: 'manual',
+              ...(v.exampleTranslation ? { exampleTranslation: v.exampleTranslation } : {}),
+              source: v.source || 'manual',
             })),
         };
         break;

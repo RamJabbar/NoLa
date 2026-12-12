@@ -5,15 +5,17 @@ import { getDb } from '@/lib/db';
 import { sanitizeBoardElements, sanitizeText } from '@/lib/security';
 import {
   computeQuizStats,
+  emitBoardState,
   emitToSession,
   jsonError,
   listSessionAttendance,
   mapSessionRow,
   parseJsonBody,
+  safeJsonParse,
   type SessionDbRow,
   stripQuizAnswers,
 } from '@/app/api/_lib/helpers';
-import type { LanguageCode } from '@/types';
+import type { BoardElement, LanguageCode } from '@/types';
 
 const patchSessionSchema = z.object({
   boardElements: z.array(z.record(z.unknown())).optional(),
@@ -83,13 +85,18 @@ export async function GET(
     }
   }
 
+  const visibleBoardState = isOwner
+    ? session.boardState
+    : session.boardState.filter((el) => !el.isDraft);
+
   return NextResponse.json(
     {
       session: {
         ...session,
+        boardState: visibleBoardState,
         activeQuiz: activeQuizForClient,
       },
-      boardElements: session.boardState,
+      boardElements: visibleBoardState,
       attendance,
       activeQuiz: activeQuizForClient,
       activeQuizStats,
@@ -150,11 +157,25 @@ export async function PATCH(
   const now = new Date().toISOString();
 
   let nextBoardJson = row.board_state_json;
-  let sanitizedBoard = null;
+  let finalBoardElements: BoardElement[] | null = null;
 
   if (parsed.data.boardElements !== undefined) {
-    sanitizedBoard = sanitizeBoardElements(parsed.data.boardElements);
-    nextBoardJson = JSON.stringify(sanitizedBoard);
+    const sanitizedBoard = sanitizeBoardElements(parsed.data.boardElements);
+    if (!isOwner) {
+      const existingElements = safeJsonParse<BoardElement[]>(row.board_state_json, []);
+      const existingDrafts = existingElements.filter((el) => el.isDraft === true);
+      const draftIds = new Set(existingDrafts.map((el) => el.id));
+      const studentSafeElements = sanitizedBoard
+        .filter((el) => !draftIds.has(el.id))
+        .map((el) => {
+          const { isDraft: _ignored, ...rest } = el;
+          return rest;
+        });
+      finalBoardElements = [...studentSafeElements, ...existingDrafts];
+    } else {
+      finalBoardElements = sanitizedBoard;
+    }
+    nextBoardJson = JSON.stringify(finalBoardElements);
   }
 
   const nextTitle =
@@ -203,10 +224,10 @@ export async function PATCH(
   const updatedRow = db.prepare('SELECT * FROM sessions WHERE id = ?').get(row.id) as SessionDbRow;
   const updatedSession = mapSessionRow(updatedRow);
 
-  if (sanitizedBoard !== null) {
-    emitToSession(row.id, 'board_state', {
+  if (finalBoardElements !== null) {
+    emitBoardState(row.id, {
       sessionId: row.id,
-      elements: sanitizedBoard,
+      elements: finalBoardElements,
       updatedAt: now,
       actorRole: isOwner ? 'teacher' : 'student',
       actorId: isOwner ? teacher!.id : student!.id,
@@ -221,10 +242,17 @@ export async function PATCH(
     });
   }
 
+  const responseBoardState = isOwner
+    ? updatedSession.boardState
+    : updatedSession.boardState.filter((el) => !el.isDraft);
+
   return NextResponse.json(
     {
-      session: updatedSession,
-      boardElements: updatedSession.boardState,
+      session: {
+        ...updatedSession,
+        boardState: responseBoardState,
+      },
+      boardElements: responseBoardState,
     },
     { status: 200 }
   );

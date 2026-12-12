@@ -177,7 +177,7 @@ export default function SharedMaterialPage() {
           </Link>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--nola-border-strong)] bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]">
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Baca Saja / Read-Only</span>
         </span>
@@ -249,7 +249,7 @@ export default function SharedMaterialPage() {
                   </span>
                 </div>
 
-                <h1 className="text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl break-words">
+                <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl break-words">
                   {material.title}
                 </h1>
 

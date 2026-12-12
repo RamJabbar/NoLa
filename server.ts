@@ -52,8 +52,40 @@ function sessionRoom(sessionId: string): string {
   return `session:${sessionId}`;
 }
 
+function teacherSessionRoom(sessionId: string): string {
+  return `session:${sessionId}:teacher`;
+}
+
+function studentSessionRoom(sessionId: string): string {
+  return `session:${sessionId}:student`;
+}
+
 function classRoom(classId: string): string {
   return `class:${classId}`;
+}
+
+function emitBoardStateToSession(
+  io: NoLaIO,
+  sessionId: string,
+  elements: BoardElement[],
+  updatedAt: string,
+  actorRole?: 'teacher' | 'student',
+  actorId?: string
+): void {
+  io.to(teacherSessionRoom(sessionId)).emit('board_state', {
+    sessionId,
+    elements,
+    updatedAt,
+    actorRole,
+    actorId,
+  });
+  io.to(studentSessionRoom(sessionId)).emit('board_state', {
+    sessionId,
+    elements: elements.filter((el) => !el.isDraft),
+    updatedAt,
+    actorRole,
+    actorId,
+  });
 }
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -147,7 +179,7 @@ function sanitizeActiveQuizForSocket(
   return {
     ...quiz,
     questions: quiz.questions.map((q) => {
-      const { correctAnswer: _hidden, ...rest } = q;
+      const { correctAnswer: _hidden, explanation: _exp, ...rest } = q;
       return rest as unknown as QuizQuestion;
     }),
   };
@@ -177,47 +209,61 @@ function attachSocketHandlers(io: NoLaIO): void {
           return;
         }
 
+        const isOwner = isTeacherOwner(socket, session);
+        const isClassStudent = Boolean(
+          socket.data.student && socket.data.student.classId === session.class_id
+        );
+        if (!isOwner && !isClassStudent) {
+          socket.emit('error_message', {
+            code: 'UNAUTHORIZED',
+            message: 'Autentikasi kelas diperlukan untuk bergabung ke sesi.',
+          });
+          return;
+        }
+
+        const viewAsTeacher = isOwner && payload.role !== 'student';
         const room = sessionRoom(session.id);
         void socket.join(room);
         void socket.join(classRoom(session.class_id));
+        void socket.join(
+          viewAsTeacher ? teacherSessionRoom(session.id) : studentSessionRoom(session.id)
+        );
+        void socket.leave(
+          viewAsTeacher ? studentSessionRoom(session.id) : teacherSessionRoom(session.id)
+        );
         socket.data.joinedSessions.add(session.id);
 
         const db = getDb();
         const now = new Date().toISOString();
 
-        if (payload.role === 'student') {
-          const studentId = socket.data.student?.id ?? payload.studentId;
-          if (studentId) {
-            const studentRow = db
-              .prepare('SELECT id, class_id, nickname FROM students WHERE id = ? AND class_id = ?')
-              .get(studentId, session.class_id) as
-              | { id: string; class_id: string; nickname: string }
-              | undefined;
+        if (payload.role === 'student' && isClassStudent) {
+          const studentId = socket.data.student!.id;
+          const studentRow = db
+            .prepare('SELECT id, class_id, nickname FROM students WHERE id = ? AND class_id = ?')
+            .get(studentId, session.class_id) as
+            | { id: string; class_id: string; nickname: string }
+            | undefined;
 
-            if (studentRow) {
-              // Auto-mark student present on joining session
-              db.prepare(
-                `INSERT INTO attendance (id, session_id, student_id, status, joined_at, updated_at)
-                 VALUES (?, ?, ?, 'present', ?, ?)
-                 ON CONFLICT(session_id, student_id)
-                 DO UPDATE SET status = 'present', updated_at = excluded.updated_at`
-              ).run(generateId('att'), session.id, studentRow.id, now, now);
-            }
+          if (studentRow) {
+            // Auto-mark student present on joining session
+            db.prepare(
+              `INSERT INTO attendance (id, session_id, student_id, status, joined_at, updated_at)
+               VALUES (?, ?, ?, 'present', ?, ?)
+               ON CONFLICT(session_id, student_id)
+               DO UPDATE SET status = 'present', updated_at = excluded.updated_at`
+            ).run(generateId('att'), session.id, studentRow.id, now, now);
           }
         }
 
         const attendance = listSessionAttendance(session.id);
         const elements = safeJsonParse<BoardElement[]>(session.board_state_json, []);
         const rawActiveQuiz = safeJsonParse<ActiveQuizState | null>(session.active_quiz_json, null);
-        const activeQuiz = sanitizeActiveQuizForSocket(
-          rawActiveQuiz,
-          isTeacherOwner(socket, session)
-        );
+        const activeQuiz = sanitizeActiveQuizForSocket(rawActiveQuiz, viewAsTeacher);
         const editRequests = safeJsonParse<EditAccessRequest[]>(session.edit_requests_json, []);
 
         socket.emit('session_state', {
           sessionId: session.id,
-          elements,
+          elements: viewAsTeacher ? elements : elements.filter((el) => !el.isDraft),
           attendance,
           activeQuiz,
           editLockStudentId: session.edit_lock_student_id,
@@ -240,6 +286,8 @@ function attachSocketHandlers(io: NoLaIO): void {
     socket.on('leave_session', (payload) => {
       if (!payload?.sessionId) return;
       void socket.leave(sessionRoom(payload.sessionId));
+      void socket.leave(teacherSessionRoom(payload.sessionId));
+      void socket.leave(studentSessionRoom(payload.sessionId));
       socket.data.joinedSessions.delete(payload.sessionId);
     });
 
@@ -285,20 +333,37 @@ function attachSocketHandlers(io: NoLaIO): void {
         }
 
         const sanitizedElements = sanitizeBoardElements(payload.elements);
+        let finalElements: BoardElement[];
+        if (actorRole === 'student') {
+          const existingElements = safeJsonParse<BoardElement[]>(session.board_state_json, []);
+          const preservedDrafts = existingElements.filter((el) => el.isDraft === true);
+          const draftIds = new Set(preservedDrafts.map((el) => el.id));
+          const studentSafeElements = sanitizedElements
+            .filter((el) => !draftIds.has(el.id))
+            .map((el) => {
+              const { isDraft: _ignored, ...rest } = el;
+              return rest;
+            });
+          finalElements = [...studentSafeElements, ...preservedDrafts];
+        } else {
+          finalElements = sanitizedElements;
+        }
+
         const updatedAt = new Date().toISOString();
         const db = getDb();
 
         db.prepare(
           'UPDATE sessions SET board_state_json = ?, updated_at = ? WHERE id = ?'
-        ).run(JSON.stringify(sanitizedElements), updatedAt, session.id);
+        ).run(JSON.stringify(finalElements), updatedAt, session.id);
 
-        io.to(sessionRoom(session.id)).emit('board_state', {
-          sessionId: session.id,
-          elements: sanitizedElements,
+        emitBoardStateToSession(
+          io,
+          session.id,
+          finalElements,
           updatedAt,
           actorRole,
-          actorId,
-        });
+          actorId
+        );
       } catch (err) {
         console.error('[NoLa Socket] board_update error:', err);
         socket.emit('error_message', {

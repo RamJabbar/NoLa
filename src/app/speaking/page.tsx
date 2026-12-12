@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Mic,
-  Sparkles,
   WifiOff,
 } from 'lucide-react';
 import builtinSentencesRaw from '@/data/speaking-sentences.json';
@@ -268,7 +267,7 @@ export default function SpeakingPracticePage() {
               </span>
             )}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
             {t('speaking.title')}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[var(--nola-ink-secondary)] sm:text-base">
@@ -419,7 +418,7 @@ export default function SpeakingPracticePage() {
                   </span>
                   {currentSentence.source === 'teacher_material' && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-900">
-                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      <Mic className="h-3 w-3" aria-hidden="true" />
                       {currentSentence.materialTitle || 'Materi Guru'}
                     </span>
                   )}

@@ -16,16 +16,26 @@ import {
 } from '@/app/api/_lib/helpers';
 import type { ActiveQuizState, QuizQuestion } from '@/types';
 
-const quizQuestionPatchSchema = z.object({
-  id: z.string().trim().max(80).optional(),
-  type: z.enum(['mcq', 'fill_blank', 'speaking']),
-  prompt: z.string().trim().min(2).max(600),
-  options: z.array(z.string().trim().min(1).max(200)).max(6).optional(),
-  correctAnswer: z.string().trim().min(1).max(300),
-  explanation: z.string().trim().max(600).optional(),
-  language: z.enum(['id', 'en', 'de']).optional(),
-  targetSentence: z.string().trim().max(400).optional(),
-});
+const quizQuestionPatchSchema = z
+  .object({
+    id: z.string().trim().max(80).optional(),
+    type: z.enum(['mcq', 'fill_blank', 'speaking']),
+    prompt: z.string().trim().min(2).max(600),
+    options: z.array(z.string().trim().min(1).max(200)).max(6).optional(),
+    correctAnswer: z.string().trim().min(1).max(300),
+    explanation: z.string().trim().max(600).optional(),
+    language: z.enum(['id', 'en', 'de']).optional(),
+    targetSentence: z.string().trim().max(400).optional(),
+  })
+  .superRefine((q, ctx) => {
+    if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Soal pilihan ganda membutuhkan minimal 2 opsi jawaban.',
+        path: ['options'],
+      });
+    }
+  });
 
 const patchQuizSchema = z.object({
   title: z.string().trim().min(2).max(150).optional(),
@@ -88,6 +98,10 @@ export async function GET(
     );
   }
 
+  if (quiz.status === 'draft') {
+    return jsonError('Kuis ini masih berstatus draf dan belum dibuka oleh guru.', 403);
+  }
+
   // Student view: hide correctAnswer while live; include student's own submitted question IDs
   const myRows = db
     .prepare(
@@ -115,7 +129,10 @@ export async function GET(
 
   const safeQuiz =
     quiz.status === 'live'
-      ? { ...quiz, questions: stripQuizAnswers(quiz.questions) }
+      ? {
+          ...quiz,
+          questions: stripQuizAnswers(quiz.questions),
+        }
       : quiz;
 
   return NextResponse.json(
@@ -178,25 +195,46 @@ export async function PATCH(
     parsed.data.title !== undefined
       ? sanitizeText(parsed.data.title, 150)
       : currentQuiz.title;
+  if (parsed.data.title !== undefined && nextTitle.length < 2) {
+    return jsonError('Judul kuis minimal 2 karakter setelah sanitasi.', 400);
+  }
   const nextLanguage = parsed.data.language ?? currentQuiz.language;
 
   const nextQuestions: QuizQuestion[] =
     parsed.data.questions !== undefined
-      ? parsed.data.questions.map((q, idx) => ({
-          id: sanitizeText(q.id || `q-${idx + 1}-${generateId().slice(0, 8)}`, 80),
-          type: q.type,
-          prompt: sanitizeText(q.prompt, 600),
-          ...(q.options && q.options.length > 0
-            ? { options: q.options.map((opt) => sanitizeText(opt, 200)) }
-            : {}),
-          correctAnswer: sanitizeText(q.correctAnswer, 300),
-          ...(q.explanation ? { explanation: sanitizeText(q.explanation, 600) } : {}),
-          language: q.language ?? nextLanguage,
-          ...(q.targetSentence
-            ? { targetSentence: sanitizeText(q.targetSentence, 400) }
-            : {}),
-        }))
+      ? parsed.data.questions.map((q, idx) => {
+          const cleanOptions = q.options
+            ?.map((opt) => sanitizeText(opt, 200))
+            .filter((opt) => opt.length > 0);
+          const cleanExplanation = q.explanation ? sanitizeText(q.explanation, 600) : '';
+          const cleanTargetSentence = q.targetSentence ? sanitizeText(q.targetSentence, 400) : '';
+
+          return {
+            id: sanitizeText(q.id || `q-${idx + 1}-${generateId().slice(0, 8)}`, 80),
+            type: q.type,
+            prompt: sanitizeText(q.prompt, 600),
+            ...(cleanOptions && cleanOptions.length > 0 ? { options: cleanOptions } : {}),
+            correctAnswer: sanitizeText(q.correctAnswer, 300),
+            ...(cleanExplanation ? { explanation: cleanExplanation } : {}),
+            language: q.language ?? nextLanguage,
+            ...(cleanTargetSentence ? { targetSentence: cleanTargetSentence } : {}),
+          };
+        })
       : currentQuiz.questions;
+
+  if (parsed.data.questions !== undefined) {
+    for (const q of nextQuestions) {
+      if (q.prompt.length < 2 || q.correctAnswer.length < 1) {
+        return jsonError(
+          'Setiap soal harus memiliki pertanyaan (min 2 karakter) dan jawaban benar yang valid.',
+          400
+        );
+      }
+      if (q.type === 'mcq' && (!q.options || q.options.length < 2)) {
+        return jsonError('Soal pilihan ganda membutuhkan minimal 2 opsi jawaban yang valid.', 400);
+      }
+    }
+  }
 
   // Resolve target sessionId (explicitly provided, existing on quiz, or class's active session)
   let targetSessionId =

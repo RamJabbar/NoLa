@@ -11,9 +11,9 @@ import {
   Plus,
   Save,
   Send,
-  Sparkles,
   Square,
   Trash2,
+  Wand2,
 } from 'lucide-react';
 import type { LiveQuizPayload } from '@/hooks/useLiveSession';
 import { useI18n } from '@/components/I18nProvider';
@@ -634,7 +634,7 @@ export function LiveQuizPanel({
           {generating ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <Wand2 className="h-4 w-4" aria-hidden="true" />
           )}
           <span>{messages.boardQuiz.generateFromBoard}</span>
         </button>

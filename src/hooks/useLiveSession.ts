@@ -133,7 +133,11 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
   const [editRequests, setEditRequests] = useState<EditAccessRequest[]>([]);
 
   const socketRef = useRef<NoLaClientSocket | null>(null);
+  const hasPendingOfflineEditsRef = useRef(false);
+  const latestElementsRef = useRef<BoardElement[]>(initialElements);
   const resolvedActorId = actorId ?? studentId ?? '';
+  const resolvedActorIdRef = useRef(resolvedActorId);
+  resolvedActorIdRef.current = resolvedActorId;
 
   // Persist local single-device teacher whiteboard snapshot cleanly for honest offline use
   const persistLocalIfTeacher = useCallback(
@@ -151,6 +155,7 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       if (role === 'teacher') {
         const local = loadOfflineBoardSnapshot(null);
         if (local && local.length > 0) {
+          latestElementsRef.current = local;
           setElements(local);
         }
       }
@@ -192,8 +197,11 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       };
 
       const hydratedElements = Array.isArray(data.boardElements) ? data.boardElements : [];
-      setElements(hydratedElements);
-      persistLocalIfTeacher(hydratedElements);
+      if (!(role === 'teacher' && hasPendingOfflineEditsRef.current)) {
+        latestElementsRef.current = hydratedElements;
+        setElements(hydratedElements);
+        persistLocalIfTeacher(hydratedElements);
+      }
 
       if (Array.isArray(data.attendance)) {
         setAttendance(data.attendance);
@@ -339,8 +347,22 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
 
     socket.on('session_state', (payload) => {
       if (payload.sessionId !== sessionId) return;
-      setElements(payload.elements);
-      persistLocalIfTeacher(payload.elements);
+      if (role === 'teacher' && hasPendingOfflineEditsRef.current) {
+        const pendingElements = latestElementsRef.current;
+        setElements(pendingElements);
+        persistLocalIfTeacher(pendingElements);
+        socket.emit('board_update', {
+          sessionId,
+          elements: pendingElements,
+          actorRole: role,
+          actorId: resolvedActorIdRef.current,
+        });
+        hasPendingOfflineEditsRef.current = false;
+      } else {
+        latestElementsRef.current = payload.elements;
+        setElements(payload.elements);
+        persistLocalIfTeacher(payload.elements);
+      }
       setAttendance(payload.attendance);
       setActiveQuiz((prev) =>
         payload.activeQuiz
@@ -361,6 +383,7 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
 
     socket.on('board_state', (payload) => {
       if (payload.sessionId !== sessionId) return;
+      latestElementsRef.current = payload.elements;
       setElements(payload.elements);
       persistLocalIfTeacher(payload.elements);
       setLastSyncedAt(payload.updatedAt || new Date().toISOString());
@@ -401,6 +424,7 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
   // Emitters with resilient HTTP fallback & offline local persistence
   const syncBoard = useCallback(
     (nextElements: BoardElement[]) => {
+      latestElementsRef.current = nextElements;
       setElements(nextElements);
       persistLocalIfTeacher(nextElements);
 
@@ -408,14 +432,19 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
 
       const socket = socketRef.current;
       if (socket?.connected) {
+        hasPendingOfflineEditsRef.current = false;
         socket.emit('board_update', {
           sessionId,
           elements: nextElements,
           actorRole: role,
-          actorId: resolvedActorId,
+          actorId: resolvedActorIdRef.current,
         });
         setLastSyncedAt(new Date().toISOString());
         return;
+      }
+
+      if (role === 'teacher') {
+        hasPendingOfflineEditsRef.current = true;
       }
 
       // If browser is online but socket is momentarily reconnecting, persist via REST PATCH
@@ -428,6 +457,7 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
         })
           .then((res) => {
             if (res.ok) {
+              hasPendingOfflineEditsRef.current = false;
               setLastSyncedAt(new Date().toISOString());
             }
           })

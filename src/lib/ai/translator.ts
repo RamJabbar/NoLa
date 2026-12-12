@@ -81,6 +81,53 @@ const BUILTIN_GLOSSARY: GlossaryItem[] = [
     en: 'The sun is shining and the water is warm.',
     de: 'Die Sonne scheint und das Wasser ist warm.',
   },
+  {
+    id: 'Hari ini kita belajar kosakata alam dalam tiga bahasa: Indonesia, Inggris, dan Jerman (lengkap dengan artikel der/die/das). Klik kata atau gunakan kamus untuk melihat definisi!',
+    en: 'Today we learn nature vocabulary in three languages: Indonesian, English, and German (complete with der/die/das articles). Click a word or use the dictionary to see the definition!',
+    de: 'Heute lernen wir Naturvokabeln in drei Sprachen: Indonesisch, Englisch und Deutsch (komplett mit den Artikeln der/die/das). Klicke auf ein Wort oder nutze das Wörterbuch, um die Definition zu sehen!',
+  },
+  {
+    id: 'dalam tiga bahasa',
+    en: 'in three languages',
+    de: 'in drei Sprachen',
+  },
+  {
+    id: 'lengkap dengan',
+    en: 'complete with',
+    de: 'komplett mit',
+  },
+  {
+    id: 'untuk melihat definisi',
+    en: 'to see the definition',
+    de: 'um die Definition zu sehen',
+  },
+  {
+    id: 'gunakan',
+    en: 'use',
+    de: 'benutze',
+  },
+  {
+    id: 'klik kata',
+    en: 'click a word',
+    de: 'klicke auf ein Wort',
+  },
+  {
+    id: 'Perpustakaan',
+    en: 'Library',
+    de: 'die Bibliothek',
+    deBare: 'Bibliothek',
+  },
+  {
+    id: 'Adik',
+    en: 'Younger sibling',
+    de: 'das jüngere Geschwister',
+    deBare: 'jüngere Geschwister',
+  },
+  {
+    id: 'membaca buku',
+    en: 'read a book',
+    de: 'ein Buch lesen',
+  },
 
   // Greetings & Everyday Phrases
   { id: 'Selamat pagi', en: 'Good morning', de: 'Guten Morgen' },

@@ -284,7 +284,7 @@ export default function MadingPage() {
             <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('nav.mading')}</span>
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
             {t('mading.title')}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[var(--nola-ink-secondary)] sm:text-base">

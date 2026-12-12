@@ -72,7 +72,7 @@ export default function StudentChallengesListPage() {
       }
       setStudent(meData.student);
 
-      const chRes = await fetch('/api/challenges', {
+      const chRes = await fetch('/api/challenges?role=student', {
         credentials: 'same-origin',
         cache: 'no-store',
       });
@@ -131,7 +131,7 @@ export default function StudentChallengesListPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--nola-accent-soft)] text-[var(--nola-accent)]">
             <QrCode className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[var(--nola-ink)]">
+          <h1 className="font-editorial mt-4 text-2xl font-normal text-[var(--nola-ink)]">
             {messages.auth.joinClassTitle}
           </h1>
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
@@ -215,7 +215,7 @@ export default function StudentChallengesListPage() {
 
       {/* Header */}
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[var(--nola-ink)]">
+        <h1 className="font-editorial flex items-center gap-2 text-2xl font-normal text-[var(--nola-ink)]">
           <Trophy className="h-6 w-6 text-[var(--nola-accent)]" aria-hidden="true" />
           <span>{messages.challenges.title}</span>
         </h1>
@@ -249,8 +249,12 @@ export default function StudentChallengesListPage() {
         <div className="grid gap-4">
           {challenges.map((ch) => {
             const diff = difficultyMeta(ch.difficulty);
-            const hasSpeaking = ch.questions.some((q) => q.type === 'speaking');
-            const isExhausted = ch.remainingAttempts <= 0;
+            const questions = Array.isArray(ch.questions) ? ch.questions : [];
+            const hasSpeaking = questions.some((q) => q.type === 'speaking');
+            const attemptsUsed = ch.attemptsUsed ?? 0;
+            const remainingAttempts =
+              ch.remainingAttempts ?? Math.max(0, ch.maxAttempts - attemptsUsed);
+            const isExhausted = remainingAttempts <= 0;
             const canAttempt = !isExhausted && !ch.isPastDue;
 
             return (
@@ -286,7 +290,7 @@ export default function StudentChallengesListPage() {
 
                   <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--nola-ink-secondary)]">
                     <span className="rounded-lg bg-[var(--nola-surface-subtle)] px-2.5 py-1">
-                      {ch.questions.length} {messages.boardQuiz.questionCountLabel.toLowerCase()}
+                      {questions.length} {messages.boardQuiz.questionCountLabel.toLowerCase()}
                     </span>
                     {hasSpeaking && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--nola-primary-soft)] px-2.5 py-1 text-[var(--nola-primary-ink)]">
@@ -297,11 +301,11 @@ export default function StudentChallengesListPage() {
                     <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--nola-surface-subtle)] px-2.5 py-1">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       {t('challenges.attemptInfo', {
-                        current: ch.attemptsUsed,
+                        current: attemptsUsed,
                         max: ch.maxAttempts,
                       })}
                     </span>
-                    {ch.bestScore !== null && (
+                    {typeof ch.bestScore === 'number' && Number.isFinite(ch.bestScore) && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--nola-success-soft)] px-2.5 py-1 text-[var(--nola-success)]">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {Math.round(ch.bestScore)}%
@@ -332,7 +336,7 @@ export default function StudentChallengesListPage() {
                     <span>
                       {!canAttempt
                         ? messages.challenges.resultsTitle
-                        : ch.attemptsUsed > 0
+                        : attemptsUsed > 0
                           ? messages.common.retry
                           : messages.challenges.startChallenge}
                     </span>

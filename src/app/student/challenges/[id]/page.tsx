@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -103,6 +103,8 @@ export default function StudentChallengeSolverPage() {
 
   const [summaryExpanded, setSummaryExpanded] = useState(true);
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
   const [speakingEvalByQ, setSpeakingEvalByQ] = useState<
     Record<string, SpeakingEvaluation>
   >({});
@@ -117,7 +119,7 @@ export default function StudentChallengeSolverPage() {
     setError(null);
     try {
       const res = await fetch(
-        `/api/challenges/${encodeURIComponent(challengeId)}`,
+        `/api/challenges/${encodeURIComponent(challengeId)}?role=student`,
         { credentials: 'same-origin', cache: 'no-store' }
       );
       if (!res.ok) {
@@ -139,8 +141,7 @@ export default function StudentChallengeSolverPage() {
     void loadChallenge();
   }, [loadChallenge]);
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
     if (!data || submitting) return;
 
     setSubmitting(true);
@@ -152,7 +153,7 @@ export default function StudentChallengeSolverPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
-          body: JSON.stringify({ answers }),
+          body: JSON.stringify({ answers: answersRef.current }),
         }
       );
       const payload = (await res.json().catch(() => ({}))) as
@@ -218,12 +219,15 @@ export default function StudentChallengeSolverPage() {
 
   const {
     challenge,
-    mySubmissions,
-    attemptsUsed,
-    remainingAttempts,
     isPastDue,
     pointWeights,
   } = data;
+
+  const mySubmissions = Array.isArray(data.mySubmissions) ? data.mySubmissions : [];
+  const attemptsUsed = data.attemptsUsed ?? mySubmissions.length;
+  const remainingAttempts =
+    data.remainingAttempts ?? Math.max(0, challenge.maxAttempts - attemptsUsed);
+  const challengeQuestions = Array.isArray(challenge.questions) ? challenge.questions : [];
 
   const studyNotes = challenge.materialSummary || challenge.description || '';
   const nextAttemptNumber = attemptsUsed + 1;
@@ -256,7 +260,7 @@ export default function StudentChallengeSolverPage() {
       {/* Challenge Title + Transparent Scoring Info Bar */}
       <header className="nola-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="text-xl font-extrabold text-[var(--nola-ink)] sm:text-2xl">
+          <h1 className="font-editorial text-xl font-normal text-[var(--nola-ink)] sm:text-2xl">
             {challenge.title}
           </h1>
           <div className="flex items-center gap-1.5 text-xs font-bold">
@@ -377,7 +381,7 @@ export default function StudentChallengeSolverPage() {
 
           {/* Per-question Graded Details */}
           <ul className="space-y-2">
-            {challenge.questions.map((q, idx) => {
+            {challengeQuestions.map((q, idx) => {
               const detail = result.submission.details.find(
                 (d) => d.questionId === q.id
               );
@@ -454,7 +458,7 @@ export default function StudentChallengeSolverPage() {
 
       {/* CHALLENGE QUESTIONS SOLVER FORM */}
       {canSolveNow && (
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <div className="space-y-4">
           {challenge.questions.map((q, idx) => {
             const currentVal = answers[q.id];
             const textVal = typeof currentVal === 'string' ? currentVal : '';
@@ -563,7 +567,8 @@ export default function StudentChallengeSolverPage() {
           )}
 
           <button
-            type="submit"
+            type="button"
+            onClick={() => void handleSubmit()}
             disabled={submitting}
             className="nola-btn-primary w-full py-3 text-base"
           >
@@ -574,7 +579,7 @@ export default function StudentChallengeSolverPage() {
             )}
             <span>{messages.challenges.submitChallenge}</span>
           </button>
-        </form>
+        </div>
       )}
 
       {/* Past Attempts History */}

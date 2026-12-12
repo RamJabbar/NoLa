@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { gradeChallengeSubmission } from '@/lib/logic/scoring';
 import { generateId, sanitizeText } from '@/lib/security';
 import {
   computeQuizStats,
   emitToSession,
   jsonError,
   mapQuizRow,
-  normalizeQuizAnswer,
   parseJsonBody,
   type QuizDbRow,
   safeJsonParse,
@@ -56,8 +56,11 @@ export async function POST(
   }
 
   const cleanAnswer = sanitizeText(parsed.data.answer, 500);
-  const isCorrect =
-    normalizeQuizAnswer(cleanAnswer) === normalizeQuizAnswer(question.correctAnswer);
+  if (!cleanAnswer) {
+    return jsonError('Jawaban tidak boleh kosong setelah sanitasi.', 400);
+  }
+  const graded = gradeChallengeSubmission([question], { [question.id]: cleanAnswer });
+  const isCorrect = graded.correctCount === 1;
   const score = isCorrect ? 100 : 0;
   const responseId = generateId('qresp');
   const answeredAt = new Date().toISOString();

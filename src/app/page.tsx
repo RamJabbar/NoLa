@@ -12,10 +12,10 @@ import {
   Loader2,
   Mic,
   Newspaper,
+  Play,
   QrCode,
   Radio,
   ShieldCheck,
-  Sparkles,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -56,47 +56,38 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
-      {/* Hero Section */}
-      <section className="nola-card board-grid-bg relative overflow-hidden p-6 sm:p-10">
-        <div className="nola-brand-bar absolute inset-x-0 top-0 h-1.5" aria-hidden="true" />
-        <div
-          className="pointer-events-none absolute -top-20 -right-16 h-72 w-72 rounded-full bg-gradient-to-br from-[#ff7a1a]/30 via-[#ff6b1a]/20 to-[#e62b1e]/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-gradient-to-tr from-[#0b6efd]/16 to-[#0842c2]/8 blur-3xl"
-          aria-hidden="true"
-        />
-        <div className="relative max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#ff6b1a]/40 bg-gradient-to-r from-[#ffedd5] via-[#fff7ed] to-[#e0ecff] px-3.5 py-1 text-xs font-bold text-[var(--nola-primary-ink)] shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5 text-[#e0530a]" aria-hidden="true" />
+      {/* Editorial Asymmetric Hero + Live Studio Preview */}
+      <section className="grid gap-8 py-4 lg:grid-cols-12 lg:items-center lg:gap-10 lg:py-8">
+        <div className="lg:col-span-7">
+          <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--nola-primary-ink)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--nola-primary)]" aria-hidden="true" />
             <span>{messages.landing.heroBadge}</span>
           </div>
 
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-5xl sm:leading-[1.15]">
+          <h1 className="font-editorial mt-4 text-4xl font-normal leading-[1.08] tracking-[-0.025em] text-[var(--nola-ink)] sm:text-5xl lg:text-[3.25rem]">
             {messages.landing.heroTitle}
           </h1>
 
-          <p className="mt-3 text-lg font-semibold text-[var(--nola-primary-ink)] sm:text-xl">
+          <p className="mt-3 text-lg font-medium text-[var(--nola-ink-secondary)]">
             {messages.landing.heroSubtitle}
           </p>
 
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--nola-ink-secondary)]">
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--nola-ink-muted)]">
             {messages.landing.heroDescription}
           </p>
 
-          {/* Primary Actions */}
+          {/* Tactile CTA Row */}
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => void handleDemoTeacher()}
               disabled={demoLoading}
-              className="nola-btn-primary shadow-sm"
+              className="nola-btn-primary"
             >
               {demoLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
+                <Play className="h-4 w-4" aria-hidden="true" />
               )}
               <span>{messages.landing.tryDemoTeacher}</span>
             </button>
@@ -106,18 +97,19 @@ export default function HomePage() {
               <span>{messages.landing.startAsTeacher}</span>
             </Link>
 
-            <Link
-              href="/join"
-              className="nola-btn-accent"
-            >
+            <Link href="/join" className="nola-btn-accent">
               <QrCode className="h-5 w-5" aria-hidden="true" />
               <span>{messages.landing.joinAsStudent}</span>
             </Link>
           </div>
 
-          <p className="mt-3 text-xs font-medium text-[var(--nola-ink-muted)]">
-            {messages.auth.demoTeacherHint}
-          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[var(--nola-ink-muted)]">
+            <span>{messages.auth.demoTeacherHint}</span>
+            <span aria-hidden="true">·</span>
+            <span>ID · EN · DE</span>
+            <span aria-hidden="true">·</span>
+            <span>Sync &lt; 1s</span>
+          </div>
 
           {demoError && (
             <p
@@ -128,30 +120,107 @@ export default function HomePage() {
             </p>
           )}
         </div>
+
+        {/* Static Live Studio Architectural Preview Card */}
+        <div className="lg:col-span-5" aria-hidden="true">
+          <div className="overflow-hidden rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] shadow-sm">
+            {/* Studio Window Bar */}
+            <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3.5 py-2">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--nola-border-strong)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--nola-border-strong)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--nola-border-strong)]" />
+                <span className="ml-2 font-mono text-[11px] font-semibold tracking-wider text-[var(--nola-ink-secondary)]">
+                  STUDIO · NOLA26
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-success-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--nola-success)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--nola-success)]" />
+                Sync &lt; 1s
+              </span>
+            </div>
+
+            {/* Preview Canvas */}
+            <div className="board-grid-bg space-y-3 p-4">
+              {/* Vocab Card */}
+              <div className="rounded-lg border border-[var(--nola-border)] border-l-4 border-l-[var(--nola-primary)] bg-white p-3">
+                <div className="flex items-baseline gap-2">
+                  <span className="rounded bg-[#eef3fc] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1e3a8a]">
+                    der
+                  </span>
+                  <span className="text-base font-bold text-[var(--nola-ink)]">Apfel</span>
+                  <span className="text-xs text-[var(--nola-ink-muted)]">apel · apple</span>
+                </div>
+                <p className="mt-1.5 text-xs text-[var(--nola-ink-secondary)]">
+                  Ich esse einen Apfel.
+                </p>
+              </div>
+
+              {/* Bedah Kalimat */}
+              <div className="rounded-lg border border-[var(--nola-border)] border-l-4 border-l-[var(--nola-accent)] bg-white p-3">
+                <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--nola-accent-ink)]">
+                  Satzanalyse · V2
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-xs">
+                  <span className="rounded border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-semibold text-[var(--nola-ink)]">
+                    <span className="mr-1 font-mono text-[10px] text-[var(--nola-primary-ink)]">[S]</span>
+                    Ich
+                  </span>
+                  <span className="rounded border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-semibold text-[var(--nola-ink)]">
+                    <span className="mr-1 font-mono text-[10px] text-[var(--nola-accent-ink)]">[V]</span>
+                    lerne
+                  </span>
+                  <span className="rounded border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-semibold text-[var(--nola-ink)]">
+                    <span className="mr-1 font-mono text-[10px] text-[var(--nola-success)]">[O]</span>
+                    Deutsch
+                  </span>
+                  <span className="rounded border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-semibold text-[var(--nola-ink)]">
+                    <span className="mr-1 font-mono text-[10px] text-[var(--nola-ink-muted)]">[K]</span>
+                    heute
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Studio Command Bar */}
+            <div className="flex items-center gap-2 border-t border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3.5 py-2 font-mono text-[11px] text-[var(--nola-ink-secondary)]">
+              <Mic className="h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)]" />
+              <span className="truncate">
+                buat kartu kosakata tema makanan bahasa Jerman
+              </span>
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* Two Modes Section: Mode Kelas & Mode Mandiri */}
-      <section aria-labelledby="modes-heading" className="mt-10 grid gap-6 lg:grid-cols-2">
+      {/* Numbered Two-Mode Index: 01 Classroom Mode & 02 Self-Study Mode */}
+      <section
+        aria-labelledby="modes-heading"
+        className="mt-12 grid gap-8 border-t border-[var(--nola-border)] pt-10 lg:grid-cols-2"
+      >
         <h2 id="modes-heading" className="sr-only">
           {messages.landing.featuresTitle}
         </h2>
 
-        {/* Mode Kelas */}
-        <div className="nola-card flex flex-col justify-between border-t-4 border-t-[#ff6b1a] p-6">
+        {/* 01 / Mode Kelas */}
+        <div className="flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff7a1a] to-[#e62b1e] px-3 py-1 text-xs font-bold text-white shadow-2xs">
-                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{classroomModeLabel}</span>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--nola-primary-ink)]">
+                01 / {classroomModeLabel}
               </span>
-              <span className="text-xs font-semibold text-[var(--nola-ink-muted)]">
+              <span className="font-mono text-xs text-[var(--nola-ink-muted)]">
                 {messages.roles.teacher} ↔ {messages.roles.student}
               </span>
             </div>
 
-            <div className="mt-5 space-y-4">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
+            <h2 className="font-editorial mt-2 text-2xl font-normal text-[var(--nola-ink)]">
+              {classroomModeLabel}
+            </h2>
+
+            <div className="mt-5 divide-y divide-[var(--nola-border)] border-y border-[var(--nola-border)]">
+              <div className="flex items-start gap-3 py-4">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-primary-ink)]">
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -164,8 +233,8 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
+              <div className="flex items-start gap-3 py-4">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-primary-ink)]">
                   <Radio className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -178,8 +247,8 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
+              <div className="flex items-start gap-3 py-4">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-primary-ink)]">
                   <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -194,17 +263,17 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3 border-t border-[var(--nola-border)] pt-4">
+          <div className="mt-5 flex flex-wrap gap-4">
             <Link
               href="/teacher"
-              className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-[var(--nola-primary)] hover:underline"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[var(--nola-primary)] underline-offset-4 hover:underline"
             >
               <span>{messages.classes.openWhiteboard}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href="/join"
-              className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-[var(--nola-accent)] hover:underline"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[var(--nola-accent)] underline-offset-4 hover:underline"
             >
               <span>{messages.nav.joinClass}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -212,26 +281,29 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Mode Mandiri */}
-        <div className="nola-card flex flex-col justify-between border-t-4 border-t-[#0b5ef5] p-6">
+        {/* 02 / Mode Mandiri */}
+        <div className="flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0b6efd] to-[#0842c2] px-3 py-1 text-xs font-bold text-white shadow-2xs">
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{selfStudyModeLabel}</span>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--nola-accent-ink)]">
+                02 / {selfStudyModeLabel}
               </span>
-              <span className="text-xs font-semibold text-[var(--nola-ink-muted)]">
+              <span className="font-mono text-xs text-[var(--nola-ink-muted)]">
                 ID · EN · DE
               </span>
             </div>
 
+            <h2 className="font-editorial mt-2 text-2xl font-normal text-[var(--nola-ink)]">
+              {selfStudyModeLabel}
+            </h2>
+
             <div className="mt-5 grid gap-3">
               <Link
                 href="/mading"
-                className="group flex items-start justify-between gap-3 rounded-xl border border-[#0b5ef5]/20 bg-[#f5f9ff] p-4 transition-colors hover:border-[#0b5ef5] hover:bg-[var(--nola-surface)]"
+                className="nola-card group flex items-start justify-between gap-3 p-4 transition-colors hover:border-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface-subtle)]/50"
               >
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-accent-soft)] text-[var(--nola-accent)] shadow-2xs">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-accent-ink)]">
                     <Newspaper className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
@@ -244,17 +316,17 @@ export default function HomePage() {
                   </div>
                 </div>
                 <ArrowRight
-                  className="mt-1 h-4 w-4 shrink-0 text-[var(--nola-accent)] transition-transform group-hover:translate-x-0.5"
+                  className="mt-1 h-4 w-4 shrink-0 text-[var(--nola-ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--nola-accent)]"
                   aria-hidden="true"
                 />
               </Link>
 
               <Link
                 href="/speaking"
-                className="group flex items-start justify-between gap-3 rounded-xl border border-[#0b5ef5]/20 bg-[#f5f9ff] p-4 transition-colors hover:border-[#0b5ef5] hover:bg-[var(--nola-surface)]"
+                className="nola-card group flex items-start justify-between gap-3 p-4 transition-colors hover:border-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface-subtle)]/50"
               >
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-accent-soft)] text-[var(--nola-accent)] shadow-2xs">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-accent-ink)]">
                     <Mic className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
@@ -267,17 +339,17 @@ export default function HomePage() {
                   </div>
                 </div>
                 <ArrowRight
-                  className="mt-1 h-4 w-4 shrink-0 text-[var(--nola-accent)] transition-transform group-hover:translate-x-0.5"
+                  className="mt-1 h-4 w-4 shrink-0 text-[var(--nola-ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--nola-accent)]"
                   aria-hidden="true"
                 />
               </Link>
 
               <Link
                 href="/dictionary"
-                className="group flex items-start justify-between gap-3 rounded-xl border border-[#0b5ef5]/20 bg-[#f5f9ff] p-4 transition-colors hover:border-[#0b5ef5] hover:bg-[var(--nola-surface)]"
+                className="nola-card group flex items-start justify-between gap-3 p-4 transition-colors hover:border-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface-subtle)]/50"
               >
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-accent-soft)] text-[var(--nola-accent)] shadow-2xs">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-accent-ink)]">
                     <BookOpen className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
@@ -290,7 +362,7 @@ export default function HomePage() {
                   </div>
                 </div>
                 <ArrowRight
-                  className="mt-1 h-4 w-4 shrink-0 text-[var(--nola-accent)] transition-transform group-hover:translate-x-0.5"
+                  className="mt-1 h-4 w-4 shrink-0 text-[var(--nola-ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--nola-accent)]"
                   aria-hidden="true"
                 />
               </Link>
@@ -299,15 +371,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Privacy & Honest Offline Summary Strip */}
+      {/* Bottom Privacy & Honest Offline Ledger */}
       <section
         aria-label={messages.landing.honestOfflineTitle}
-        className="mt-8 grid gap-4 md:grid-cols-2"
+        className="mt-12 grid gap-6 border-t border-[var(--nola-border)] pt-8 md:grid-cols-2"
       >
-        <div className="nola-card p-5">
+        <div className="nola-card bg-[var(--nola-surface-subtle)]/50 p-5">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-[var(--nola-success)]" aria-hidden="true" />
-            <h2 className="text-base font-bold text-[var(--nola-ink)]">
+            <h2 className="font-editorial text-lg font-normal text-[var(--nola-ink)]">
               {messages.landing.privacyHighlightTitle}
             </h2>
           </div>
@@ -328,11 +400,11 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="nola-card p-5">
+        <div className="nola-card bg-[var(--nola-surface-subtle)]/50 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <WifiOff className="h-5 w-5 text-[var(--nola-warning)]" aria-hidden="true" />
-              <h2 className="text-base font-bold text-[var(--nola-ink)]">
+              <h2 className="font-editorial text-lg font-normal text-[var(--nola-ink)]">
                 {messages.landing.honestOfflineTitle}
               </h2>
             </div>

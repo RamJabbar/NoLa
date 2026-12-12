@@ -13,7 +13,6 @@ import {
   Mic,
   Save,
   Sliders,
-  Sparkles,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -243,7 +242,7 @@ function TeacherDashboardContent() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
             <GraduationCap className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[var(--nola-ink)]">
+          <h1 className="font-editorial mt-4 text-2xl font-normal text-[var(--nola-ink)]">
             {messages.auth.teacherLoginTitle}
           </h1>
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
@@ -259,7 +258,7 @@ function TeacherDashboardContent() {
               {demoLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <Award className="h-4 w-4" aria-hidden="true" />
               )}
               <span>{messages.auth.demoLoginButton}</span>
             </button>
@@ -291,7 +290,7 @@ function TeacherDashboardContent() {
           >
             ← {messages.classes.title}
           </Link>
-          <h1 className="mt-1.5 flex items-center gap-2 text-2xl font-extrabold text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-editorial mt-1.5 flex items-center gap-2 text-2xl font-normal text-[var(--nola-ink)] sm:text-3xl">
             <BarChart3 className="h-7 w-7 text-[var(--nola-primary)]" aria-hidden="true" />
             <span>{messages.dashboard.title}</span>
           </h1>
@@ -352,7 +351,7 @@ function TeacherDashboardContent() {
                 <span>{messages.dashboard.averageScore}</span>
                 <Award className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-primary-ink)]">
+              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-primary-ink)] tabular-nums">
                 {Math.round(dashboard.summary.avgScore)}%
               </p>
             </div>
@@ -362,7 +361,7 @@ function TeacherDashboardContent() {
                 <span>{messages.dashboard.activeStudents}</span>
                 <Users className="h-4 w-4 text-[var(--nola-success)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)]">
+              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)] tabular-nums">
                 {dashboard.summary.activeStudentsCount}
                 <span className="text-base font-semibold text-[var(--nola-ink-muted)]">
                   {' '}
@@ -376,10 +375,10 @@ function TeacherDashboardContent() {
                 <span>{messages.dashboard.completedChallenges}</span>
                 <Trophy className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)]">
+              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)] tabular-nums">
                 {dashboard.summary.totalSubmissions}
               </p>
-              <p className="mt-0.5 text-xs text-[var(--nola-ink-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--nola-ink-muted)] tabular-nums">
                 {dashboard.summary.challengeCount} {messages.nav.challenges.toLowerCase()}
               </p>
             </div>
@@ -389,7 +388,7 @@ function TeacherDashboardContent() {
                 <span>{messages.dashboard.speakingAttemptsCount}</span>
                 <Mic className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)]">
+              <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)] tabular-nums">
                 {dashboard.summary.totalSpeakingAttempts}
               </p>
             </div>
@@ -458,7 +457,7 @@ function TeacherDashboardContent() {
                             width={barW}
                             height={barH}
                             rx="6"
-                            fill="#ff6b1a"
+                            fill="#c2410c"
                           />
                           <text
                             x={x + barW / 2}
@@ -466,7 +465,7 @@ function TeacherDashboardContent() {
                             textAnchor="middle"
                             fontSize="11"
                             fontWeight="700"
-                            fill="#9a3412"
+                            fill="#7c2d12"
                           >
                             {pct}%
                           </text>
@@ -532,7 +531,7 @@ function TeacherDashboardContent() {
                             width="310"
                             height="18"
                             rx="6"
-                            fill="#fff2e8"
+                            fill="#f4f0e8"
                           />
                           <rect
                             x="175"
@@ -540,14 +539,14 @@ function TeacherDashboardContent() {
                             width={barWidth}
                             height="18"
                             rx="6"
-                            fill="#0b5ef5"
+                            fill="#1e40af"
                           />
                           <text
                             x="495"
                             y={y + 16}
                             fontSize="12"
                             fontWeight="700"
-                            fill="#0842b8"
+                            fill="#1e3a8a"
                           >
                             {t('dashboard.missedCountLabel', { count: item.count })}
                           </text>

@@ -179,6 +179,54 @@ function extractReadableTextFromElement(el: BoardElement): string {
   }
 }
 
+function rectsOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+  gap = 24
+): boolean {
+  return (
+    a.x < b.x + b.width + gap &&
+    a.x + a.width + gap > b.x &&
+    a.y < b.y + b.height + gap &&
+    a.y + a.height + gap > b.y
+  );
+}
+
+function findFreeBoardPosition(
+  width: number,
+  height: number,
+  existing: BoardElement[],
+  preferred?: Array<{ x: number; y: number }>
+): { x: number; y: number } {
+  const isFree = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    !existing.some((el) => rectsOverlap({ x, y, width, height }, el, 24));
+
+  if (preferred) {
+    for (const pos of preferred) {
+      if (isFree(pos.x, pos.y)) {
+        return pos;
+      }
+    }
+  }
+
+  const stepX = Math.max(120, Math.round(width / 2) + 24);
+  const stepY = Math.max(100, Math.round(height / 2) + 24);
+  for (let row = 0; row < 20; row++) {
+    const y = 48 + row * stepY;
+    for (let col = 0; col < 12; col++) {
+      const x = 48 + col * stepX;
+      if (isFree(x, y)) {
+        return { x, y };
+      }
+    }
+  }
+
+  const maxBottom = existing.reduce((max, el) => Math.max(max, el.y + el.height), 24);
+  return { x: 48, y: maxBottom + 24 };
+}
+
 function buildManualElement(
   type: Exclude<BoardElementType, 'translation' | 'groups'>,
   existing: BoardElement[],
@@ -481,6 +529,12 @@ export default function TeacherClassStudioPage() {
     enabled: Boolean(classRoom && activeSessionId),
   });
 
+  const elementsRef = useRef<BoardElement[]>(elements);
+
+  useEffect(() => {
+    elementsRef.current = elements;
+  }, [elements]);
+
   useEffect(() => {
     if (socketError) {
       showToast('error', socketError);
@@ -490,11 +544,26 @@ export default function TeacherClassStudioPage() {
   // Commit board changes with Undo/Redo tracking and <1s live broadcast
   const commitElements = useCallback(
     (nextElements: BoardElement[]) => {
-      setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), elements]);
+      const prevElements = elementsRef.current;
+      elementsRef.current = nextElements;
+      setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), prevElements]);
       setRedoStack([]);
       syncBoard(nextElements);
     },
-    [elements, syncBoard]
+    [syncBoard]
+  );
+
+  const appendElements = useCallback(
+    (added: BoardElement[]) => {
+      if (added.length === 0) return;
+      const prevElements = elementsRef.current;
+      const nextElements = [...prevElements, ...added];
+      elementsRef.current = nextElements;
+      setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), prevElements]);
+      setRedoStack([]);
+      syncBoard(nextElements);
+    },
+    [syncBoard]
   );
 
   const handleUndo = useCallback(() => {
@@ -603,8 +672,8 @@ export default function TeacherClassStudioPage() {
   };
 
   const handleManualAdd = (type: Exclude<BoardElementType, 'translation' | 'groups'>) => {
-    const newEl = buildManualElement(type, elements, boardLang);
-    commitElements([...elements, newEl]);
+    const newEl = buildManualElement(type, elementsRef.current, boardLang);
+    appendElements([newEl]);
     setSelectedElementId(newEl.id);
     showToast('success', 'Elemen baru ditambahkan ke papan tulis.');
   };
@@ -612,11 +681,11 @@ export default function TeacherClassStudioPage() {
   const handleVoiceElementsCreated = useCallback(
     (created: BoardElement[]) => {
       if (created.length === 0) return;
-      commitElements([...elements, ...created]);
+      appendElements(created);
       setSelectedElementId(created[created.length - 1].id);
       showToast('success', `${created.length} elemen ditambahkan dari perintah suara.`);
     },
-    [elements, commitElements, showToast]
+    [appendElements, showToast]
   );
 
   // Voice command "buat kuis 5 soal" opens Quiz drawer and prepares an editable draft quiz
@@ -728,15 +797,22 @@ export default function TeacherClassStudioPage() {
           de: 'Deutsch',
         };
 
+        const trWidth = Math.min(440, Math.max(320, element.width));
+        const trHeight = Math.max(150, Math.min(280, element.height));
+        const pos = findFreeBoardPosition(trWidth, trHeight, elementsRef.current, [
+          { x: element.x + element.width + 24, y: element.y },
+          { x: element.x, y: element.y + element.height + 24 },
+        ]);
+
         const translationCard: BoardElement = {
           id: `el-tr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           type: 'translation',
-          x: element.x + element.width + 24,
-          y: element.y,
-          width: Math.min(440, Math.max(320, element.width)),
-          height: Math.max(150, Math.min(280, element.height)),
+          x: pos.x,
+          y: pos.y,
+          width: trWidth,
+          height: trHeight,
           title: `Terjemahan (${langLabel[targetLang]})`,
-          color: '#ede9fe',
+          color: '#fef2f2',
           language: targetLang,
           sourceElementId: element.id,
           content: {
@@ -749,7 +825,7 @@ export default function TeacherClassStudioPage() {
           updatedAt: now,
         };
 
-        commitElements([...elements, translationCard]);
+        appendElements([translationCard]);
         setSelectedElementId(translationCard.id);
         showToast('success', `Kartu terjemahan (${targetLang.toUpperCase()}) ditambahkan di samping elemen asli.`);
       } catch (err) {
@@ -763,7 +839,7 @@ export default function TeacherClassStudioPage() {
         setTranslatingId(null);
       }
     },
-    [elements, commitElements, showToast]
+    [appendElements, showToast]
   );
 
   // PRD 5.1a Action Chains: Publish Draft, Speaking Practice, Quiz from Element, Save to Dictionary
@@ -920,12 +996,12 @@ export default function TeacherClassStudioPage() {
           : /(bandingkan|perbandingan\s+bahasa|compare\s+sentence|vergleiche)/i.test(lower)
             ? 'language_compare'
             : 'vocab_card';
-      const newEl = buildManualElement(type, elements, boardLang);
-      commitElements([...elements, newEl]);
+      const newEl = buildManualElement(type, elementsRef.current, boardLang);
+      appendElements([newEl]);
       setSelectedElementId(newEl.id);
       showToast('info', 'Templat kosong ditambahkan ke papan — klik Edit untuk mengisi manual.');
     },
-    [elements, boardLang, commitElements, showToast]
+    [boardLang, appendElements, showToast]
   );
 
   // Spin Wheel & Group Split broadcast handler
@@ -1100,7 +1176,7 @@ export default function TeacherClassStudioPage() {
                 type="button"
                 onClick={() => void handleCopyCode()}
                 title="Salin kode kelas"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-teal-300 bg-[var(--nola-primary-soft)] px-2.5 py-1 font-mono text-xs font-extrabold tracking-wider text-[var(--nola-primary-ink)] hover:bg-teal-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 font-mono text-xs font-extrabold tracking-wider text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
               >
                 <span>{classRoom.classCode}</span>
                 {copiedCode ? (
@@ -1180,6 +1256,7 @@ export default function TeacherClassStudioPage() {
             </div>
 
             {/* Undo / Redo */}
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
@@ -1203,6 +1280,7 @@ export default function TeacherClassStudioPage() {
               </button>
             </div>
 
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
             {/* Start New Session */}
             <button
               type="button"
@@ -1228,6 +1306,7 @@ export default function TeacherClassStudioPage() {
               <span>Simpan Materi</span>
             </button>
 
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
             {/* PNG & PDF Exports */}
             <button
               type="button"
@@ -1260,6 +1339,7 @@ export default function TeacherClassStudioPage() {
               <span>PDF</span>
             </button>
 
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
             {/* Drawer Toggle */}
             <button
               type="button"
@@ -1340,51 +1420,51 @@ export default function TeacherClassStudioPage() {
               <button
                 type="button"
                 onClick={() => handleManualAdd('vocab_card')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-950 hover:bg-orange-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <BookOpen className="h-3.5 w-3.5" /> + Kartu Kosakata
+                <BookOpen className="h-3.5 w-3.5 text-[var(--nola-primary)]" /> + Kartu Kosakata
               </button>
               <button
                 type="button"
                 onClick={() => handleManualAdd('sentence_analysis')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-950 hover:bg-blue-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <SplitSquareHorizontal className="h-3.5 w-3.5" /> + Bedah Kalimat
+                <SplitSquareHorizontal className="h-3.5 w-3.5 text-[var(--nola-accent)]" /> + Bedah Kalimat
               </button>
               <button
                 type="button"
                 onClick={() => handleManualAdd('language_compare')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-950 hover:bg-red-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <Columns2 className="h-3.5 w-3.5" /> + Bandingkan Bahasa
+                <Columns2 className="h-3.5 w-3.5 text-[var(--nola-danger)]" /> + Bandingkan Bahasa
               </button>
               <button
                 type="button"
                 onClick={() => handleManualAdd('text')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-950 hover:bg-amber-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <FileText className="h-3.5 w-3.5" /> + Teks
+                <FileText className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> + Teks
               </button>
               <button
                 type="button"
                 onClick={() => handleManualAdd('concept_map')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-950 hover:bg-sky-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <Network className="h-3.5 w-3.5" /> + Peta Konsep
+                <Network className="h-3.5 w-3.5 text-[var(--nola-accent)]" /> + Peta Konsep
               </button>
               <button
                 type="button"
                 onClick={() => handleManualAdd('list')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-950 hover:bg-emerald-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <List className="h-3.5 w-3.5" /> + Daftar
+                <List className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> + Daftar
               </button>
               <button
                 type="button"
                 onClick={() => handleManualAdd('table')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs font-bold text-blue-950 hover:bg-blue-100"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
               >
-                <Table2 className="h-3.5 w-3.5" /> + Tabel
+                <Table2 className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> + Tabel
               </button>
             </div>
 
@@ -1471,7 +1551,9 @@ export default function TeacherClassStudioPage() {
               <button
                 type="button"
                 role="tab"
+                id="drawer-tab-attendance"
                 aria-selected={drawerTab === 'attendance'}
+                aria-controls="drawer-panel-attendance"
                 onClick={() => setDrawerTab('attendance')}
                 className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
                   drawerTab === 'attendance'
@@ -1489,7 +1571,9 @@ export default function TeacherClassStudioPage() {
               <button
                 type="button"
                 role="tab"
+                id="drawer-tab-quiz"
                 aria-selected={drawerTab === 'quiz'}
+                aria-controls="drawer-panel-quiz"
                 onClick={() => setDrawerTab('quiz')}
                 className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
                   drawerTab === 'quiz'
@@ -1507,7 +1591,9 @@ export default function TeacherClassStudioPage() {
               <button
                 type="button"
                 role="tab"
+                id="drawer-tab-access"
                 aria-selected={drawerTab === 'access'}
+                aria-controls="drawer-panel-access"
                 onClick={() => setDrawerTab('access')}
                 className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
                   drawerTab === 'access'
@@ -1527,42 +1613,62 @@ export default function TeacherClassStudioPage() {
 
             {/* Tab Panels */}
             <div className="flex-1 overflow-y-auto p-3.5 max-h-[75vh]">
-              {drawerTab === 'attendance' && activeSessionId && (
-                <AttendanceWheelPanel
-                  sessionId={activeSessionId}
-                  classId={classRoom.id}
-                  attendance={attendance}
-                  onToggleAttendance={toggleAttendance}
-                  onWheelBroadcast={handleWheelBroadcast}
-                />
+              {drawerTab === 'attendance' && (
+                <div
+                  id="drawer-panel-attendance"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-attendance"
+                >
+                  {activeSessionId && (
+                    <AttendanceWheelPanel
+                      sessionId={activeSessionId}
+                      classId={classRoom.id}
+                      attendance={attendance}
+                      onToggleAttendance={toggleAttendance}
+                      onWheelBroadcast={handleWheelBroadcast}
+                    />
+                  )}
+                </div>
               )}
 
-              {drawerTab === 'quiz' && activeSessionId && (
-                <div className="space-y-3">
+              {drawerTab === 'quiz' && (
+                <div
+                  id="drawer-panel-quiz"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-quiz"
+                  className="space-y-3"
+                >
                   {generatingVoiceQuiz && (
-                    <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-[var(--nola-primary-soft)] p-3 text-xs font-semibold text-[var(--nola-primary-ink)]">
+                    <div className="flex items-center gap-2 rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-primary-soft)] p-3 text-xs font-semibold text-[var(--nola-primary-ink)]">
                       <Loader2 className="h-4 w-4 animate-spin shrink-0" />
                       <span>Menyusun draft kuis dari papan tulis...</span>
                     </div>
                   )}
-                  <LiveQuizPanel
-                    key={`${activeSessionId}-${quizReloadKey}`}
-                    sessionId={activeSessionId}
-                    classId={classRoom.id}
-                    language={boardLang}
-                    boardElements={elements}
-                    activeQuiz={activeQuiz}
-                    onQuizChanged={() => void refreshSession()}
-                    onPostSummaryToBoard={(summaryEl) => {
-                      commitElements([...elements, summaryEl]);
-                      showToast('success', 'Ringkasan hasil kuis ditempel ke papan tulis.');
-                    }}
-                  />
+                  {activeSessionId && (
+                    <LiveQuizPanel
+                      key={`${activeSessionId}-${quizReloadKey}`}
+                      sessionId={activeSessionId}
+                      classId={classRoom.id}
+                      language={boardLang}
+                      boardElements={elements}
+                      activeQuiz={activeQuiz}
+                      onQuizChanged={() => void refreshSession()}
+                      onPostSummaryToBoard={(summaryEl) => {
+                        appendElements([summaryEl]);
+                        showToast('success', 'Ringkasan hasil kuis ditempel ke papan tulis.');
+                      }}
+                    />
+                  )}
                 </div>
               )}
 
               {drawerTab === 'access' && (
-                <div className="space-y-4">
+                <div
+                  id="drawer-panel-access"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-access"
+                  className="space-y-4"
+                >
                   <div className="rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-3">
                     <h2 className="text-sm font-bold text-[var(--nola-ink)]">
                       Kontrol Akses Edit Papan (Maks. 1 Siswa)

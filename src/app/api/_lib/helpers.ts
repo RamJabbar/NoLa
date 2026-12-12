@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import type { Server as SocketIOServer } from 'socket.io';
 import type { ZodType, ZodTypeDef } from 'zod';
 import { getDb } from '@/lib/db';
+import { calculateStudentLevel } from '@/lib/logic/scoring';
 import type {
   ActiveQuizState,
   AttendanceRecord,
@@ -36,6 +37,19 @@ export function emitToSession<K extends keyof ServerToClientEvents>(
   const io = getIo();
   if (!io || !sessionId) return;
   io.to(`session:${sessionId}`).emit(event, ...args);
+}
+
+export function emitBoardState(
+  sessionId: string,
+  payload: Parameters<ServerToClientEvents['board_state']>[0]
+): void {
+  const io = getIo();
+  if (!io || !sessionId) return;
+  io.to(`session:${sessionId}:teacher`).emit('board_state', payload);
+  io.to(`session:${sessionId}:student`).emit('board_state', {
+    ...payload,
+    elements: payload.elements.filter((el) => !el.isDraft),
+  });
 }
 
 export function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -121,54 +135,13 @@ export async function generateJoinQr(
   return { joinUrl, qrDataUrl, qrSvg };
 }
 
-// Progressive level thresholds aligned with src/lib/logic/scoring.ts:
-// L1=0, L2=200, L3=500, L4=900, L5=1400, L6=2000, +700 each level after.
-const LEVEL_THRESHOLDS = [0, 200, 500, 900, 1400, 2000];
-
 export function computeLevelFromPoints(totalPoints: number): {
   level: number;
   currentLevelMin: number;
   nextLevelMin: number;
   progressPercent: number;
 } {
-  const safePoints = Math.max(0, Math.floor(totalPoints));
-
-  if (safePoints < 2000) {
-    let levelIdx = 0;
-    for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) {
-      if (safePoints >= LEVEL_THRESHOLDS[i]) {
-        levelIdx = i;
-      }
-    }
-    const currentLevelMin = LEVEL_THRESHOLDS[levelIdx];
-    const nextLevelMin = LEVEL_THRESHOLDS[levelIdx + 1] ?? currentLevelMin + 700;
-    const span = Math.max(1, nextLevelMin - currentLevelMin);
-    const progressPercent = Math.min(
-      100,
-      Math.round(((safePoints - currentLevelMin) / span) * 100)
-    );
-    return {
-      level: levelIdx + 1,
-      currentLevelMin,
-      nextLevelMin,
-      progressPercent,
-    };
-  }
-
-  const extraLevels = Math.floor((safePoints - 2000) / 700);
-  const level = 6 + extraLevels;
-  const currentLevelMin = 2000 + extraLevels * 700;
-  const nextLevelMin = currentLevelMin + 700;
-  const progressPercent = Math.min(
-    100,
-    Math.round(((safePoints - currentLevelMin) / 700) * 100)
-  );
-  return {
-    level,
-    currentLevelMin,
-    nextLevelMin,
-    progressPercent,
-  };
+  return calculateStudentLevel(totalPoints);
 }
 
 export function getStudentPointsAndLevel(studentId: string): {
@@ -343,9 +316,11 @@ export function mapQuizRow(row: QuizDbRow): Quiz & { status: QuizLifecycleStatus
   };
 }
 
-export function stripQuizAnswers(questions: QuizQuestion[]): Array<Omit<QuizQuestion, 'correctAnswer'>> {
+export function stripQuizAnswers(
+  questions: QuizQuestion[]
+): Array<Omit<QuizQuestion, 'correctAnswer' | 'explanation'>> {
   return questions.map((q) => {
-    const { correctAnswer: _hidden, ...rest } = q;
+    const { correctAnswer: _hidden, explanation: _exp, ...rest } = q;
     return rest;
   });
 }

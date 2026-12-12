@@ -93,6 +93,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (student) {
     const db = getDb();
     const resolvedClassId = student.classId;
+    if (parsed.data.sessionId) {
+      const validSession = db
+        .prepare('SELECT id FROM sessions WHERE id = ? AND class_id = ?')
+        .get(parsed.data.sessionId, resolvedClassId) as { id: string } | undefined;
+      if (!validSession) {
+        return jsonError('Sesi kelas tidak ditemukan atau bukan milik kelas Anda.', 400);
+      }
+    }
     const now = new Date().toISOString();
     attemptId = generateId('spka');
 

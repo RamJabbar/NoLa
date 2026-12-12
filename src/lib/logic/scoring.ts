@@ -170,10 +170,7 @@ export function gradeChallengeSubmission(
         spokenText = rawAnswer.spokenText ?? '';
         if (spokenText.trim().length > 0) {
           speakingEvaluation = compareSpokenSentence(targetSentence, spokenText, lang);
-          accuracy =
-            typeof rawAnswer.accuracy === 'number' && Number.isFinite(rawAnswer.accuracy)
-              ? Math.max(0, Math.min(1, rawAnswer.accuracy))
-              : speakingEvaluation.accuracy;
+          accuracy = speakingEvaluation.accuracy;
         } else if (
           typeof rawAnswer.accuracy === 'number' &&
           Number.isFinite(rawAnswer.accuracy)

@@ -11,7 +11,7 @@ import { POST as createClass, GET as listClasses } from '@/app/api/classes/route
 import { PATCH as patchClass } from '@/app/api/classes/[id]/route';
 import { POST as createMaterial } from '@/app/api/materials/route';
 import { GET as listChallenges, POST as createChallenge } from '@/app/api/challenges/route';
-import { GET as getChallenge } from '@/app/api/challenges/[id]/route';
+import { GET as getChallenge, PATCH as patchChallenge } from '@/app/api/challenges/[id]/route';
 import { POST as submitChallenge } from '@/app/api/challenges/[id]/submit/route';
 import { GET as getChallengeResults } from '@/app/api/challenges/[id]/results/route';
 import { GET as getSpeakingSentences } from '@/app/api/speaking/sentences/route';
@@ -536,5 +536,44 @@ describe('P1 (1-8) & P2 End-to-End API Integration', () => {
       makeJsonReq('http://localhost/api/classes', 'GET', undefined, teacherBCookie)
     );
     expect(clsRes.status).toBe(200);
+  });
+
+  it('rejects nonexistent sessionId on POST /api/speaking/attempts (400) and invalid mcq options: [] on PATCH /api/challenges/[id] (400)', async () => {
+    const badSpeakingRes = await submitSpeakingAttempt(
+      makeJsonReq(
+        'http://localhost/api/speaking/attempts',
+        'POST',
+        {
+          sessionId: 'sess-does-not-exist-999',
+          targetSentence: 'Ich lerne Deutsch',
+          spokenText: 'Ich lerne Deutsch',
+          language: 'de',
+        },
+        studentCookie
+      )
+    );
+    expect(badSpeakingRes.status).toBe(400);
+
+    const badChallengePatchRes = await patchChallenge(
+      makeJsonReq(
+        `http://localhost/api/challenges/${challengeId}`,
+        'PATCH',
+        {
+          questions: [
+            {
+              id: 'q-invalid-mcq',
+              type: 'mcq',
+              prompt: 'Apa arti dari Apfel?',
+              options: [],
+              correctAnswer: 'apel',
+              language: 'de',
+            },
+          ],
+        },
+        teacherACookie
+      ),
+      { params: Promise.resolve({ id: challengeId }) }
+    );
+    expect(badChallengePatchRes.status).toBe(400);
   });
 });

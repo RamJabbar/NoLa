@@ -8,8 +8,8 @@ import {
   GraduationCap,
   Loader2,
   LogIn,
+  Play,
   QrCode,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
@@ -106,10 +106,10 @@ export default function TeacherLoginPage() {
     <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
       {/* Header */}
       <div className="mb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff7a1a] via-[#e62b1e] to-[#0b5ef5] text-white shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--nola-primary)] text-white shadow-xs">
           <GraduationCap className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+        <h1 className="font-editorial mt-3 text-3xl font-normal tracking-tight text-[var(--nola-ink)]">
           {tab === 'login'
             ? messages.auth.teacherLoginTitle
             : messages.auth.teacherRegisterTitle}
@@ -120,7 +120,7 @@ export default function TeacherLoginPage() {
       </div>
 
       {/* Prominent 1-Click Demo Teacher Card */}
-      <div className="mb-6 rounded-2xl border-2 border-[#ff6b1a]/45 bg-gradient-to-r from-[#ffedd5]/80 via-[#ffffff] to-[#e0ecff]/55 p-4">
+      <div className="mb-6 rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] p-4">
         <button
           type="button"
           onClick={() => void handleDemoLogin()}
@@ -130,11 +130,11 @@ export default function TeacherLoginPage() {
           {demoLoading ? (
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           ) : (
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
+            <Play className="h-4 w-4" aria-hidden="true" />
           )}
           <span>{messages.auth.demoLoginButton} (guru@nola.edu)</span>
         </button>
-        <p className="mt-2 text-center text-xs font-medium text-[var(--nola-primary-ink)]">
+        <p className="mt-2 text-center text-xs font-medium text-[var(--nola-ink-secondary)]">
           {messages.auth.demoTeacherHint}
         </p>
       </div>

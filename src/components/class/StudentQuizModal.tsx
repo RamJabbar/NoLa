@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { LiveQuizPayload } from '@/hooks/useLiveSession';
 import { useI18n } from '@/components/I18nProvider';
+import { SpeakingPracticeWidget } from '@/components/speaking/SpeakingPracticeWidget';
 
 export interface StudentQuizModalProps {
   activeQuiz: LiveQuizPayload;
@@ -261,6 +262,21 @@ export function StudentQuizModal({
                           );
                         })}
                       </div>
+                    ) : q.type === 'speaking' ? (
+                      <SpeakingPracticeWidget
+                        sentence={q.targetSentence || q.prompt}
+                        language={q.language ?? 'id'}
+                        compact
+                        autoSaveAttempt={false}
+                        onEvaluated={(ev) => {
+                          if (!locked) {
+                            setDraftAnswers((prev) => ({
+                              ...prev,
+                              [q.id]: ev.spokenText,
+                            }));
+                          }
+                        }}
+                      />
                     ) : (
                       <input
                         type="text"

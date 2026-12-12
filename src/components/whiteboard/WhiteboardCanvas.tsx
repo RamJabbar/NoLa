@@ -68,57 +68,57 @@ const TYPE_META: Record<
 > = {
   text: {
     label: 'Catatan',
-    defaultBg: '#fff7f0',
-    borderClass: 'border-orange-400',
-    badgeClass: 'bg-orange-100 text-orange-900',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#4a4640]',
+    badgeClass: 'bg-[#f4f0e8] text-[#4a4640]',
   },
   concept_map: {
     label: 'Peta Konsep',
-    defaultBg: '#eff6ff',
-    borderClass: 'border-blue-500',
-    badgeClass: 'bg-blue-100 text-blue-900',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#1e40af]',
+    badgeClass: 'bg-[#eef3fc] text-[#1e3a8a]',
   },
   list: {
     label: 'Kosakata / Daftar',
-    defaultBg: '#f0f9ff',
-    borderClass: 'border-sky-500',
-    badgeClass: 'bg-sky-100 text-sky-900',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#4a4640]',
+    badgeClass: 'bg-[#f4f0e8] text-[#4a4640]',
   },
   table: {
     label: 'Tabel',
     defaultBg: '#ffffff',
-    borderClass: 'border-blue-600',
-    badgeClass: 'bg-blue-100 text-blue-950',
+    borderClass: 'border-l-[#1e40af]',
+    badgeClass: 'bg-[#eef3fc] text-[#1e3a8a]',
   },
   translation: {
     label: 'Terjemahan',
-    defaultBg: '#fff5f5',
-    borderClass: 'border-red-400',
-    badgeClass: 'bg-red-100 text-red-900',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#b91c1c]',
+    badgeClass: 'bg-[#fef2f2] text-[#991b1b]',
   },
   groups: {
     label: 'Kelompok',
-    defaultBg: '#eff6ff',
-    borderClass: 'border-blue-500',
-    badgeClass: 'bg-blue-100 text-blue-900',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#1e40af]',
+    badgeClass: 'bg-[#eef3fc] text-[#1e3a8a]',
   },
   vocab_card: {
     label: 'Kartu Kosakata',
-    defaultBg: '#fff7f0',
-    borderClass: 'border-orange-500',
-    badgeClass: 'bg-orange-100 text-orange-950',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#c2410c]',
+    badgeClass: 'bg-[#fdf0e8] text-[#7c2d12]',
   },
   sentence_analysis: {
     label: 'Bedah Kalimat',
-    defaultBg: '#eff6ff',
-    borderClass: 'border-blue-500',
-    badgeClass: 'bg-blue-100 text-blue-950',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#1e40af]',
+    badgeClass: 'bg-[#eef3fc] text-[#1e3a8a]',
   },
   language_compare: {
     label: 'Perbandingan Bahasa',
-    defaultBg: '#fff5f5',
-    borderClass: 'border-red-400',
-    badgeClass: 'bg-red-100 text-red-950',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#b91c1c]',
+    badgeClass: 'bg-[#fef2f2] text-[#991b1b]',
   },
 };
 
@@ -1170,7 +1170,7 @@ export function WhiteboardCanvas({
                   minHeight: `${el.height}px`,
                   backgroundColor: cardBg,
                 }}
-                className={`absolute rounded-2xl border-2 p-3.5 shadow-sm transition-shadow select-text ${
+                className={`absolute rounded-xl border border-[var(--nola-border-strong)] border-l-4 p-3.5 shadow-sm transition-shadow select-text ${
                   meta.borderClass
                 } ${
                   isSelected

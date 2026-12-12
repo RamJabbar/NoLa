@@ -15,7 +15,6 @@ import {
   QrCode,
   Radio,
   RefreshCw,
-  Sparkles,
   Trophy,
   User,
   Users,
@@ -169,6 +168,10 @@ export default function StudentLiveClassPage() {
       return;
     }
     const signal = `${q.quizId}:${q.isOpen ? 'live' : q.showResults ? 'closed' : 'hidden'}`;
+    if (lastQuizSignalRef.current === null && !q.isOpen) {
+      lastQuizSignalRef.current = signal;
+      return;
+    }
     if (signal !== lastQuizSignalRef.current && (q.isOpen || q.showResults)) {
       lastQuizSignalRef.current = signal;
       setQuizModalOpen(true);
@@ -209,7 +212,7 @@ export default function StudentLiveClassPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--nola-accent-soft)] text-[var(--nola-accent)]">
             <QrCode className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[var(--nola-ink)]">
+          <h1 className="font-editorial mt-4 text-2xl font-normal text-[var(--nola-ink)]">
             {messages.auth.joinClassTitle}
           </h1>
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
@@ -248,7 +251,7 @@ export default function StudentLiveClassPage() {
           {/* Class Info + Live Connection Pill */}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-extrabold text-[var(--nola-ink)] sm:text-xl">
+              <h1 className="font-editorial truncate text-lg font-normal text-[var(--nola-ink)] sm:text-xl">
                 {displayClassName}
               </h1>
               <span className="rounded-md bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-mono text-xs font-extrabold tracking-wider text-[var(--nola-primary-ink)]">
@@ -482,7 +485,7 @@ export default function StudentLiveClassPage() {
           {wheelResult.result.type === 'winner' && wheelResult.result.winner ? (
             <div className="flex items-center gap-3 pr-8">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--nola-accent)] text-white">
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
+                <Trophy className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
                 <p className="text-xs font-bold tracking-wide text-[var(--nola-accent)] uppercase">

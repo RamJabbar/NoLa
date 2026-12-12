@@ -84,20 +84,6 @@ export async function POST(
   const parsed = await parseJsonBody(request, submitChallengeSchema);
   if (!parsed.ok) return parsed.response;
 
-  const attemptRow = db
-    .prepare(
-      'SELECT COUNT(*) AS cnt FROM submissions WHERE challenge_id = ? AND student_id = ?'
-    )
-    .get(row.id, student.id) as { cnt: number };
-
-  const attemptsUsed = Number(attemptRow?.cnt ?? 0);
-  if (attemptsUsed >= row.max_attempts) {
-    return jsonError(
-      `Batas maksimal percobaan (${row.max_attempts}x) untuk challenge ini sudah habis.`,
-      403
-    );
-  }
-
   const questions = safeJsonParse<QuizQuestion[]>(row.questions_json, []);
   const pointWeights = safeJsonParse<PointWeights>(
     row.point_weights_json,
@@ -151,19 +137,6 @@ export async function POST(
   }
 
   const graded = gradeChallengeSubmission(questions, verifiedAnswers);
-  const attemptNumber = attemptsUsed + 1;
-  const pointsCalc = calculateChallengePoints({
-    difficulty: row.difficulty,
-    accuracy: graded.accuracy,
-    attemptNumber,
-    maxAttempts: row.max_attempts,
-    pointWeights,
-  });
-
-  if (!pointsCalc.allowed) {
-    return jsonError('Batas percobaan challenge sudah tercapai.', 403);
-  }
-
   const scorePercent = Math.round(graded.accuracy * 100);
   const submissionId = generateId('sub');
   const now = new Date().toISOString();
@@ -175,6 +148,38 @@ export async function POST(
   }
 
   const saveTx = db.transaction(() => {
+    const attemptRow = db
+      .prepare(
+        'SELECT COUNT(*) AS cnt FROM submissions WHERE challenge_id = ? AND student_id = ?'
+      )
+      .get(row.id, student.id) as { cnt: number };
+
+    const attemptsUsed = Number(attemptRow?.cnt ?? 0);
+    if (attemptsUsed >= row.max_attempts) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: `Batas maksimal percobaan (${row.max_attempts}x) untuk challenge ini sudah habis.`,
+      };
+    }
+
+    const attemptNumber = attemptsUsed + 1;
+    const pointsCalc = calculateChallengePoints({
+      difficulty: row.difficulty,
+      accuracy: graded.accuracy,
+      attemptNumber,
+      maxAttempts: row.max_attempts,
+      pointWeights,
+    });
+
+    if (!pointsCalc.allowed) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: 'Batas percobaan challenge sudah tercapai.',
+      };
+    }
+
     db.prepare(
       `INSERT INTO submissions (
          id, challenge_id, class_id, student_id, attempt_number,
@@ -213,9 +218,20 @@ export async function POST(
         now
       );
     }
+
+    return {
+      ok: true as const,
+      attemptNumber,
+      pointsCalc,
+    };
   });
 
-  saveTx();
+  const txResult = saveTx();
+  if (!txResult.ok) {
+    return jsonError(txResult.error, txResult.status);
+  }
+
+  const { attemptNumber, pointsCalc } = txResult;
 
   const updatedStats = getStudentPointsAndLevel(student.id);
   const levelProgress = calculateStudentLevel(updatedStats.totalPoints);

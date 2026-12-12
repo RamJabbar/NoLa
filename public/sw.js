@@ -16,14 +16,13 @@
  */
 
 
-const CACHE_NAME = 'nola-offline-v3';
+const CACHE_NAME = 'nola-offline-v4';
 
 const PRECACHE_URLS = [
   '/',
   '/manifest.json',
   '/dictionary',
   '/speaking',
-  '/whiteboard',
 ];
 
 const NEVER_CACHE_PREFIXES = [
@@ -86,11 +85,11 @@ function createHonestOfflineResponse() {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>NoLa — Sedang Offline</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #fffaf5; color: #18181b; margin: 0; padding: 2rem; display: grid; place-items: center; min-height: 100dvh; }
-    main { max-width: 30rem; background: #fff; border: 1px solid #f0d9c6; border-radius: 1rem; padding: 1.5rem; }
-    h1 { color: #e0530a; margin-top: 0; font-size: 1.375rem; }
-    p, li { line-height: 1.6; color: #3f3f46; }
-    a { display: inline-block; margin-top: 0.75rem; padding: 0.625rem 1rem; background: #e0530a; color: #fff; text-decoration: none; border-radius: 0.5rem; font-weight: 600; }
+    body { font-family: system-ui, sans-serif; background: #faf8f5; color: #1a1918; margin: 0; padding: 2rem; display: grid; place-items: center; min-height: 100dvh; }
+    main { max-width: 30rem; background: #fff; border: 1px solid #e5dfd5; border-radius: 0.75rem; padding: 1.5rem; }
+    h1 { color: #c2410c; margin-top: 0; font-size: 1.375rem; }
+    p, li { line-height: 1.6; color: #4a4640; }
+    a { display: inline-block; margin-top: 0.75rem; padding: 0.625rem 1rem; background: #c2410c; color: #fff; text-decoration: none; border-radius: 0.5rem; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -136,7 +135,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request))
+        .catch(() => caches.match(request).then((c) => c || Response.error()))
     );
     return;
   }
@@ -160,7 +159,9 @@ self.addEventListener('fetch', (event) => {
                 JSON.stringify({
                   offline: true,
                   error: 'Offline: data kamus belum tersimpan di cache perangkat.',
-                  entries: [],
+                  customEntries: [],
+                  bundledEntries: [],
+                  totalBundled: 0,
                 }),
                 {
                   status: 503,
@@ -177,7 +178,6 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     const isOfflineCapableRoute =
       url.pathname === '/' ||
-      url.pathname.startsWith('/whiteboard') ||
       url.pathname.startsWith('/dictionary') ||
       url.pathname.startsWith('/speaking');
 

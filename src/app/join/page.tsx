@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
+  ArrowRight,
   GraduationCap,
   KeyRound,
   Loader2,
   QrCode,
   ShieldCheck,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
@@ -88,10 +88,10 @@ function JoinClassForm() {
     <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
       {/* Header */}
       <div className="mb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0b6efd] to-[#0842c2] text-white shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--nola-ink)] text-white shadow-xs">
           <QrCode className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+        <h1 className="font-editorial mt-3 text-3xl font-normal tracking-tight text-[var(--nola-ink)]">
           {messages.auth.joinClassTitle}
         </h1>
         <p className="mt-1 text-sm text-[var(--nola-ink-secondary)]">
@@ -139,10 +139,10 @@ function JoinClassForm() {
             <button
               type="button"
               onClick={() => setClassCode('NOLA26')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--nola-primary)]/35 bg-[var(--nola-primary-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--nola-primary-ink)] transition-colors hover:bg-[var(--nola-primary)] hover:text-white"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-0.5 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-primary)] hover:bg-[var(--nola-primary-soft)] hover:text-[var(--nola-primary-ink)]"
             >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
               <span>{messages.common.demo}: NOLA26</span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </button>
           </div>
           <input

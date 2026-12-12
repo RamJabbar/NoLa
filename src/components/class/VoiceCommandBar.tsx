@@ -9,8 +9,8 @@ import {
   MicOff,
   Send,
   ShieldCheck,
-  Sparkles,
   Square,
+  Terminal,
 } from 'lucide-react';
 import { getSpeechLocale } from '@/lib/i18n';
 import { useI18n } from '@/components/I18nProvider';
@@ -114,6 +114,7 @@ export function VoiceCommandBar({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const latestFinalRef = useRef<string>('');
   const existingElementsRef = useRef<BoardElement[]>(existingElements);
+  const processingRef = useRef(false);
 
   useEffect(() => {
     existingElementsRef.current = existingElements;
@@ -134,8 +135,9 @@ export function VoiceCommandBar({
   const executeCommand = useCallback(
     async (rawTranscript: string) => {
       const cleaned = rawTranscript.trim();
-      if (!cleaned || disabled) return;
+      if (!cleaned || disabled || processingRef.current) return;
 
+      processingRef.current = true;
       setProcessing(true);
       setErrorMsg(null);
       setStatusNotice(null);
@@ -228,6 +230,7 @@ export function VoiceCommandBar({
           );
         }
       } finally {
+        processingRef.current = false;
         setProcessing(false);
       }
     },
@@ -430,7 +433,7 @@ export function VoiceCommandBar({
       {/* Quick Example Command Chips */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--nola-ink-muted)]">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
+          <Terminal className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
           {messages.whiteboard.voiceExamplesTitle}:
         </span>
         {EXAMPLE_COMMANDS.map((example) => (
@@ -439,7 +442,7 @@ export function VoiceCommandBar({
             type="button"
             disabled={disabled || processing}
             onClick={() => handleExampleClick(example)}
-            className="rounded-full border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink-secondary)] transition-colors hover:border-[var(--nola-primary)] hover:bg-[var(--nola-primary-soft)] hover:text-[var(--nola-primary-ink)] disabled:opacity-50"
+            className="rounded-full border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink-secondary)] transition-colors hover:border-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface)] hover:text-[var(--nola-ink)] disabled:opacity-50"
           >
             “{example}”
           </button>

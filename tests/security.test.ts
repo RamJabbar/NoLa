@@ -44,6 +44,18 @@ describe('security & auth utilities', () => {
       expect(sanitizeText(null)).toBe('');
       expect(sanitizeText(12345)).toBe('');
     });
+
+    it('strips unclosed HTML tags and neutralizes data: URIs while keeping harmless comparisons', () => {
+      const unclosed = sanitizeText('<img src=x onerror=alert(1');
+      expect(unclosed).not.toContain('<img');
+      expect(unclosed).not.toContain('onerror');
+
+      const dataUri = sanitizeText('data:text/html,<script>alert(1)</script>');
+      expect(dataUri.toLowerCase()).not.toContain('data:');
+      expect(dataUri).not.toContain('<script>');
+
+      expect(sanitizeText('5 < 10')).toBe('5 < 10');
+    });
   });
 
   describe('sanitizeNickname', () => {

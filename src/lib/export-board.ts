@@ -18,15 +18,15 @@ const TYPE_LABELS: Record<BoardElement['type'], string> = {
 };
 
 const TYPE_DEFAULTS: Record<BoardElement['type'], { bg: string; border: string; badge: string }> = {
-  text: { bg: '#fff7f0', border: '#ff6b1a', badge: '#9a3412' },
-  concept_map: { bg: '#eff6ff', border: '#0b5ef5', badge: '#083596' },
-  list: { bg: '#f0f9ff', border: '#0284c7', badge: '#075985' },
-  table: { bg: '#ffffff', border: '#0842b8', badge: '#083596' },
-  translation: { bg: '#fff5f5', border: '#e62b1e', badge: '#991b1b' },
-  groups: { bg: '#eff6ff', border: '#2563eb', badge: '#1e40af' },
-  vocab_card: { bg: '#fff7f0', border: '#ff6b1a', badge: '#9a3412' },
-  sentence_analysis: { bg: '#eff6ff', border: '#0b5ef5', badge: '#083596' },
-  language_compare: { bg: '#fff5f5', border: '#e62b1e', badge: '#991b1b' },
+  text: { bg: '#faf8f5', border: '#4a4640', badge: '#4a4640' },
+  concept_map: { bg: '#eef3fc', border: '#1e40af', badge: '#1e3a8a' },
+  list: { bg: '#f4f0e8', border: '#4a4640', badge: '#4a4640' },
+  table: { bg: '#ffffff', border: '#1e40af', badge: '#1e3a8a' },
+  translation: { bg: '#fef2f2', border: '#b91c1c', badge: '#991b1b' },
+  groups: { bg: '#eef3fc', border: '#1e40af', badge: '#1e3a8a' },
+  vocab_card: { bg: '#fdf0e8', border: '#c2410c', badge: '#7c2d12' },
+  sentence_analysis: { bg: '#eef3fc', border: '#1e40af', badge: '#1e3a8a' },
+  language_compare: { bg: '#fef2f2', border: '#b91c1c', badge: '#991b1b' },
 };
 
 function sanitizeFilename(title: string): string {
@@ -293,12 +293,65 @@ function measureElementHeight(
       break;
     }
     case 'vocab_card': {
-      const items = Array.isArray(el.content?.items) ? el.content.items : [];
-      bodyH = Math.max(1, items.length) * 56 + 18;
+      const rawItems = Array.isArray(el.content?.items) ? el.content.items : [];
+      let h = 14;
+      for (const raw of rawItems) {
+        if (!raw || typeof raw !== 'object') continue;
+        const obj = raw as Record<string, unknown>;
+        const art = typeof obj.article === 'string' && obj.article ? `${obj.article} ` : '';
+        const word = String(obj.word ?? obj.text ?? '').trim();
+        const meaning = String(obj.meaningId ?? obj.translation ?? '').trim();
+        const example = String(obj.example ?? '').trim();
+        ctx.font = `700 13px ${FONT_FAMILY}`;
+        const headerLines = wrapLines(
+          ctx,
+          `${art}${word}${meaning ? ` — ${meaning}` : ''}`,
+          innerWidth
+        );
+        h += Math.max(1, headerLines.length) * 18;
+        if (example) {
+          ctx.font = `italic 11.5px ${FONT_FAMILY}`;
+          const exLines = wrapLines(ctx, `"${example}"`, innerWidth - 8).slice(0, 2);
+          h += exLines.length * 15;
+        }
+        h += 10;
+      }
+      bodyH = Math.max(56, h + 10);
       break;
     }
     case 'sentence_analysis': {
-      bodyH = 135;
+      const sentence = String(el.content?.sentence ?? '').trim();
+      const rawParts = Array.isArray(el.content?.parts) ? el.content.parts : [];
+      const note = String(el.content?.grammarNote ?? '').trim();
+      let h = 14;
+      if (sentence) {
+        ctx.font = `700 14px ${FONT_FAMILY}`;
+        const sLines = wrapLines(ctx, sentence, innerWidth);
+        h += sLines.length * 20 + 6;
+      }
+      if (rawParts.length > 0) {
+        ctx.font = `600 11.5px ${FONT_FAMILY}`;
+        let px = 0;
+        let chipRows = 1;
+        for (const raw of rawParts) {
+          if (!raw || typeof raw !== 'object') continue;
+          const o = raw as Record<string, unknown>;
+          const chip = `[${String(o.label ?? '')}] ${String(o.text ?? '')}`;
+          const wChip = Math.min(innerWidth, ctx.measureText(chip).width + 16);
+          if (px > 0 && px + wChip > innerWidth) {
+            px = 0;
+            chipRows += 1;
+          }
+          px += wChip + 8;
+        }
+        h += chipRows * 26;
+      }
+      if (note) {
+        ctx.font = `400 11px ${FONT_FAMILY}`;
+        const noteLines = wrapLines(ctx, note, innerWidth);
+        h += 14 + noteLines.length * 15;
+      }
+      bodyH = Math.max(96, h + 16);
       break;
     }
     case 'language_compare': {
@@ -415,7 +468,7 @@ function drawElementCard(
       const nodesStartY = centerY + centerH + 22;
 
       // Connector lines first (behind nodes)
-      ctx.strokeStyle = '#0b5ef5';
+      ctx.strokeStyle = '#1e40af';
       ctx.lineWidth = 1.5;
       nodes.forEach((_node, idx) => {
         const col = idx % cols;
@@ -634,6 +687,7 @@ function drawElementCard(
       let curY = cursorY + 14;
       for (const raw of rawItems) {
         if (!raw || typeof raw !== 'object') continue;
+        if (curY > y + height - 12) break;
         const obj = raw as Record<string, unknown>;
         const art = typeof obj.article === 'string' && obj.article ? `${obj.article} ` : '';
         const word = String(obj.word ?? obj.text ?? '').trim();
@@ -641,12 +695,21 @@ function drawElementCard(
         const example = String(obj.example ?? '').trim();
         ctx.font = `700 13px ${FONT_FAMILY}`;
         ctx.fillStyle = '#0f172a';
-        ctx.fillText(`${art}${word}${meaning ? ` — ${meaning}` : ''}`, x + pad, curY);
-        curY += 18;
+        const headerLines = wrapLines(
+          ctx,
+          `${art}${word}${meaning ? ` — ${meaning}` : ''}`,
+          innerW
+        );
+        for (const hLine of headerLines) {
+          if (curY > y + height - 12) break;
+          ctx.fillText(hLine, x + pad, curY);
+          curY += 18;
+        }
         if (example) {
           ctx.font = `italic 11.5px ${FONT_FAMILY}`;
           ctx.fillStyle = '#475569';
-          for (const ln of wrapLines(ctx, `"${example}"`, innerW).slice(0, 2)) {
+          for (const ln of wrapLines(ctx, `"${example}"`, innerW - 8).slice(0, 2)) {
+            if (curY > y + height - 12) break;
             ctx.fillText(ln, x + pad + 8, curY);
             curY += 15;
           }
@@ -663,8 +726,12 @@ function drawElementCard(
       if (sentence) {
         ctx.font = `700 14px ${FONT_FAMILY}`;
         ctx.fillStyle = '#0f172a';
-        ctx.fillText(sentence, x + pad, curY);
-        curY += 24;
+        for (const sLine of wrapLines(ctx, sentence, innerW)) {
+          if (curY > y + height - 12) break;
+          ctx.fillText(sLine, x + pad, curY);
+          curY += 20;
+        }
+        curY += 6;
       }
       let px = x + pad;
       for (const raw of rawParts) {
@@ -673,10 +740,11 @@ function drawElementCard(
         const chip = `[${String(o.label ?? '')}] ${String(o.text ?? '')}`;
         ctx.font = `600 11.5px ${FONT_FAMILY}`;
         const wChip = Math.min(innerW, ctx.measureText(chip).width + 16);
-        if (px + wChip > x + pad + innerW) {
+        if (px > x + pad && px + wChip > x + pad + innerW) {
           px = x + pad;
           curY += 26;
         }
+        if (curY > y + height - 12) break;
         drawRoundedRect(ctx, px, curY - 12, wChip, 22, 6);
         ctx.fillStyle = '#ffffff';
         ctx.fill();
@@ -687,11 +755,12 @@ function drawElementCard(
         ctx.fillText(chip, px + 8, curY + 2);
         px += wChip + 8;
       }
-      if (note) {
+      if (note && curY <= y + height - 12) {
         curY += 28;
         ctx.font = `400 11px ${FONT_FAMILY}`;
         ctx.fillStyle = '#475569';
-        for (const ln of wrapLines(ctx, note, innerW).slice(0, 2)) {
+        for (const ln of wrapLines(ctx, note, innerW)) {
+          if (curY > y + height - 12) break;
           ctx.fillText(ln, x + pad, curY);
           curY += 15;
         }
@@ -943,7 +1012,35 @@ export function exportBoardToPdf(
 </body>
 </html>`;
 
-  // Use a clean hidden iframe so browser popup blockers never prevent PDF export
+  // Open a new tab first so printing does not block the live whiteboard tab; fall back to hidden iframe if blocked
+  const printWin = window.open('', '_blank');
+  if (printWin) {
+    printWin.document.open();
+    printWin.document.write(printHtml);
+    printWin.document.close();
+
+    const triggerNewTabPrint = () => {
+      setTimeout(() => {
+        try {
+          printWin.focus();
+          printWin.print();
+        } catch {
+          // Ignore print dialog close errors
+        }
+      }, 120);
+    };
+
+    const img = printWin.document.getElementById('board-img') as HTMLImageElement | null;
+    if (img && !img.complete) {
+      img.onload = triggerNewTabPrint;
+      img.onerror = triggerNewTabPrint;
+    } else {
+      triggerNewTabPrint();
+    }
+    return;
+  }
+
+  // Fallback to hidden iframe when popup blocker prevents opening a new tab
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
@@ -967,16 +1064,18 @@ export function exportBoardToPdf(
   iframeDoc.close();
 
   const triggerPrint = () => {
-    try {
-      iframeWin.focus();
-      iframeWin.print();
-    } finally {
-      setTimeout(() => {
-        if (iframe.parentNode) {
-          iframe.parentNode.removeChild(iframe);
-        }
-      }, 1500);
-    }
+    setTimeout(() => {
+      try {
+        iframeWin.focus();
+        iframeWin.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) {
+            iframe.parentNode.removeChild(iframe);
+          }
+        }, 1500);
+      }
+    }, 120);
   };
 
   const img = iframeDoc.getElementById('board-img') as HTMLImageElement | null;
@@ -984,6 +1083,6 @@ export function exportBoardToPdf(
     img.onload = triggerPrint;
     img.onerror = triggerPrint;
   } else {
-    setTimeout(triggerPrint, 120);
+    triggerPrint();
   }
 }

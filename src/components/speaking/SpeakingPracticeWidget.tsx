@@ -3,9 +3,9 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
-  type FormEvent,
 } from 'react';
 import {
   AlertCircle,
@@ -104,6 +104,7 @@ export function SpeakingPracticeWidget({
   onEvaluated,
 }: SpeakingPracticeWidgetProps) {
   const { t, isOnline } = useI18n();
+  const fallbackInputId = useId();
 
   const [speechSupported, setSpeechSupported] = useState<boolean>(true);
   const [ttsSupported, setTtsSupported] = useState<boolean>(false);
@@ -263,6 +264,15 @@ export function SpeakingPracticeWidget({
       }
     }
 
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // Ignore abort errors
+      }
+      recognitionRef.current = null;
+    }
+
     setMicError(null);
     setEvaluation(null);
     setInterimTranscript('');
@@ -344,8 +354,7 @@ export function SpeakingPracticeWidget({
     }
   }, [evaluateTranscript, language, t]);
 
-  const handleManualSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const handleManualSubmit = () => {
     setMicError(null);
     evaluateTranscript(manualText);
   };
@@ -532,34 +541,41 @@ export function SpeakingPracticeWidget({
 
       {/* Text-Input Fallback Form */}
       {showTextFallback && (
-        <form
-          onSubmit={handleManualSubmit}
+        <div
           className="mt-3 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-3.5"
         >
           <label
-            htmlFor={`speaking-fallback-${sentence.slice(0, 12)}`}
+            htmlFor={fallbackInputId}
             className="block text-xs font-semibold text-[var(--nola-ink-secondary)]"
           >
             {t('speaking.fallbackTextLabel')}
           </label>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row">
             <input
-              id={`speaking-fallback-${sentence.slice(0, 12)}`}
+              id={fallbackInputId}
               type="text"
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleManualSubmit();
+                }
+              }}
               placeholder={t('speaking.fallbackTextPlaceholder')}
               lang={language}
               className="touch-target flex-1 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3 py-2 text-sm text-[var(--nola-ink)]"
             />
             <button
-              type="submit"
+              type="button"
+              onClick={handleManualSubmit}
               className="touch-target rounded-lg bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--nola-primary-hover)]"
             >
               {t('speaking.fallbackTextSubmit')}
             </button>
           </div>
-        </form>
+        </div>
       )}
 
       {/* Word-by-Word Honest Evaluation Results (ZERO accent score) */}
@@ -578,7 +594,7 @@ export function SpeakingPracticeWidget({
               <span className="text-sm font-semibold">{feedbackBannerText}</span>
             </div>
             <span className="rounded-full bg-white/80 px-3 py-0.5 text-sm font-bold text-[var(--nola-ink)]">
-              {t('speaking.accuracyLabel')}: {accuracyPercent}%
+              {t('speaking.accuracyLabel', { percent: accuracyPercent ?? 0 })}
             </span>
           </div>
 
