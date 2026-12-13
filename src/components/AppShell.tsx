@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useI18n } from '@/components/I18nProvider';
 import { Navbar } from '@/components/Navbar';
 
+import { NolaLogo } from '@/components/NolaLogo';
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { messages } = useI18n();
 
@@ -15,16 +17,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col text-[var(--nola-ink)]">
+    <div className="flex min-h-dvh flex-col bg-[#FBF6EE] text-[#0B1A33]">
       <Navbar />
       <main id="main-content" className="min-w-0 flex-1">
         {children}
       </main>
-      <footer className="no-print border-t border-nola-border">
-        <nav className="mx-auto flex max-w-7xl flex-wrap gap-x-6 px-4 py-3 text-sm text-nola-ink-secondary sm:px-6">
-          <Link href="/" className="py-2 hover:underline">{messages.common.appName}</Link>
-          <Link href="/app/privacy" className="py-2 hover:underline">{messages.nav.privacy}</Link>
-          <Link href="/app/credits" className="py-2 hover:underline">{messages.nav.credits}</Link>
+      <footer className="no-print mt-10 bg-[#0B1A33] text-white">
+        <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-sm text-slate-300 sm:px-6">
+          <Link href="/" className="inline-flex items-center">
+            <NolaLogo light />
+          </Link>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/" className="py-1.5 font-semibold text-white hover:underline">
+              {messages.common.appName}
+            </Link>
+            <Link href="/app/privacy" className="py-1.5 hover:text-white hover:underline">
+              {messages.nav.privacy}
+            </Link>
+            <Link href="/app/credits" className="py-1.5 hover:text-white hover:underline">
+              {messages.nav.credits}
+            </Link>
+          </div>
         </nav>
       </footer>
     </div>

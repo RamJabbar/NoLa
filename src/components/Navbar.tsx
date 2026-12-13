@@ -23,6 +23,7 @@ import {
   useI18n,
   type FontScale,
 } from '@/components/I18nProvider';
+import { NolaLogo } from '@/components/NolaLogo';
 import type { LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
 
 interface AuthMeResponse {
@@ -104,7 +105,7 @@ export function Navbar() {
       }));
       notifyAuthChanged();
       if (pathname?.startsWith('/app/teacher') && (role === 'teacher' || role === 'all')) {
-        router.push('/app');
+        router.push('/');
       }
     } catch {
       // Ignore network errors during offline logout attempt
@@ -114,7 +115,7 @@ export function Navbar() {
   };
 
   const navLinks = [
-    { href: '/app', label: messages.landing.workspace, icon: Home },
+    { href: '/', label: messages.landing.workspace, icon: Home },
     { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
     { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
     { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
@@ -123,7 +124,7 @@ export function Navbar() {
   ];
 
   const isActive = (href: string) => {
-    if (href === '/app') return pathname === '/app';
+    if (href === '/') return pathname === '/';
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
 
@@ -137,23 +138,21 @@ export function Navbar() {
             : 'Langsung ke konten utama'}
       </a>
 
-      <header className="no-print sticky top-0 z-40 overflow-x-clip border-b border-[var(--nola-border)] bg-[var(--nola-surface)]">
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6">
-          {/* Brand */}
+      <header className="no-print pointer-events-none sticky top-4 z-40 px-4 sm:px-8">
+        <div className="pointer-events-auto mx-auto flex min-h-[66px] max-w-7xl items-center justify-between gap-2 rounded-full border border-[#E7DFD3] bg-white/95 px-4 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md sm:px-6">
+          {/* Brand Logo (Top-Left) */}
           <Link
-            href="/app"
-            className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1 font-bold text-[var(--nola-ink)] transition-colors hover:text-[var(--nola-primary)]"
+            href="/"
+            className="flex shrink-0 items-center rounded-full py-0.5 pr-1 transition-opacity hover:opacity-90"
             aria-label={`${messages.common.appName} — ${messages.common.appTagline}`}
           >
-            <span className="font-editorial text-2xl font-normal">
-              {messages.common.appName}<span className="text-nola-primary">.</span>
-            </span>
+            <NolaLogo />
           </Link>
 
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary Navigation"
-            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden xl:flex'} min-w-0 shrink overflow-hidden items-center gap-0.5`}
+            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden lg:flex'} min-w-0 shrink overflow-hidden items-center gap-0.5 xl:gap-1`}
           >
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = isActive(href);
@@ -162,9 +161,9 @@ export function Navbar() {
                   key={href}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 2xl:px-2 py-1.5 text-[0.8125rem] font-semibold transition-colors ${active
-                      ? 'border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] text-[var(--nola-ink)]'
-                      : 'border border-transparent text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)] hover:text-[var(--nola-ink)]'
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors ${active
+                      ? 'bg-[#0B1A33] text-white shadow-xs'
+                      : 'text-[#4A5568] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
                     }`}
                 >
                   <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline" aria-hidden="true" />
@@ -175,12 +174,12 @@ export function Navbar() {
           </nav>
 
           {/* Right Utilities: Language, Font Size, Auth Badge, Mobile Menu Button */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Language Switcher */}
             <div
               role="group"
               aria-label={messages.nav.languageSwitcher}
-              className="hidden items-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-0.5 sm:inline-flex"
+              className="hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 sm:inline-flex"
             >
               {SUPPORTED_LANGUAGES.map((item) => {
                 const selected = item.code === lang;
@@ -191,9 +190,9 @@ export function Navbar() {
                     onClick={() => setLang(item.code as LanguageCode)}
                     aria-pressed={selected}
                     aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
-                    className={`min-h-8 rounded-md px-1.5 py-1 text-xs font-bold uppercase transition-colors ${selected
-                        ? 'bg-[var(--nola-ink)] text-white'
-                        : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                    className={`min-h-8 rounded-full px-2.5 py-1 text-xs font-bold uppercase transition-colors ${selected
+                        ? 'bg-[#0B1A33] text-white shadow-xs'
+                        : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
                   >
                     {item.flagCode ?? item.code.toUpperCase()}
@@ -206,7 +205,7 @@ export function Navbar() {
             <div
               role="group"
               aria-label={messages.whiteboard.fontSizeLabel}
-              className="hidden items-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-0.5 md:inline-flex"
+              className="hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 md:inline-flex"
             >
               {FONT_SCALE_OPTIONS.map((opt) => {
                 const selected = fontScale === opt.value;
@@ -218,9 +217,9 @@ export function Navbar() {
                     aria-pressed={selected}
                     aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
                     title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`min-h-8 rounded-md px-1.5 py-1 text-xs font-bold transition-colors ${selected
-                        ? 'bg-[var(--nola-ink)] text-white'
-                        : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                    className={`min-h-8 rounded-full px-2 py-1 text-xs font-bold transition-colors ${selected
+                        ? 'bg-[#0B1A33] text-white shadow-xs'
+                        : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
                   >
                     {opt.label}
@@ -231,11 +230,11 @@ export function Navbar() {
 
             {/* Signed-in Teacher / Student Badge (Desktop) */}
             {(auth.teacher || auth.student) && (
-              <div className="hidden items-center gap-1 sm:flex">
+              <div className="hidden items-center gap-1.5 sm:flex">
                 {auth.teacher && (
                   <Link
                     href="/app/teacher"
-                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--nola-primary)]/30 bg-[var(--nola-primary-soft)] px-2 py-1 text-xs font-bold text-[var(--nola-primary-ink)] transition-colors hover:bg-[var(--nola-primary)] hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3 py-1 text-xs font-bold text-[#B94100] transition-colors hover:bg-[#FF6B1A] hover:text-white"
                     title={`${messages.roles.teacher}: ${auth.teacher.name}`}
                   >
                     <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -245,10 +244,10 @@ export function Navbar() {
                 {auth.student && (
                   <Link
                     href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--nola-accent)]/30 bg-[var(--nola-accent-soft)] px-2 py-1 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-accent)]"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC] transition-colors hover:bg-[#165DFC] hover:text-white"
                     title={`${messages.roles.student}: ${auth.student.nickname} (${auth.student.classCode})`}
                   >
-                    <User className="h-3.5 w-3.5 shrink-0 text-[var(--nola-accent)]" aria-hidden="true" />
+                    <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="max-w-16 xl:max-w-24 truncate">{auth.student.nickname}</span>
                   </Link>
                 )}
@@ -258,7 +257,7 @@ export function Navbar() {
                   disabled={loggingOut}
                   aria-label={messages.nav.logout}
                   title={messages.nav.logout}
-                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2 text-xs font-semibold text-[var(--nola-ink-secondary)] transition-colors hover:border-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
+                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-white px-2 text-xs font-semibold text-[#4A5568] transition-colors hover:border-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -272,7 +271,7 @@ export function Navbar() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
-              className={`touch-target inline-flex items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] text-[var(--nola-ink)] hover:bg-[var(--nola-surface-subtle)] ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
+              className={`touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 ${isXLarge ? '2xl:hidden' : 'lg:hidden'}`}
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -287,7 +286,7 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div
             id="mobile-nav-menu"
-            className={`border-t border-[var(--nola-border)] bg-[var(--nola-surface)] px-4 py-4 shadow-md ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
+            className={`pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl ${isXLarge ? '2xl:hidden' : 'lg:hidden'}`}
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
               {navLinks.map(({ href, label, icon: Icon }) => {
@@ -297,9 +296,9 @@ export function Navbar() {
                     key={href}
                     href={href}
                     aria-current={active ? 'page' : undefined}
-                    className={`touch-target flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${active
-                        ? 'border-[var(--nola-primary)] bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]'
-                        : 'border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-ink)]'
+                    className={`touch-target flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-semibold transition-colors ${active
+                        ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
+                        : 'border-[#E7DFD3] bg-[#FBF6EE] text-[#0B1A33]'
                       }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
