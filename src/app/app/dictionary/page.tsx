@@ -558,14 +558,14 @@ export default function DictionaryPage() {
                   {Boolean(entry.alternatives?.length) && (
                     <div className="mt-3 text-sm text-[var(--nola-ink-secondary)]">
                       <p className="font-semibold">{lang === 'de' ? 'Weitere mögliche Bedeutungen' : lang === 'en' ? 'Other possible meanings' : 'Kemungkinan arti lain'}</p>
-                      <p>{lang === 'de' ? 'Diese Bedeutungen können sich auf andere Wortsinne beziehen.' : lang === 'en' ? 'These may refer to other senses of the word.' : 'Arti berikut bisa merujuk pada makna kata yang berbeda.'}</p>
+                      <p>{lang === 'de' ? 'Diese Bedeutungen können sich auf andere Wortsinne oder Wortarten beziehen.' : lang === 'en' ? 'These may refer to other senses or parts of speech.' : 'Arti berikut bisa merujuk pada makna atau kelas kata yang berbeda.'}</p>
                       <ul className="mt-1 list-disc pl-5">{entry.alternatives?.map((alternative) => <li key={alternative}>{alternative}</li>)}</ul>
                     </div>
                   )}
 
                   {Boolean(entry.relatedWords?.length) && (
                     <div className="mt-3 text-sm text-[var(--nola-ink-secondary)]">
-                      <p className="font-semibold">{lang === 'de' ? 'Wörter mit derselben indonesischen Bedeutung' : lang === 'en' ? 'Words sharing the same Indonesian meaning' : 'Kata dengan arti Indonesia yang sama'}</p>
+                      <p className="font-semibold">{lang === 'de' ? 'Wörter mit ähnlicher indonesischer Bedeutung' : lang === 'en' ? 'Words with a related Indonesian meaning' : 'Kata dengan arti Indonesia yang berkaitan'}</p>
                       <p>{lang === 'de' ? 'Der Kontext kann abweichen.' : lang === 'en' ? 'Usage and context may differ.' : 'Penggunaan dan konteksnya bisa berbeda.'}</p>
                       <p>{entry.relatedWords?.join(', ')}</p>
                     </div>
