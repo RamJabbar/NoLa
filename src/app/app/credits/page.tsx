@@ -97,6 +97,12 @@ export default function CreditsPage() {
           <p className="mt-2 text-sm"><a className="underline" href="https://www.npmjs.com/package/@langle/en-id">English–Indonesian source and credits</a>{' · '}<a className="underline" href="https://www.npmjs.com/package/@langle/de-id">German–Indonesian source and credits</a>{' · '}<a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>{' · '}<a className="underline" href="https://www.npmjs.com/package/@langle/en-de">English–German source</a>{' · '}<a className="underline" href="https://www.npmjs.com/package/@langle/de-en">German–English source</a>{' · '}<a className="underline" href="/data/licenses/langle-en-de.txt">English–German license</a>{' · '}<a className="underline" href="/data/licenses/langle-de-en.txt">German–English license</a>{' · '}<a className="underline" href="/data/licenses/langle-en-id.txt">English license</a>{' · '}<a className="underline" href="/data/licenses/langle-de-id.txt">German license</a></p>
         </section>
 
+        <section className="nola-card p-6">
+          <h2 className="text-lg font-bold">OPUS-MT English–German</h2>
+          <p className="mt-2 text-sm">Machine translations generated with OPUS-MT by the University of Helsinki Language Technology Research Group, converted to CTranslate2 by cstr. Model license CC BY 4.0. The data includes machine-generated translations and was reformatted for NoLa.</p>
+          <p className="mt-2 text-sm"><a className="underline" href="https://huggingface.co/Helsinki-NLP/opus-mt-en-de">OPUS-MT model</a>{' · '}<a className="underline" href="https://huggingface.co/cstr/opus-mt-en-de-ct2-int8">CTranslate2 model</a>{' · '}<a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+        </section>
+
         {/* Open-Source Libraries Grid */}
         <section className="nola-card p-6">
           <div className="flex items-start gap-3">

@@ -19,6 +19,7 @@ interface DisplayDictionaryEntry extends DictionaryEntry {
   isCustom?: boolean;
   alternatives?: string[];
   relatedWords?: string[];
+  machineTranslation?: string;
 }
 
 interface RawCustomApiEntry {
@@ -187,18 +188,19 @@ export default function DictionaryPage() {
     fetch('/data/langle.json')
       .then((response) => {
         if (!response.ok) throw new Error('Dictionary unavailable');
-        return response.json() as Promise<Array<[LanguageCode, string, string, string, string, string[], string[]]>>;
+        return response.json() as Promise<Array<[LanguageCode, string, string, string, string, string[], string[], string?]>>;
       })
       .then((rows) => {
         if (!active) return;
         setAdditionalStatus('ready');
-        setAdditionalEntries(rows.map(([language, word, partOfSpeech, meaning, otherTranslation, alternatives, relatedWords], index) => ({
+        setAdditionalEntries(rows.map(([language, word, partOfSpeech, meaning, otherTranslation, alternatives, relatedWords, machineTranslation], index) => ({
           id: `langle-${index}`,
           word,
           language,
           partOfSpeech,
           alternatives,
           relatedWords,
+          machineTranslation,
           translations: { id: meaning, en: language === 'en' ? word : otherTranslation, de: language === 'de' ? word : otherTranslation },
           definition: { id: '', en: '', de: '' },
           example: { sentence: '', translations: { id: '', en: '', de: '' } },
@@ -240,6 +242,7 @@ export default function DictionaryPage() {
         entry.definition.de,
         ...(entry.alternatives ?? []),
         ...(entry.relatedWords ?? []),
+        entry.machineTranslation ?? '',
       ]
         .join(' ')
         .normalize('NFC')
@@ -550,7 +553,7 @@ export default function DictionaryPage() {
                     <div>
                       <dt className="font-bold text-[var(--nola-ink-muted)]">DE</dt>
                       <dd lang="de" className="mt-0.5 font-medium text-[var(--nola-ink)]">
-                        {entry.translations.de || '—'}
+                        {entry.translations.de || entry.machineTranslation || '—'}
                       </dd>
                     </div>
                   </dl>
@@ -569,6 +572,12 @@ export default function DictionaryPage() {
                       <p>{lang === 'de' ? 'Der Kontext kann abweichen.' : lang === 'en' ? 'Usage and context may differ.' : 'Penggunaan dan konteksnya bisa berbeda.'}</p>
                       <p>{entry.relatedWords?.join(', ')}</p>
                     </div>
+                  )}
+
+                  {entry.machineTranslation && (
+                    <p className="mt-2 text-xs text-[var(--nola-ink-secondary)]">
+                      {lang === 'de' ? 'DE: maschinell übersetzt, Kontext kann abweichen.' : lang === 'en' ? 'DE: machine translation; context may differ.' : 'DE: terjemahan mesin, konteks dapat berbeda.'}
+                    </p>
                   )}
 
                   {/* Definition */}
