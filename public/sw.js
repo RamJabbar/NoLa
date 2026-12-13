@@ -16,11 +16,12 @@
  */
 
 
-const CACHE_NAME = 'nola-offline-v5';
+const CACHE_NAME = 'nola-offline-v7';
 
 const PRECACHE_URLS = [
   '/app',
   '/manifest.json',
+  '/data/langle.json',
   '/app/dictionary',
   '/app/speaking',
 ];
@@ -137,6 +138,14 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => caches.match(request).then((c) => c || Response.error()))
     );
+    return;
+  }
+
+  if (url.pathname === '/data/langle.json') {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+      if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+      return response;
+    })));
     return;
   }
 

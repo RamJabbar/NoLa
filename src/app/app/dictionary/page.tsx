@@ -110,6 +110,9 @@ export default function DictionaryPage() {
   const [customEntries, setCustomEntries] = useState<DisplayDictionaryEntry[]>(
     []
   );
+  const [additionalEntries, setAdditionalEntries] = useState<DisplayDictionaryEntry[]>([]);
+  const [visibleCount, setVisibleCount] = useState(60);
+  const [additionalStatus, setAdditionalStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [teacher, setTeacher] = useState<AuthTeacher | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [ttsAvailable, setTtsAvailable] = useState<boolean>(false);
@@ -177,10 +180,37 @@ export default function DictionaryPage() {
     };
   }, [isOnline]);
 
+  useEffect(() => {
+    let active = true;
+    fetch('/data/langle.json')
+      .then((response) => {
+        if (!response.ok) throw new Error('Dictionary unavailable');
+        return response.json() as Promise<Array<[LanguageCode, string, string, string, string]>>;
+      })
+      .then((rows) => {
+        if (!active) return;
+        setAdditionalStatus('ready');
+        setAdditionalEntries(rows.map(([language, word, partOfSpeech, meaning, otherTranslation], index) => ({
+          id: `langle-${index}`,
+          word,
+          language,
+          partOfSpeech,
+          translations: { id: meaning, en: language === 'en' ? word : otherTranslation, de: language === 'de' ? word : otherTranslation },
+          definition: { id: '', en: '', de: '' },
+          example: { sentence: '', translations: { id: '', en: '', de: '' } },
+          source: 'Langle / Wiktionary (CC BY-SA 4.0)',
+        })));
+      })
+      .catch(() => { if (active) setAdditionalStatus('error'); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { setVisibleCount(60); }, [query, filterLang]);
+
   // All entries (custom words first + 186 bundled offline entries)
   const allEntries = useMemo(
-    () => [...customEntries, ...BUNDLED_ENTRIES],
-    [customEntries]
+    () => [...customEntries, ...BUNDLED_ENTRIES, ...additionalEntries],
+    [customEntries, additionalEntries]
   );
 
   // Instant (<10ms) completely client-side offline search across word, translations, and definitions
@@ -404,11 +434,18 @@ export default function DictionaryPage() {
             href="/app/credits"
             className="font-semibold text-[var(--nola-primary)] underline underline-offset-2"
           >
-            NoLa Open Classroom Lexicon (CC0 1.0)
+            NoLa CC0 · Langle / Wiktionary CC BY-SA 4.0
           </Link>
         </p>
       </div>
 
+      {additionalStatus !== 'ready' && (
+        <p role="status" className="mb-4 text-sm text-nola-ink-secondary">
+          {additionalStatus === 'loading'
+            ? (lang === 'de' ? 'Wörterbuch wird geladen…' : lang === 'en' ? 'Loading dictionary…' : 'Memuat kamus tambahan…')
+            : (lang === 'de' ? 'Zusätzliche Wörter sind nicht verfügbar.' : lang === 'en' ? 'Additional words are unavailable.' : 'Kamus tambahan belum tersedia. Hubungkan internet untuk mengunduhnya.')}
+        </p>
+      )}
       {/* Dictionary Cards Grid */}
       {filteredEntries.length === 0 ? (
         <div className="rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-10 text-center">
@@ -422,7 +459,7 @@ export default function DictionaryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredEntries.map((entry) => {
+          {filteredEntries.slice(0, visibleCount).map((entry) => {
             const defText =
               entry.definition[lang] ||
               entry.definition.id ||
@@ -495,19 +532,19 @@ export default function DictionaryPage() {
                     <div>
                       <dt className="font-bold text-[var(--nola-ink-muted)]">ID</dt>
                       <dd className="mt-0.5 font-medium text-[var(--nola-ink)]">
-                        {entry.translations.id}
+                        {entry.translations.id || '—'}
                       </dd>
                     </div>
                     <div>
                       <dt className="font-bold text-[var(--nola-ink-muted)]">EN</dt>
                       <dd className="mt-0.5 font-medium text-[var(--nola-ink)]">
-                        {entry.translations.en}
+                        {entry.translations.en || '—'}
                       </dd>
                     </div>
                     <div>
                       <dt className="font-bold text-[var(--nola-ink-muted)]">DE</dt>
                       <dd lang="de" className="mt-0.5 font-medium text-[var(--nola-ink)]">
-                        {entry.translations.de}
+                        {entry.translations.de || '—'}
                       </dd>
                     </div>
                   </dl>
@@ -546,6 +583,12 @@ export default function DictionaryPage() {
             );
           })}
         </div>
+      )}
+
+      {visibleCount < filteredEntries.length && (
+        <button type="button" className="nola-btn-secondary mt-6" onClick={() => setVisibleCount((count) => count + 60)}>
+          {lang === 'de' ? 'Mehr anzeigen' : lang === 'en' ? 'Show more' : 'Tampilkan lebih banyak'}
+        </button>
       )}
 
       {/* Teacher Modal: Add Custom Vocabulary Word */}
