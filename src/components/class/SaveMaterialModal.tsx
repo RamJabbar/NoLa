@@ -73,9 +73,9 @@ export function SaveMaterialModal({
 
   const shareUrl =
     savedMaterial && typeof window !== 'undefined'
-      ? `${window.location.origin}/materials/${encodeURIComponent(savedMaterial.shareToken)}`
+      ? `${window.location.origin}/app/materials/${encodeURIComponent(savedMaterial.shareToken)}`
       : savedMaterial
-        ? `/materials/${encodeURIComponent(savedMaterial.shareToken)}`
+        ? `/app/materials/${encodeURIComponent(savedMaterial.shareToken)}`
         : '';
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -221,7 +221,7 @@ export function SaveMaterialModal({
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               <Link
-                href={`/materials/${encodeURIComponent(savedMaterial.shareToken)}`}
+                href={`/app/materials/${encodeURIComponent(savedMaterial.shareToken)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="nola-btn-secondary"

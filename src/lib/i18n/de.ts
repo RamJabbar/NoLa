@@ -63,8 +63,15 @@ export const de: Messages = {
   },
   landing: {
     heroBadge: 'Sprachunterricht-Tafel • ID · EN · DE',
-    heroTitle: 'Intelligente Tafel für modernen Sprachunterricht',
-    heroSubtitle: 'Sprache wird in Sekunden zu Mindmaps, Vokabellisten, Übersetzungen und Live-Quizzen.',
+    heroTitle: 'Eine Tafel für den Sprachunterricht.',
+    heroSubtitle: 'Vokabeln vermitteln, Sätze analysieren und Live-Quizze starten. Die Klasse sieht dieselbe Tafel.',
+    openApp: 'NoLa öffnen',
+    workspace: 'Lernbereich',
+    selfStudy: 'Selbstständig lernen',
+    boardExample: 'Tafelbeispiel',
+    boardTranslation: 'Heute lerne ich Deutsch.',
+    boardArticle: 'Artikel',
+    boardWord: 'Wortschatz',
     heroDescription:
       'NoLa unterstützt Lehrkräfte für Indonesisch, Englisch und Deutsch mit Echtzeit-Tafel, ehrlicher Sprechübung ohne Akzentbewertung, Offline-Wörterbuch und digitaler Klassenpinnwand.',
     startAsTeacher: 'Als Lehrer anmelden',

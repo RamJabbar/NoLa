@@ -1,7 +1,5 @@
 import type { ServerToClientEvents } from '@/types';
 
-const DEFAULT_DATABASE_URL = 'https://nola-274dd-default-rtdb.asia-southeast1.firebasedatabase.app';
-
 export type FirebaseSessionChannel =
   | 'board'
   | 'attendance'
@@ -17,15 +15,28 @@ export interface FirebaseChannelEnvelope {
 
 const SESSION_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 
-let hasLoggedAuthWarning = false;
 let hasLoggedPublishWarning = false;
 
-function getFirebaseDatabaseUrl(): string {
-  return (
-    process.env.FIREBASE_DATABASE_URL ||
-    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-    DEFAULT_DATABASE_URL
-  ).replace(/\/+$/, '');
+export function getFirebaseSessionUrl(sessionId: string, channel?: FirebaseSessionChannel): URL | null {
+  const database = process.env.FIREBASE_DATABASE_URL?.trim();
+  const secret = process.env.FIREBASE_DATABASE_SECRET?.trim();
+  if (
+    !database || !secret || !SESSION_ID_RE.test(sessionId) ||
+    process.env.NOLA_DISABLE_FIREBASE === '1' ||
+    process.env.NOLA_REALTIME_TRANSPORT === 'socketio' ||
+    process.env.NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT === 'socketio'
+  ) {
+    return null;
+  }
+
+  if (!URL.canParse(database)) return null;
+  const url = new URL(database);
+  if (url.protocol !== 'https:') return null;
+  url.pathname = `/nola_private_sessions/${sessionId}${channel ? `/${channel}` : ''}.json`;
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('auth', secret);
+  return url;
 }
 
 /**
@@ -51,26 +62,10 @@ export async function publishSessionEventToFirebase(
   channel: FirebaseSessionChannel,
   payload: unknown
 ): Promise<void> {
-  if (
-    process.env.NODE_ENV === 'test' ||
-    process.env.NOLA_DISABLE_FIREBASE === '1' ||
-    process.env.NOLA_REALTIME_TRANSPORT === 'socketio'
-  ) {
-    return;
-  }
-
-  if (!SESSION_ID_RE.test(sessionId)) {
-    return;
-  }
-
-  const baseUrl = getFirebaseDatabaseUrl();
-  if (!baseUrl) {
-    return;
-  }
-
-  const secret = process.env.FIREBASE_DATABASE_SECRET?.trim();
-  const authQuery = secret ? `?auth=${encodeURIComponent(secret)}` : '';
-  const url = `${baseUrl}/nola_sessions/${encodeURIComponent(sessionId)}/${channel}.json${authQuery}`;
+  if (process.env.NODE_ENV === 'test') return;
+  const url = getFirebaseSessionUrl(sessionId, channel);
+  if (!url) return;
+  url.searchParams.set('print', 'silent');
 
   const envelope: FirebaseChannelEnvelope = {
     sessionId,
@@ -87,22 +82,13 @@ export async function publishSessionEventToFirebase(
     });
 
     if (!res.ok) {
-      if ((res.status === 401 || res.status === 403) && !hasLoggedAuthWarning) {
-        hasLoggedAuthWarning = true;
-        console.warn(
-          `[NoLa Firebase] RTDB publish rejected (${res.status}) for channel "${channel}". Set FIREBASE_DATABASE_SECRET or update database.rules.json.`
-        );
-      } else if (!hasLoggedPublishWarning) {
-        hasLoggedPublishWarning = true;
-        console.warn(
-          `[NoLa Firebase] RTDB publish failed (${res.status}) for channel "${channel}".`
-        );
-      }
+      await res.body?.cancel();
+      throw new Error(`HTTP ${res.status}`);
     }
-  } catch (err) {
+  } catch {
     if (!hasLoggedPublishWarning) {
       hasLoggedPublishWarning = true;
-      console.warn('[NoLa Firebase] RTDB publish error:', err);
+      console.warn('[NoLa Firebase] RTDB publish failed. Check the database configuration.');
     }
   }
 }

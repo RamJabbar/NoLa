@@ -46,7 +46,7 @@ export async function GET(
   return NextResponse.json(
     {
       material,
-      shareUrl: `${origin}/materials/${material.shareToken}`,
+      shareUrl: `${origin}/app/materials/${material.shareToken}`,
     },
     { status: 200 }
   );
@@ -117,7 +117,7 @@ export async function PATCH(
   return NextResponse.json(
     {
       material,
-      shareUrl: `${origin}/materials/${material.shareToken}`,
+      shareUrl: `${origin}/app/materials/${material.shareToken}`,
     },
     { status: 200 }
   );

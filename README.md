@@ -11,6 +11,12 @@
 
 ---
 
+## Rute aplikasi
+
+Buka `/` untuk pengenalan NoLa atau `/app` untuk ruang belajar. Tautan kelas dan materi lama dialihkan ke rute baru.
+
+Untuk sinkronisasi Firebase RTDB, gunakan instance khusus NoLa, terapkan `database.rules.json`, lalu isi `FIREBASE_DATABASE_URL` dan `FIREBASE_DATABASE_SECRET` di server. Tanpa konfigurasi ini, jalankan custom server NoLa untuk sinkronisasi Socket.IO. Akun, kelas, dan progres tetap tersimpan di SQLite.
+
 ## Tech Stack
 
 - **Framework:** Next.js 15 (App Router, React 19, TypeScript) + Tailwind CSS v4
@@ -58,19 +64,19 @@ Aplikasi **berjalan penuh tanpa API key** menggunakan fast-path lokal. Jika ingi
 ## Panduan Demo 3 Menit (Tanpa Instal & Tanpa API Key)
 
 Akun dan kelas demo otomatis tersedia:
-- **Demo Guru (1-klik di `/login` atau halaman utama):** `guru@nola.edu` / `nola2026`
+- **Demo Guru (1-klik di `/app/login` atau Ruang Guru di `/app/teacher`):** `guru@nola.edu` / `nola2026`
 - **Kode Kelas Demo:** `NOLA26` (*Bahasa Jerman & Inggris 10A*)
 
 Alur uji cepat (mengikuti PRD Bagian 9 — dibuka dengan elemen bahasa 5.1a):
 1. Buka `/` -> klik **Masuk Demo Guru** -> buka **Papan Live** kelas `NOLA26` -> klik **QR Kelas** untuk menampilkan kode/QR.
-2. Di tab/HP lain, buka `/join?code=NOLA26` -> masukkan nama panggilan (tanpa email) -> siswa langsung masuk papan live dan otomatis tercatat **Hadir**.
+2. Di tab/HP lain, buka `/app/join?code=NOLA26` -> masukkan nama panggilan (tanpa email) -> siswa langsung masuk papan live dan otomatis tercatat **Hadir**.
 3. Di papan guru, tekan mikrofon (atau ketik cepat) *"buat kartu kosakata tema makanan, bahasa Jerman"* -> kartu kosakata (artikel `der/die/das`, arti Indonesia, contoh kalimat, tombol dengar) terbentuk sebagai draf -> guru dapat **Edit** lalu klik **Bagikan** agar tampil real-time di layar siswa. Coba juga *"bedah kalimat: Adik membaca buku di perpustakaan"* dan *"bandingkan kalimat ini dalam bahasa Indonesia dan Jerman"*.
 4. Klik elemen papan -> pilih **Terjemahkan: DE** -> kartu terjemahan muncul tepat di samping elemen asli dengan karakter Jerman (`ä, ö, ü, ß`) terjaga.
 5. Klik **Buat Kuis** pada elemen (atau buka tab **Kuis Papan** -> **Buat Kuis dari Papan (AI)**) -> tinjau/edit -> **Jalankan Live** -> siswa menjawab 1x per soal -> guru menutup kuis dan menampilkan ringkasan `% benar`.
 6. Buka tab **Presensi & Roda Putar** -> putar roda (hanya siswa hadir) atau bagi N kelompok lalu klik **Tempel ke Papan & Simpan**.
-7. Klik **Simpan Materi** (centang *Publikasikan ke Mading*), coba ekspor **PNG** / **PDF**, dan buka tautan baca-saja `/materials/[token]` serta `/mading`.
-8. Buka `/teacher/challenges` -> buat Challenge dari materi (pilihan ganda, isian, dan soal berbicara) -> kerjakan di `/student/challenges` -> skor & poin otomatis bertambah.
-9. Klik **Latihan Bicara** langsung dari elemen papan (atau buka `/speaking` untuk kalimat dari papan/materi guru), cek kamus offline di `/dictionary` (dan tombol **Simpan ke Kamus** pada kartu kosakata), lalu lihat progres siswa + kata yang sering salah di `/teacher/dashboard`.
+7. Klik **Simpan Materi** (centang *Publikasikan ke Mading*), coba ekspor **PNG** / **PDF**, dan buka tautan baca-saja `/app/materials/[token]` serta `/app/mading`.
+8. Buka `/app/teacher/challenges` -> buat Challenge dari materi (pilihan ganda, isian, dan soal berbicara) -> kerjakan di `/app/student/challenges` -> skor & poin otomatis bertambah.
+9. Klik **Latihan Bicara** langsung dari elemen papan (atau buka `/app/speaking` untuk kalimat dari papan/materi guru), cek kamus offline di `/app/dictionary` (dan tombol **Simpan ke Kamus** pada kartu kosakata), lalu lihat progres siswa + kata yang sering salah di `/app/teacher/dashboard`.
 
 ---
 
@@ -83,7 +89,7 @@ Alur uji cepat (mengikuti PRD Bagian 9 — dibuka dengan elemen bahasa 5.1a):
 - [x] **5.3 Presensi otomatis & roda putar:** Hadir otomatis saat gabung, koreksi manual Hadir/Tidak Hadir, riwayat presensi per pertemuan, roda putar pilih 1 siswa & bagi N kelompok khusus siswa hadir, tampil di papan & tersimpan.
 - [x] **5.4 Kuis singkat di papan:** Draft otomatis AI dari isi papan atau manual, tipe pilihan ganda (termasuk artikel Jerman `der/die/das`) & isian rumpang, review & edit guru, kirim 1x per soal (anti-duplikat), jumlah penjawab live & ringkasan `% benar`.
 - [x] **5.5 Terjemahan langsung di papan:** Terjemahan ID/EN/DE langsung dari elemen papan menjadi kartu baru di samping teks asli, umlaut (`ä, ö, ü`) & `ß` tampil akurat, tanpa halaman terjemahan terpisah, teks asli tetap aman saat gagal.
-- [x] **5.6 Simpan & bagikan materi:** Simpan ke daftar materi guru, ekspor PNG resolusi tinggi & PDF cetak rapi, tautan baca-saja publik `/materials/[token]`.
+- [x] **5.6 Simpan & bagikan materi:** Simpan ke daftar materi guru, ekspor PNG resolusi tinggi & PDF cetak rapi, tautan baca-saja publik `/app/materials/[token]`.
 
 ### P1 — Pembelajaran Mandiri & Analitik (Urutan 1–8)
 - [x] **1. Challenge (PG & isian):** Dibuat dari materi (AI/manual), kesulitan Mudah/Sedang/Sulit, tenggat opsional, batas percobaan, perhitungan poin otomatis dengan peluruhan percobaan ulang (`100% -> 75% -> 50% -> 25%`), tampilan hasil per siswa.
@@ -111,9 +117,9 @@ Alur uji cepat (mengikuti PRD Bagian 9 — dibuka dengan elemen bahasa 5.1a):
 -   
 ## Privasi, Keamanan & Kredit Lisensi
 
-- **Privasi:** Siswa masuk cukup dengan nama panggilan (tanpa email), **tidak ada rekaman suara yang disimpan atau diunggah**, dan tidak ada pelacak pihak ketiga. Lihat `/privacy`.
+- **Privasi:** Siswa masuk cukup dengan nama panggilan (tanpa email), **tidak ada rekaman suara yang disimpan atau diunggah**, dan tidak ada pelacak pihak ketiga. Lihat `/app/privacy`.
 - **Keamanan:** Sanitasi input, rate limiting pada endpoint AI, kunci API hanya di server, kode kelas acak kriptografis, cookie sesi `HttpOnly` bertanda tangan HMAC-SHA256.
 - **Lisensi & Atribusi:**
   - *NoLa Open Classroom Lexicon* (`src/data/dictionary.json`, 186 entri) & *NoLa Classroom Speaking Sentences* (`src/data/speaking-sentences.json`, 48 kalimat): karya orisinal / domain publik **CC0 1.0 Universal**.
-  - Dependensi open-source (Next.js, React, Socket.IO, better-sqlite3, Tailwind CSS, Lucide Icons, Zod, qrcode, Vitest) tercatat lengkap di halaman `/credits`.
+  - Dependensi open-source (Next.js, React, Socket.IO, better-sqlite3, Tailwind CSS, Lucide Icons, Zod, qrcode, Vitest) tercatat lengkap di halaman `/app/credits`.
 - Dokumen kerja proyek: [docs/AUDIT.md](./docs/AUDIT.md), [docs/ASSUMPTIONS.md](./docs/ASSUMPTIONS.md), dan [docs/IDEAS.md](./docs/IDEAS.md).

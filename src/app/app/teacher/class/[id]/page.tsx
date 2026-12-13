@@ -1,0 +1,1841 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  BookmarkPlus,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Columns2,
+  Copy,
+  Download,
+  FileDown,
+  FileText,
+  KeyRound,
+  List,
+  Loader2,
+  Network,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+  QrCode,
+  Redo2,
+  RefreshCw,
+  ShieldCheck,
+  ShieldOff,
+  SplitSquareHorizontal,
+  Table2,
+  Trash2,
+  Undo2,
+  Users,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { useI18n } from '@/components/I18nProvider';
+import {
+  AttendanceWheelPanel,
+  type WheelBroadcastInput,
+} from '@/components/class/AttendanceWheelPanel';
+import { ClassQrModal } from '@/components/class/ClassQrModal';
+import { LiveQuizPanel } from '@/components/class/LiveQuizPanel';
+import { SaveMaterialModal } from '@/components/class/SaveMaterialModal';
+import { VoiceCommandBar } from '@/components/class/VoiceCommandBar';
+import { WhiteboardCanvas } from '@/components/whiteboard/WhiteboardCanvas';
+import { useLiveSession } from '@/hooks/useLiveSession';
+import {
+  buildLanguageCompareTemplate,
+  buildSentenceAnalysisTemplate,
+  buildVocabCardTemplate,
+  extractSpeakingCandidatesFromElement,
+} from '@/lib/ai/language-elements';
+import { exportBoardToPdf, exportBoardToPng } from '@/lib/export-board';
+import type {
+  BoardElement,
+  BoardElementType,
+  ClassRoom,
+  ClassSession,
+  LanguageCode,
+  QuizQuestion,
+  Student,
+  WheelResult,
+} from '@/types';
+
+type DrawerTab = 'attendance' | 'quiz' | 'access';
+
+interface ToastMessage {
+  kind: 'success' | 'error' | 'info';
+  text: string;
+}
+
+interface ClassDetailResponse {
+  classRoom: ClassRoom;
+  activeSession: ClassSession | null;
+  sessions: ClassSession[];
+  students: Student[];
+  joinUrl?: string;
+  qrDataUrl?: string;
+  error?: string;
+}
+
+const MAX_HISTORY = 40;
+
+function extractReadableTextFromElement(el: BoardElement): string {
+  const c = el.content ?? {};
+
+  switch (el.type) {
+    case 'text': {
+      const body = String(c.text ?? c.body ?? '').trim();
+      return body || (el.title ?? '').trim();
+    }
+    case 'concept_map': {
+      const center = String(c.center ?? '').trim();
+      const rawNodes = Array.isArray(c.nodes) ? c.nodes : [];
+      const labels = rawNodes
+        .map((n) => {
+          if (typeof n === 'string') return n.trim();
+          const obj = (n ?? {}) as Record<string, unknown>;
+          const label = String(obj.label ?? obj.text ?? '').trim();
+          const desc = String(obj.description ?? '').trim();
+          return desc ? `${label}: ${desc}` : label;
+        })
+        .filter(Boolean);
+      return [center, ...labels].filter(Boolean).join('. ');
+    }
+    case 'list': {
+      const rawItems = Array.isArray(c.items) ? c.items : [];
+      const lines = rawItems
+        .map((it) => {
+          if (typeof it === 'string') return it.trim();
+          const obj = (it ?? {}) as Record<string, unknown>;
+          const art = typeof obj.article === 'string' && obj.article ? `${obj.article} ` : '';
+          const word = String(obj.text ?? obj.word ?? '').trim();
+          if (!word) return '';
+          return word.toLowerCase().startsWith(art.toLowerCase()) ? word : `${art}${word}`;
+        })
+        .filter(Boolean);
+      return lines.join(', ');
+    }
+    case 'table': {
+      const headers = Array.isArray(c.headers) ? c.headers.map((h) => String(h ?? '')) : [];
+      const rows = Array.isArray(c.rows)
+        ? c.rows
+            .filter((r) => Array.isArray(r))
+            .map((r) => (r as unknown[]).map((cell) => String(cell ?? '')).join(' - '))
+        : [];
+      return [headers.join(' | '), ...rows].filter(Boolean).join('\n');
+    }
+    case 'translation': {
+      return String(c.translatedText ?? c.sourceText ?? c.text ?? '').trim();
+    }
+    case 'groups': {
+      const rawGroups = Array.isArray(c.groups) ? c.groups : [];
+      return rawGroups
+        .map((g) => {
+          const obj = (g ?? {}) as Record<string, unknown>;
+          const name = String(obj.name ?? '').trim();
+          const members = Array.isArray(obj.members)
+            ? obj.members
+                .map((m) =>
+                  typeof m === 'string'
+                    ? m
+                    : String((m as Record<string, unknown>)?.nickname ?? '')
+                )
+                .filter(Boolean)
+                .join(', ')
+            : '';
+          return `${name}: ${members}`;
+        })
+        .filter(Boolean)
+        .join('; ');
+    }
+    case 'vocab_card': {
+      const rawItems = Array.isArray(c.items) ? c.items : [];
+      return rawItems
+        .map((it) => {
+          if (!it || typeof it !== 'object') return '';
+          const obj = it as Record<string, unknown>;
+          const art = typeof obj.article === 'string' && obj.article ? `${obj.article} ` : '';
+          const word = String(obj.word ?? obj.text ?? '').trim();
+          const ex = String(obj.example ?? '').trim();
+          return ex ? `${art}${word} — ${ex}` : `${art}${word}`.trim();
+        })
+        .filter(Boolean)
+        .join('\n');
+    }
+    case 'sentence_analysis': {
+      return String(c.sentence ?? '').trim();
+    }
+    case 'language_compare': {
+      const left = String(c.leftSentence ?? '').trim();
+      const right = String(c.rightSentence ?? '').trim();
+      return [left, right].filter(Boolean).join(' / ');
+    }
+  }
+}
+
+function rectsOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+  gap = 24
+): boolean {
+  return (
+    a.x < b.x + b.width + gap &&
+    a.x + a.width + gap > b.x &&
+    a.y < b.y + b.height + gap &&
+    a.y + a.height + gap > b.y
+  );
+}
+
+function findFreeBoardPosition(
+  width: number,
+  height: number,
+  existing: BoardElement[],
+  preferred?: Array<{ x: number; y: number }>
+): { x: number; y: number } {
+  const isFree = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    !existing.some((el) => rectsOverlap({ x, y, width, height }, el, 24));
+
+  if (preferred) {
+    for (const pos of preferred) {
+      if (isFree(pos.x, pos.y)) {
+        return pos;
+      }
+    }
+  }
+
+  const stepX = Math.max(120, Math.round(width / 2) + 24);
+  const stepY = Math.max(100, Math.round(height / 2) + 24);
+  for (let row = 0; row < 20; row++) {
+    const y = 48 + row * stepY;
+    for (let col = 0; col < 12; col++) {
+      const x = 48 + col * stepX;
+      if (isFree(x, y)) {
+        return { x, y };
+      }
+    }
+  }
+
+  const maxBottom = existing.reduce((max, el) => Math.max(max, el.y + el.height), 24);
+  return { x: 48, y: maxBottom + 24 };
+}
+
+function buildManualElement(
+  type: Exclude<BoardElementType, 'translation' | 'groups'>,
+  existing: BoardElement[],
+  lang: LanguageCode
+): BoardElement {
+  const now = new Date().toISOString();
+  const offset = (existing.length % 6) * 34;
+  const x = 48 + offset;
+  const y = 48 + offset;
+  const id = `el-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  switch (type) {
+    case 'text':
+      return {
+        id,
+        type: 'text',
+        x,
+        y,
+        width: 380,
+        height: 160,
+        title:
+          lang === 'en' ? 'Class Note' : lang === 'de' ? 'Tafelnotiz' : 'Catatan Kelas',
+        color: '#fef3c7',
+        language: lang,
+        content: {
+          text:
+            lang === 'en'
+              ? 'Double-click or press Edit to write your note.'
+              : lang === 'de'
+                ? 'Doppelklicken oder Bearbeiten wählen, um Text einzugeben.'
+                : 'Klik dua kali atau tekan Edit untuk menulis catatan materi.',
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+    case 'concept_map':
+      return {
+        id,
+        type: 'concept_map',
+        x,
+        y,
+        width: 440,
+        height: 260,
+        title:
+          lang === 'en'
+            ? 'Concept Map'
+            : lang === 'de'
+              ? 'Konzeptkarte'
+              : 'Peta Konsep Baru',
+        color: '#e0f2fe',
+        language: lang,
+        content: {
+          center: lang === 'en' ? 'Main Topic' : lang === 'de' ? 'Hauptthema' : 'Topik Utama',
+          nodes: [
+            { id: 'n1', label: 'Subtopik 1', description: 'Penjelasan singkat' },
+            { id: 'n2', label: 'Subtopik 2', description: 'Contoh penggunaan' },
+          ],
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+    case 'list':
+      return {
+        id,
+        type: 'list',
+        x,
+        y,
+        width: 400,
+        height: 220,
+        title:
+          lang === 'en'
+            ? 'Vocabulary List'
+            : lang === 'de'
+              ? 'Wortschatzliste'
+              : 'Daftar Kosakata',
+        color: '#dcfce7',
+        language: lang,
+        content: {
+          ordered: false,
+          items: [
+            {
+              text: lang === 'de' ? 'Wasser' : lang === 'en' ? 'Water' : 'Air',
+              ...(lang === 'de' ? { article: 'das' } : {}),
+              translation: lang === 'de' ? 'Air / Water' : 'das Wasser',
+              example:
+                lang === 'de'
+                  ? 'Das Wasser ist frisch.'
+                  : lang === 'en'
+                    ? 'The water is fresh.'
+                    : 'Air ini sangat segar.',
+            },
+          ],
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+    case 'table':
+      return {
+        id,
+        type: 'table',
+        x,
+        y,
+        width: 460,
+        height: 220,
+        title:
+          lang === 'en'
+            ? 'Comparison Table'
+            : lang === 'de'
+              ? 'Vergleichstabelle'
+              : 'Tabel Perbandingan',
+        color: '#ffffff',
+        language: lang,
+        content: {
+          headers: ['Indonesia', 'English', 'Deutsch'],
+          rows: [
+            ['Buku', 'Book', 'das Buch'],
+            ['Sekolah', 'School', 'die Schule'],
+          ],
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+    case 'vocab_card': {
+      const tpl = buildVocabCardTemplate(lang);
+      return {
+        id,
+        type: 'vocab_card',
+        x,
+        y,
+        width: 480,
+        height: 260,
+        title: tpl.title,
+        color: '#fff7f0',
+        language: lang,
+        isDraft: true,
+        content: tpl.content,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+    case 'sentence_analysis': {
+      const tpl = buildSentenceAnalysisTemplate(lang);
+      return {
+        id,
+        type: 'sentence_analysis',
+        x,
+        y,
+        width: 500,
+        height: 230,
+        title: tpl.title,
+        color: '#eff6ff',
+        language: lang,
+        isDraft: true,
+        content: tpl.content,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+    case 'language_compare': {
+      const tpl = buildLanguageCompareTemplate('id', lang === 'id' ? 'de' : lang);
+      return {
+        id,
+        type: 'language_compare',
+        x,
+        y,
+        width: 560,
+        height: 280,
+        title: tpl.title,
+        color: '#fff5f5',
+        language: lang === 'id' ? 'de' : lang,
+        isDraft: true,
+        content: tpl.content,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+  }
+}
+
+export default function TeacherClassStudioPage() {
+  const params = useParams<{ id: string }>();
+  const classId = typeof params?.id === 'string' ? params.id : '';
+  const { messages } = useI18n();
+
+  const [loadingClass, setLoadingClass] = useState(true);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+
+  const [classRoom, setClassRoom] = useState<ClassRoom | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sessionTitle, setSessionTitle] = useState<string>('');
+  const [students, setStudents] = useState<Student[]>([]);
+  const [qrDataUrl, setQrDataUrl] = useState<string | undefined>(undefined);
+
+  const [boardLang, setBoardLang] = useState<LanguageCode>('id');
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('attendance');
+
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [saveMaterialOpen, setSaveMaterialOpen] = useState(false);
+  const [creatingSession, setCreatingSession] = useState(false);
+  const [generatingVoiceQuiz, setGeneratingVoiceQuiz] = useState(false);
+  const [quizReloadKey, setQuizReloadKey] = useState(0);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Undo / Redo history stacks
+  const [undoStack, setUndoStack] = useState<BoardElement[][]>([]);
+  const [redoStack, setRedoStack] = useState<BoardElement[][]>([]);
+
+  const showToast = useCallback((kind: ToastMessage['kind'], text: string) => {
+    setToast({ kind, text });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const fetchClassDetails = useCallback(async () => {
+    if (!classId) return;
+    setLoadingClass(true);
+    setLoadError(null);
+    setAuthRequired(false);
+
+    try {
+      const res = await fetch(`/api/classes/${encodeURIComponent(classId)}`, {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        setAuthRequired(true);
+        setLoadingClass(false);
+        return;
+      }
+
+      const data = (await res.json().catch(() => ({}))) as ClassDetailResponse;
+      if (!res.ok || !data.classRoom) {
+        throw new Error(data.error || 'Kelas tidak ditemukan.');
+      }
+
+      setClassRoom(data.classRoom);
+      setBoardLang(data.classRoom.language);
+      setStudents(Array.isArray(data.students) ? data.students : []);
+      setQrDataUrl(data.qrDataUrl);
+
+      if (data.activeSession) {
+        setActiveSessionId(data.activeSession.id);
+        setSessionTitle(data.activeSession.title);
+      } else {
+        setActiveSessionId(null);
+        setSessionTitle(data.classRoom.name);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Gagal memuat data kelas.'
+      );
+    } finally {
+      setLoadingClass(false);
+    }
+  }, [classId]);
+
+  useEffect(() => {
+    void fetchClassDetails();
+  }, [fetchClassDetails]);
+
+  const {
+    connectionStatus,
+    error: socketError,
+    elements,
+    attendance,
+    activeQuiz,
+    editLockStudentId,
+    editRequests,
+    syncBoard,
+    toggleAttendance,
+    grantEditAccess,
+    revokeEditAccess,
+    reconnectNow,
+    refreshSession,
+  } = useLiveSession({
+    sessionId: activeSessionId,
+    classCode: classRoom?.classCode,
+    role: 'teacher',
+    actorId: classRoom?.teacherId,
+    enabled: Boolean(classRoom && activeSessionId),
+  });
+
+  const elementsRef = useRef<BoardElement[]>(elements);
+
+  useEffect(() => {
+    elementsRef.current = elements;
+  }, [elements]);
+
+  useEffect(() => {
+    if (socketError) {
+      showToast('error', socketError);
+    }
+  }, [socketError, showToast]);
+
+  // Commit board changes with Undo/Redo tracking and <1s live broadcast
+  const commitElements = useCallback(
+    (nextElements: BoardElement[]) => {
+      const prevElements = elementsRef.current;
+      elementsRef.current = nextElements;
+      setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), prevElements]);
+      setRedoStack([]);
+      syncBoard(nextElements);
+    },
+    [syncBoard]
+  );
+
+  const appendElements = useCallback(
+    (added: BoardElement[]) => {
+      if (added.length === 0) return;
+      const prevElements = elementsRef.current;
+      const nextElements = [...prevElements, ...added];
+      elementsRef.current = nextElements;
+      setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), prevElements]);
+      setRedoStack([]);
+      syncBoard(nextElements);
+    },
+    [syncBoard]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), elements]);
+    syncBoard(previous);
+  }, [undoStack, elements, syncBoard]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), elements]);
+    syncBoard(next);
+  }, [redoStack, elements, syncBoard]);
+
+  // Keyboard shortcuts Ctrl+Z / Ctrl+Y / Cmd+Shift+Z
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping) return;
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (
+        e.key.toLowerCase() === 'y' ||
+        (e.key.toLowerCase() === 'z' && e.shiftKey)
+      ) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const handleDemoLogin = async () => {
+    setDemoLoading(true);
+    try {
+      const res = await fetch('/api/auth/teacher/demo', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Gagal masuk akun Demo Guru.');
+      await fetchClassDetails();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Gagal masuk Demo Guru.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!classRoom) return;
+    try {
+      await navigator.clipboard?.writeText(classRoom.classCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      showToast('info', `Kode kelas: ${classRoom.classCode}`);
+    }
+  };
+
+  const handleStartNewSession = async () => {
+    if (!classRoom || creatingSession) return;
+    setCreatingSession(true);
+    try {
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          classId: classRoom.id,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        session?: ClassSession;
+        error?: string;
+      };
+      if (!res.ok || !data.session) {
+        throw new Error(data.error || 'Gagal memulai sesi baru.');
+      }
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedElementId(null);
+      setActiveSessionId(data.session.id);
+      setSessionTitle(data.session.title);
+      showToast('success', `Sesi baru dimulai: ${data.session.title}`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Gagal membuat sesi baru.');
+    } finally {
+      setCreatingSession(false);
+    }
+  };
+
+  const handleManualAdd = (type: Exclude<BoardElementType, 'translation' | 'groups'>) => {
+    const newEl = buildManualElement(type, elementsRef.current, boardLang);
+    appendElements([newEl]);
+    setSelectedElementId(newEl.id);
+    showToast('success', 'Elemen baru ditambahkan ke papan tulis.');
+  };
+
+  const handleVoiceElementsCreated = useCallback(
+    (created: BoardElement[]) => {
+      if (created.length === 0) return;
+      appendElements(created);
+      setSelectedElementId(created[created.length - 1].id);
+      showToast('success', `${created.length} elemen ditambahkan dari perintah suara.`);
+    },
+    [appendElements, showToast]
+  );
+
+  // Voice command "buat kuis 5 soal" opens Quiz drawer and prepares an editable draft quiz
+  const handleVoiceQuizRequested = useCallback(
+    async (count: number) => {
+      setDrawerOpen(true);
+      setDrawerTab('quiz');
+
+      if (!classRoom || generatingVoiceQuiz) return;
+      setGeneratingVoiceQuiz(true);
+
+      try {
+        const genRes = await fetch('/api/ai/generate-quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            elements,
+            count: Math.max(1, Math.min(15, count || 5)),
+            language: boardLang,
+          }),
+        });
+        const genData = (await genRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          questions?: QuizQuestion[];
+          error?: string;
+        };
+
+        if (!genRes.ok || !genData.questions || genData.questions.length === 0) {
+          throw new Error(genData.error || 'Gagal menyusun draft kuis dari papan.');
+        }
+
+        const createRes = await fetch('/api/quizzes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            classId: classRoom.id,
+            sessionId: activeSessionId,
+            title: `Kuis Papan (${genData.questions.length} Soal)`,
+            language: boardLang,
+            questions: genData.questions,
+          }),
+        });
+
+        if (!createRes.ok) {
+          const errData = (await createRes.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errData.error || 'Gagal menyimpan draft kuis.');
+        }
+
+        setQuizReloadKey((k) => k + 1);
+        showToast(
+          'success',
+          `Draft kuis (${genData.questions.length} soal) siap ditinjau di panel Kuis Papan.`
+        );
+      } catch (err) {
+        showToast(
+          'error',
+          err instanceof Error
+            ? err.message
+            : 'Gagal membuat kuis otomatis. Anda tetap bisa membuatnya manual di panel Kuis.'
+        );
+      } finally {
+        setGeneratingVoiceQuiz(false);
+      }
+    },
+    [classRoom, activeSessionId, elements, boardLang, generatingVoiceQuiz, showToast]
+  );
+
+  // PRD 5.5 In-Board Translate: places a NEW paired translation card beside original; never mutates original on error!
+  const handleTranslateElement = useCallback(
+    async (element: BoardElement, targetLang: LanguageCode) => {
+      const sourceText = extractReadableTextFromElement(element);
+      if (!sourceText) {
+        showToast('error', 'Elemen ini tidak memiliki teks untuk diterjemahkan.');
+        return;
+      }
+
+      setTranslatingId(element.id);
+      try {
+        const res = await fetch('/api/ai/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            text: sourceText,
+            targetLang,
+            sourceLang: element.language || 'auto',
+          }),
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          translatedText?: string;
+          detectedSourceLang?: LanguageCode;
+          error?: string;
+        };
+
+        if (!res.ok || !data.ok || !data.translatedText) {
+          throw new Error(
+            data.error || 'Terjemahan gagal. Teks asli di papan tetap aman dan tidak berubah.'
+          );
+        }
+
+        const now = new Date().toISOString();
+        const langLabel: Record<LanguageCode, string> = {
+          id: 'Indonesia',
+          en: 'English',
+          de: 'Deutsch',
+        };
+
+        const trWidth = Math.min(440, Math.max(320, element.width));
+        const trHeight = Math.max(150, Math.min(280, element.height));
+        const pos = findFreeBoardPosition(trWidth, trHeight, elementsRef.current, [
+          { x: element.x + element.width + 24, y: element.y },
+          { x: element.x, y: element.y + element.height + 24 },
+        ]);
+
+        const translationCard: BoardElement = {
+          id: `el-tr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'translation',
+          x: pos.x,
+          y: pos.y,
+          width: trWidth,
+          height: trHeight,
+          title: `Terjemahan (${langLabel[targetLang]})`,
+          color: '#fef2f2',
+          language: targetLang,
+          sourceElementId: element.id,
+          content: {
+            sourceLanguage: data.detectedSourceLang || element.language || 'auto',
+            targetLanguage: targetLang,
+            sourceText,
+            translatedText: data.translatedText,
+          },
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        appendElements([translationCard]);
+        setSelectedElementId(translationCard.id);
+        showToast('success', `Kartu terjemahan (${targetLang.toUpperCase()}) ditambahkan di samping elemen asli.`);
+      } catch (err) {
+        showToast(
+          'error',
+          err instanceof Error
+            ? err.message
+            : 'Terjemahan gagal. Elemen asli tidak berubah.'
+        );
+      } finally {
+        setTranslatingId(null);
+      }
+    },
+    [appendElements, showToast]
+  );
+
+  // PRD 5.1a Action Chains: Publish Draft, Speaking Practice, Quiz from Element, Save to Dictionary
+  const handlePublishDraftElement = useCallback(
+    (element: BoardElement) => {
+      const now = new Date().toISOString();
+      commitElements(
+        elements.map((el) =>
+          el.id === element.id ? { ...el, isDraft: false, updatedAt: now } : el
+        )
+      );
+      showToast('success', 'Elemen dibagikan secara live ke layar siswa.');
+    },
+    [elements, commitElements, showToast]
+  );
+
+  const handleMakeSpeakingPractice = useCallback(
+    (element: BoardElement) => {
+      const candidates = extractSpeakingCandidatesFromElement(element, boardLang);
+      if (candidates.length === 0) {
+        showToast('error', 'Elemen ini belum memiliki kalimat untuk latihan berbicara.');
+        return;
+      }
+      const first = candidates[0];
+      const sp = new URLSearchParams({
+        sentence: first.text,
+        lang: first.language,
+        title: element.title || 'Dari Papan Guru',
+      });
+      if (first.translationHint) {
+        sp.set('hint', first.translationHint);
+      }
+      window.open(`/app/speaking?${sp.toString()}`, '_blank', 'noopener,noreferrer');
+      showToast('success', `Membuka latihan bicara untuk: "${first.text}"`);
+    },
+    [boardLang, showToast]
+  );
+
+  const handleGenerateQuizFromElement = useCallback(
+    async (element: BoardElement) => {
+      setDrawerOpen(true);
+      setDrawerTab('quiz');
+      if (!classRoom || generatingVoiceQuiz) return;
+
+      setGeneratingVoiceQuiz(true);
+      try {
+        const genRes = await fetch('/api/ai/generate-quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            elements: [element],
+            count: 4,
+            language: element.language ?? boardLang,
+          }),
+        });
+        const genData = (await genRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          questions?: QuizQuestion[];
+          error?: string;
+        };
+        if (!genRes.ok || !genData.questions || genData.questions.length === 0) {
+          throw new Error(genData.error || 'Gagal membuat soal dari elemen ini.');
+        }
+
+        const createRes = await fetch('/api/quizzes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            classId: classRoom.id,
+            sessionId: activeSessionId,
+            title: `Kuis: ${element.title || 'Elemen Bahasa'}`,
+            language: element.language ?? boardLang,
+            questions: genData.questions,
+          }),
+        });
+        if (!createRes.ok) {
+          const errData = (await createRes.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errData.error || 'Gagal menyimpan draf kuis.');
+        }
+        setQuizReloadKey((k) => k + 1);
+        showToast(
+          'success',
+          `Draf kuis (${genData.questions.length} soal) dibuat dari elemen "${element.title || element.type}".`
+        );
+      } catch (err) {
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'Gagal membuat kuis dari elemen.'
+        );
+      } finally {
+        setGeneratingVoiceQuiz(false);
+      }
+    },
+    [classRoom, activeSessionId, boardLang, generatingVoiceQuiz, showToast]
+  );
+
+  const handleAddWordToDictionary = useCallback(
+    async (element: BoardElement) => {
+      if (!classRoom) return;
+      const c = element.content ?? {};
+      const rawItems = Array.isArray(c.items) ? c.items : [];
+      const first = rawItems.find((it) => it && typeof it === 'object') as
+        | Record<string, unknown>
+        | undefined;
+      const word = String(first?.word ?? first?.text ?? '').trim();
+      if (!word) {
+        showToast('error', 'Tidak ada kata yang dapat disimpan ke kamus.');
+        return;
+      }
+      const meaningId = String(first?.meaningId ?? first?.translation ?? word).trim();
+      const meaningEn = String(first?.meaningEn ?? meaningId).trim();
+      const example = String(first?.example ?? '').trim();
+      const article =
+        first?.article === 'der' || first?.article === 'die' || first?.article === 'das'
+          ? first.article
+          : undefined;
+
+      try {
+        const res = await fetch('/api/dictionary', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            classId: classRoom.id,
+            word,
+            language: element.language ?? boardLang,
+            article,
+            meaningId,
+            meaningEn,
+            meaningDe: element.language === 'de' ? `${article ? `${article} ` : ''}${word}` : meaningId,
+            example,
+          }),
+        });
+        if (!res.ok) {
+          const err = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(err.error || 'Gagal menyimpan ke kamus kelas.');
+        }
+        showToast('success', `Kata "${article ? `${article} ` : ''}${word}" ditambahkan ke Kamus Kelas.`);
+      } catch (err) {
+        showToast('error', err instanceof Error ? err.message : 'Gagal menyimpan ke kamus.');
+      }
+    },
+    [classRoom, boardLang, showToast]
+  );
+
+  const handleVoiceFallbackTemplate = useCallback(
+    (transcript: string) => {
+      const lower = transcript.toLowerCase();
+      const type: Exclude<BoardElementType, 'translation' | 'groups'> =
+        /(bedah\s+kalimat|analisis\s+kalimat|sentence\s+analysis|satzanalyse)/i.test(lower)
+          ? 'sentence_analysis'
+          : /(bandingkan|perbandingan\s+bahasa|compare\s+sentence|vergleiche)/i.test(lower)
+            ? 'language_compare'
+            : 'vocab_card';
+      const newEl = buildManualElement(type, elementsRef.current, boardLang);
+      appendElements([newEl]);
+      setSelectedElementId(newEl.id);
+      showToast('info', 'Templat kosong ditambahkan ke papan — klik Edit untuk mengisi manual.');
+    },
+    [boardLang, appendElements, showToast]
+  );
+
+  // Spin Wheel & Group Split broadcast handler
+  const handleWheelBroadcast = useCallback(
+    async (input: WheelBroadcastInput) => {
+      if (!activeSessionId) return;
+
+      const wheelPayload: WheelResult = {
+        type: input.mode === 'split_groups' ? 'groups' : 'winner',
+        winner: input.winner,
+        groups: input.groups,
+        spunAt: new Date().toISOString(),
+      };
+
+      const prevElements = elements;
+      try {
+        const res = await fetch(
+          `/api/sessions/${encodeURIComponent(activeSessionId)}/wheel`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              result: wheelPayload,
+              postToBoard: Boolean(input.postToBoard),
+            }),
+          }
+        );
+
+        const data = (await res.json().catch(() => ({}))) as {
+          boardElements?: BoardElement[];
+          error?: string;
+        };
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Gagal menyiarkan hasil roda undian.');
+        }
+
+        if (input.postToBoard && Array.isArray(data.boardElements)) {
+          setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY - 1)), prevElements]);
+          setRedoStack([]);
+          syncBoard(data.boardElements);
+          showToast('success', 'Hasil undian/kelompok ditampilkan di papan tulis dan disiarkan ke siswa.');
+        } else {
+          showToast('success', 'Hasil roda undian disiarkan ke semua siswa.');
+        }
+      } catch (err) {
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'Gagal menyiarkan hasil roda putar.'
+        );
+      }
+    },
+    [activeSessionId, elements, syncBoard, showToast]
+  );
+
+  const presentCount = useMemo(
+    () => attendance.filter((a) => a.status === 'present').length,
+    [attendance]
+  );
+
+  const activeEditorName = useMemo(() => {
+    if (!editLockStudentId) return null;
+    const fromAtt = attendance.find((a) => a.studentId === editLockStudentId);
+    if (fromAtt) return fromAtt.nickname;
+    const fromRoster = students.find((s) => s.id === editLockStudentId);
+    return fromRoster?.nickname ?? editLockStudentId;
+  }, [editLockStudentId, attendance, students]);
+
+  // Loading state
+  if (loadingClass) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 text-center" role="status">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-[var(--nola-primary)]" />
+        <p className="mt-3 text-sm font-semibold text-[var(--nola-ink-secondary)]">
+          Memuat ruang papan tulis kelas...
+        </p>
+      </div>
+    );
+  }
+
+  // Auth Gate for non-teacher / unauthenticated visitors
+  if (authRequired) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <div className="nola-card p-6 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]">
+            <KeyRound className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-xl font-bold text-[var(--nola-ink)]">
+            Akses Khusus Guru Kelas
+          </h1>
+          <p className="text-sm text-[var(--nola-ink-secondary)]">
+            Silakan masuk sebagai guru pemilik kelas untuk membuka dan mengontrol papan tulis live.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => void handleDemoLogin()}
+              disabled={demoLoading}
+              className="nola-btn-primary"
+            >
+              {demoLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              <span>{messages.auth.demoLoginButton}</span>
+            </button>
+            <Link href="/app/login" className="nola-btn-secondary">
+              {messages.nav.login}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Error fallback
+  if (loadError || !classRoom) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <div className="nola-card p-6 text-center space-y-4" role="alert">
+          <AlertCircle className="mx-auto h-10 w-10 text-[var(--nola-danger)]" />
+          <h1 className="text-lg font-bold text-[var(--nola-ink)]">
+            {loadError || 'Kelas tidak ditemukan.'}
+          </h1>
+          <div className="flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void fetchClassDetails()}
+              className="nola-btn-primary"
+            >
+              <RefreshCw className="h-4 w-4" /> Coba Lagi
+            </button>
+            <Link href="/app/teacher" className="nola-btn-secondary">
+              <ArrowLeft className="h-4 w-4" /> Kembali ke Hub Guru
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-5 sm:py-4 space-y-3">
+      {/* Studio Top Bar */}
+      <header className="no-print border-b border-nola-border-strong pb-3 sm:pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Left: Back + Class Name + Code + QR + Connection Pill */}
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <Link
+              href="/app/teacher"
+              aria-label="Kembali ke Hub Guru"
+              className="touch-target inline-flex items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+
+            <div className="min-w-0">
+              <h1 className="font-editorial text-xl leading-tight text-nola-ink sm:text-2xl">
+                {classRoom.name}
+              </h1>
+              <p className="truncate text-xs text-[var(--nola-ink-secondary)]">
+                {sessionTitle || 'Sesi Aktif'}
+              </p>
+            </div>
+
+            {/* Copyable Class Code + QR Button */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleCopyCode()}
+                title="Salin kode kelas"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 font-mono text-xs font-extrabold tracking-wider text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+              >
+                <span>{classRoom.classCode}</span>
+                {copiedCode ? (
+                  <Check className="h-3.5 w-3.5 text-[var(--nola-success)]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(true)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+              >
+                <QrCode className="h-4 w-4 text-[var(--nola-primary)]" />
+                <span>QR Kelas</span>
+                <span className="rounded-full bg-[var(--nola-surface-subtle)] px-1.5 py-0.5 text-[11px]">
+                  {presentCount}
+                </span>
+              </button>
+            </div>
+
+            {/* Live Sync Connection Status Pill */}
+            <div className="flex items-center gap-1.5">
+              {connectionStatus === 'connected' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-success-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-success)]">
+                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{messages.sync.connected}</span>
+                </span>
+              )}
+              {(connectionStatus === 'connecting' || connectionStatus === 'reconnecting') && (
+                <button
+                  type="button"
+                  onClick={reconnectNow}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-warning-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-warning)]"
+                >
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>{messages.sync.reconnecting}</span>
+                </button>
+              )}
+              {connectionStatus === 'offline' && (
+                <button
+                  type="button"
+                  onClick={reconnectNow}
+                  title={messages.sync.offlineModeNotice}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-danger-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-danger)]"
+                >
+                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Offline (Papan Lokal)</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Language, New Session, Undo/Redo, Save Material, PNG/PDF, Drawer Toggle */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Board Language Switcher */}
+            <div
+              className="inline-flex rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-0.5"
+              role="group"
+              aria-label="Bahasa papan tulis & suara"
+            >
+              {(['id', 'en', 'de'] as LanguageCode[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setBoardLang(code)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-bold uppercase transition-colors ${
+                    boardLang === code
+                      ? 'bg-[var(--nola-primary)] text-white'
+                      : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+
+            {/* Undo / Redo */}
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Undo (Ctrl+Z)"
+                aria-label="Undo perubahan papan"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--nola-border)] bg-white text-[var(--nola-ink)] hover:border-[var(--nola-primary)] disabled:opacity-40"
+              >
+                <Undo2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                title="Redo (Ctrl+Y)"
+                aria-label="Redo perubahan papan"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--nola-border)] bg-white text-[var(--nola-ink)] hover:border-[var(--nola-primary)] disabled:opacity-40"
+              >
+                <Redo2 className="h-4 w-4" />
+              </button>
+            </div>
+
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
+            {/* Start New Session */}
+            <button
+              type="button"
+              onClick={() => void handleStartNewSession()}
+              disabled={creatingSession}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)] disabled:opacity-50"
+            >
+              {creatingSession ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Plus className="h-3.5 w-3.5 text-[var(--nola-primary)]" />
+              )}
+              <span>Sesi Baru</span>
+            </button>
+
+            {/* Save Material */}
+            <button
+              type="button"
+              onClick={() => setSaveMaterialOpen(true)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--nola-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--nola-primary-hover)]"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              <span>Simpan Materi</span>
+            </button>
+
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
+            {/* PNG & PDF Exports */}
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  exportBoardToPng(elements, sessionTitle || classRoom.name);
+                  showToast('success', 'Papan tulis berhasil diekspor sebagai PNG.');
+                } catch (err) {
+                  showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PNG.');
+                }
+              }}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>PNG</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  exportBoardToPdf(elements, sessionTitle || classRoom.name);
+                } catch (err) {
+                  showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PDF.');
+                }
+              }}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              <span>PDF</span>
+            </button>
+
+            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
+            {/* Drawer Toggle */}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((o) => !o)}
+              aria-label={drawerOpen ? 'Tutup panel kelas' : 'Buka panel kelas'}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+            >
+              {drawerOpen ? (
+                <PanelRightClose className="h-4 w-4" />
+              ) : (
+                <PanelRightOpen className="h-4 w-4" />
+              )}
+              <span className="hidden sm:inline">Panel Kelas</span>
+              {(editRequests.length > 0 || activeQuiz?.quiz?.isOpen) && (
+                <span className="ml-0.5 inline-flex h-2 w-2 rounded-full bg-[var(--nola-accent)]" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Accessible Toast / Alert Bar */}
+      {toast && (
+        <div
+          role={toast.kind === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`no-print flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+            toast.kind === 'error'
+              ? 'border-red-300 bg-[var(--nola-danger-soft)] text-[var(--nola-danger)]'
+              : toast.kind === 'success'
+                ? 'border-emerald-300 bg-[var(--nola-success-soft)] text-[var(--nola-success)]'
+                : 'border-amber-300 bg-[var(--nola-accent-soft)] text-[var(--nola-accent)]'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {toast.kind === 'error' ? (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Tutup notifikasi"
+            className="rounded p-1 hover:bg-black/5"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Studio Grid: Canvas Column + Responsive Collapsible Drawer */}
+      <div
+        className={`grid grid-cols-1 gap-4 ${
+          drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : ''
+        }`}
+      >
+        {/* Left/Main Column: Voice AI Bar + Manual Add Toolbar + Interactive Whiteboard Canvas */}
+        <section className="space-y-3 min-w-0">
+          {/* Voice AI Command Bar (PRD 5.1 & 5.1a) */}
+          <VoiceCommandBar
+            language={boardLang}
+            existingElements={elements}
+            disabled={generatingVoiceQuiz}
+            onElementsCreated={handleVoiceElementsCreated}
+            onQuizRequested={(count) => void handleVoiceQuizRequested(count)}
+            onFallbackTemplate={handleVoiceFallbackTemplate}
+          />
+
+          {/* Manual Element Add Toolbar (always usable offline or if AI fails) */}
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-y border-nola-border py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-bold text-[var(--nola-ink-secondary)] mr-1">
+                Tambah ke papan
+              </span>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('vocab_card')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[var(--nola-primary)]" /> Kartu Kosakata
+              </button>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('sentence_analysis')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <SplitSquareHorizontal className="h-3.5 w-3.5 text-[var(--nola-accent)]" /> Bedah Kalimat
+              </button>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('language_compare')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <Columns2 className="h-3.5 w-3.5 text-[var(--nola-danger)]" /> Bandingkan Bahasa
+              </button>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('text')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <FileText className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> Teks
+              </button>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('concept_map')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <Network className="h-3.5 w-3.5 text-[var(--nola-accent)]" /> Peta Konsep
+              </button>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('list')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <List className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> Daftar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleManualAdd('table')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
+              >
+                <Table2 className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> Tabel
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {activeEditorName && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-950">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Editor Siswa: {activeEditorName}</span>
+                  <button
+                    type="button"
+                    onClick={() => revokeEditAccess(editLockStudentId ?? undefined)}
+                    className="ml-1 underline hover:text-red-700"
+                  >
+                    Cabut
+                  </button>
+                </span>
+              )}
+
+              {elements.length > 0 && !confirmClear && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-[var(--nola-danger)] hover:bg-red-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Bersihkan
+                </button>
+              )}
+              {confirmClear && (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-xs">
+                  <span className="font-semibold text-[var(--nola-danger)]">Hapus semua?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      commitElements([]);
+                      setSelectedElementId(null);
+                      setConfirmClear(false);
+                      showToast('info', 'Papan dibersihkan. Gunakan Undo (Ctrl+Z) untuk mengembalikan.');
+                    }}
+                    className="rounded bg-[var(--nola-danger)] px-2 py-0.5 font-bold text-white"
+                  >
+                    Ya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="rounded bg-white px-2 py-0.5 font-semibold text-[var(--nola-ink)] border border-[var(--nola-border)]"
+                  >
+                    Batal
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Interactive Whiteboard Canvas */}
+          <WhiteboardCanvas
+            elements={elements}
+            editable={true}
+            selectedId={selectedElementId}
+            onSelect={setSelectedElementId}
+            onChangeElements={commitElements}
+            onTranslateElement={(el, targetLang) => void handleTranslateElement(el, targetLang)}
+            onAddWordToDictionary={(el) => void handleAddWordToDictionary(el)}
+            onMakeSpeakingPractice={handleMakeSpeakingPractice}
+            onGenerateQuizFromElement={(el) => void handleGenerateQuizFromElement(el)}
+            onPublishDraftElement={handlePublishDraftElement}
+            translatingId={translatingId}
+            heightClass="h-[64vh] min-h-[460px]"
+          />
+        </section>
+
+        {/* Collapsible Right / Bottom Side Drawer */}
+        {drawerOpen && (
+          <aside
+            aria-label="Panel Kontrol Kelas"
+            className="no-print nola-card flex flex-col overflow-hidden"
+          >
+            {/* Drawer Tabs */}
+            <div
+              role="tablist"
+              aria-label="Menu panel kelas"
+              className="grid grid-cols-3 border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-1.5 gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="drawer-tab-attendance"
+                aria-selected={drawerTab === 'attendance'}
+                aria-controls="drawer-panel-attendance"
+                onClick={() => setDrawerTab('attendance')}
+                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                  drawerTab === 'attendance'
+                    ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
+                    : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                }`}
+              >
+                <Users className="h-4 w-4 shrink-0" />
+                <span className="truncate">Presensi</span>
+                <span className="rounded-full bg-[var(--nola-primary-soft)] px-1.5 text-[11px] text-[var(--nola-primary-ink)]">
+                  {presentCount}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="drawer-tab-quiz"
+                aria-selected={drawerTab === 'quiz'}
+                aria-controls="drawer-panel-quiz"
+                onClick={() => setDrawerTab('quiz')}
+                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                  drawerTab === 'quiz'
+                    ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
+                    : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                }`}
+              >
+                <ClipboardList className="h-4 w-4 shrink-0" />
+                <span className="truncate">Kuis</span>
+                {activeQuiz?.quiz?.isOpen && (
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="drawer-tab-access"
+                aria-selected={drawerTab === 'access'}
+                aria-controls="drawer-panel-access"
+                onClick={() => setDrawerTab('access')}
+                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                  drawerTab === 'access'
+                    ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
+                    : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span className="truncate">Akses Edit</span>
+                {editRequests.length > 0 && (
+                  <span className="rounded-full bg-[var(--nola-accent)] px-1.5 text-[11px] text-white">
+                    {editRequests.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Tab Panels */}
+            <div className="flex-1 overflow-y-auto p-3.5 max-h-[75vh]">
+              {drawerTab === 'attendance' && (
+                <div
+                  id="drawer-panel-attendance"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-attendance"
+                >
+                  {activeSessionId && (
+                    <AttendanceWheelPanel
+                      sessionId={activeSessionId}
+                      classId={classRoom.id}
+                      attendance={attendance}
+                      onToggleAttendance={toggleAttendance}
+                      onWheelBroadcast={handleWheelBroadcast}
+                    />
+                  )}
+                </div>
+              )}
+
+              {drawerTab === 'quiz' && (
+                <div
+                  id="drawer-panel-quiz"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-quiz"
+                  className="space-y-3"
+                >
+                  {generatingVoiceQuiz && (
+                    <div className="flex items-center gap-2 rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-primary-soft)] p-3 text-xs font-semibold text-[var(--nola-primary-ink)]">
+                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                      <span>Menyusun draft kuis dari papan tulis...</span>
+                    </div>
+                  )}
+                  {activeSessionId && (
+                    <LiveQuizPanel
+                      key={`${activeSessionId}-${quizReloadKey}`}
+                      sessionId={activeSessionId}
+                      classId={classRoom.id}
+                      language={boardLang}
+                      boardElements={elements}
+                      activeQuiz={activeQuiz}
+                      onQuizChanged={() => void refreshSession()}
+                      onPostSummaryToBoard={(summaryEl) => {
+                        appendElements([summaryEl]);
+                        showToast('success', 'Ringkasan hasil kuis ditempel ke papan tulis.');
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {drawerTab === 'access' && (
+                <div
+                  id="drawer-panel-access"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-access"
+                  className="space-y-4"
+                >
+                  <div className="rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-3">
+                    <h2 className="text-sm font-bold text-[var(--nola-ink)]">
+                      Kontrol Akses Edit Papan (Maks. 1 Siswa)
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--nola-ink-secondary)]">
+                      Secara default semua siswa hanya dapat membaca papan. Anda dapat memberi izin edit sementara kepada 1 siswa secara bergantian.
+                    </p>
+                  </div>
+
+                  {/* Active Lock Holder */}
+                  <div className="rounded-xl border border-[var(--nola-border)] bg-white p-3.5 space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wide text-[var(--nola-ink-muted)]">
+                      Status Izin Edit Saat Ini
+                    </span>
+                    {editLockStudentId ? (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-2.5">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-emerald-950 truncate">
+                            {activeEditorName}
+                          </p>
+                          <p className="text-xs text-emerald-800">
+                            Sedang memegang izin edit papan
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            revokeEditAccess(editLockStudentId);
+                            showToast('info', `Izin edit untuk ${activeEditorName} dicabut.`);
+                          }}
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--nola-danger)] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-800"
+                        >
+                          <ShieldOff className="h-3.5 w-3.5" /> Cabut Akses
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--nola-ink-secondary)]">
+                        Tidak ada siswa yang sedang memiliki izin edit. Hanya guru yang dapat mengedit papan.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Pending Edit Requests */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--nola-ink-muted)]">
+                      Permintaan Masuk ({editRequests.length})
+                    </h3>
+                    {editRequests.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-[var(--nola-border)] p-3 text-xs text-[var(--nola-ink-muted)]">
+                        Belum ada siswa yang meminta izin edit papan.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {editRequests.map((req) => (
+                          <li
+                            key={req.studentId}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-[var(--nola-ink)] truncate">
+                                {req.nickname}
+                              </p>
+                              <p className="text-[11px] text-[var(--nola-ink-secondary)]">
+                                Meminta izin edit papan
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  grantEditAccess(req.studentId);
+                                  showToast(
+                                    'success',
+                                    `Izin edit papan diberikan kepada ${req.nickname}.`
+                                  );
+                                }}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--nola-primary)] px-2.5 py-1 text-xs font-bold text-white hover:bg-[var(--nola-primary-hover)]"
+                              >
+                                Izinkan (1 siswa)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => revokeEditAccess(req.studentId)}
+                                aria-label={`Tolak permintaan ${req.nickname}`}
+                                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[var(--nola-border-strong)] bg-white px-2 text-xs font-semibold text-[var(--nola-ink-secondary)] hover:bg-red-50 hover:text-[var(--nola-danger)]"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Direct Grant to Present Students */}
+                  {attendance.filter((a) => a.status === 'present').length > 0 && (
+                    <div className="space-y-2 border-t border-[var(--nola-border)] pt-3">
+                      <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--nola-ink-muted)]">
+                        Pilih Langsung Siswa Hadir
+                      </h3>
+                      <div className="space-y-1.5">
+                        {attendance
+                          .filter((a) => a.status === 'present')
+                          .map((st) => {
+                            const isHolder = editLockStudentId === st.studentId;
+                            return (
+                              <div
+                                key={st.studentId}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--nola-border)] bg-white px-3 py-2"
+                              >
+                                <span className="text-sm font-semibold text-[var(--nola-ink)] truncate">
+                                  {st.nickname}
+                                </span>
+                                {isHolder ? (
+                                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
+                                    Aktif
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      grantEditAccess(st.studentId);
+                                      showToast(
+                                        'success',
+                                        `Izin edit papan dialihkan ke ${st.nickname}.`
+                                      );
+                                    }}
+                                    className="rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] hover:border-[var(--nola-primary)] hover:bg-[var(--nola-primary-soft)]"
+                                  >
+                                    Izinkan
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Modals */}
+      <ClassQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        className={classRoom.name}
+        classCode={classRoom.classCode}
+        qrDataUrl={qrDataUrl}
+        presentCount={presentCount}
+      />
+
+      <SaveMaterialModal
+        open={saveMaterialOpen}
+        onClose={() => setSaveMaterialOpen(false)}
+        classId={classRoom.id}
+        sessionId={activeSessionId}
+        defaultLanguage={boardLang}
+        boardElements={elements}
+        onSaved={(saved) => {
+          showToast('success', `Materi "${saved.title}" berhasil disimpan dengan tautan baca saja.`);
+        }}
+      />
+    </div>
+  );
+}

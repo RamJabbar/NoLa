@@ -63,7 +63,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     const mapped = mapMaterialRow(row);
     return {
       ...mapped,
-      shareUrl: `${origin}/materials/${mapped.shareToken}`,
+      shareUrl: `${origin}/app/materials/${mapped.shareToken}`,
     };
   });
 
@@ -175,7 +175,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   return NextResponse.json(
     {
       material,
-      shareUrl: `${origin}/materials/${material.shareToken}`,
+      shareUrl: `${origin}/app/materials/${material.shareToken}`,
     },
     { status: 201 }
   );

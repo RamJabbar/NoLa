@@ -63,8 +63,15 @@ export const en: Messages = {
   },
   landing: {
     heroBadge: 'Language Classroom Whiteboard • ID · EN · DE',
-    heroTitle: 'Smart Whiteboard for Modern Language Classes',
-    heroSubtitle: 'Turn voice into concept maps, vocabulary lists, translations, and live quizzes in seconds.',
+    heroTitle: 'A whiteboard for language class.',
+    heroSubtitle: 'Teach vocabulary, break down sentences, and run live quizzes on a board your students can follow.',
+    openApp: 'Open NoLa',
+    workspace: 'Learning workspace',
+    selfStudy: 'Independent study',
+    boardExample: 'Example whiteboard',
+    boardTranslation: 'Today I’m learning German.',
+    boardArticle: 'Article',
+    boardWord: 'Vocabulary',
     heroDescription:
       'NoLa helps Indonesian, English, and German language teachers run interactive lessons with live whiteboard sync, honest word-level speaking practice without accent scores, an offline dictionary, and a class bulletin board.',
     startAsTeacher: 'Sign In as Teacher',

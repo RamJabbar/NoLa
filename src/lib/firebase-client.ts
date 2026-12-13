@@ -1,18 +1,5 @@
 'use client';
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyBy3bAFTEft7LAkvifiO7b_zjTPr5UlmkQ',
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'nola-274dd.firebaseapp.com',
-  databaseURL:
-    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-    'https://nola-274dd-default-rtdb.asia-southeast1.firebasedatabase.app',
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'nola-274dd',
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'nola-274dd.firebasestorage.app',
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '823974376505',
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || '1:823974376505:web:3887eb23ab3c96559709e8',
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || 'G-7KBSFZKQGL',
-};
-
 export interface FirebaseSessionStreamHandlers {
   onConnected?: () => void;
   onDisconnected?: (isOffline: boolean) => void;
@@ -20,22 +7,8 @@ export interface FirebaseSessionStreamHandlers {
   onPermissionDeniedOrClosed: (reason: string) => void;
 }
 
-/**
- * Returns the normalized Firebase Realtime Database root URL without trailing slashes.
- */
-export function getFirebaseDatabaseUrl(): string {
-  return (firebaseConfig.databaseURL || '').replace(/\/+$/, '');
-}
-
-/**
- * Returns whether Firebase Realtime Database should be used as the primary
- * live transport in the browser.
- */
 export function isFirebaseRealtimeEnabled(): boolean {
-  if (process.env.NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT === 'socketio') {
-    return false;
-  }
-  return Boolean(getFirebaseDatabaseUrl());
+  return process.env.NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT !== 'socketio';
 }
 
 /**
@@ -55,17 +28,9 @@ export function subscribeToFirebaseSessionStream(
     return () => {};
   }
 
-  const baseUrl = getFirebaseDatabaseUrl();
-  if (!baseUrl) {
-    handlers.onPermissionDeniedOrClosed('Firebase RTDB database URL missing.');
-    return () => {};
-  }
-
-  const url = `${baseUrl}/nola_sessions/${encodeURIComponent(sessionId)}.json`;
-  const es = new EventSource(url);
+  const es = new EventSource(`/api/sessions/${encodeURIComponent(sessionId)}/stream`);
 
   let closed = false;
-  let hasOpened = false;
   let errorCount = 0;
 
   const applyStreamData = (rawJson: string): void => {
@@ -97,14 +62,12 @@ export function subscribeToFirebaseSessionStream(
 
   es.addEventListener('open', () => {
     if (closed) return;
-    hasOpened = true;
     errorCount = 0;
     handlers.onConnected?.();
   });
 
   es.addEventListener('put', (ev) => {
     if (closed) return;
-    hasOpened = true;
     errorCount = 0;
     handlers.onConnected?.();
     applyStreamData((ev as MessageEvent).data);
@@ -112,7 +75,6 @@ export function subscribeToFirebaseSessionStream(
 
   es.addEventListener('patch', (ev) => {
     if (closed) return;
-    hasOpened = true;
     errorCount = 0;
     handlers.onConnected?.();
     applyStreamData((ev as MessageEvent).data);
@@ -120,7 +82,6 @@ export function subscribeToFirebaseSessionStream(
 
   es.addEventListener('keep-alive', () => {
     if (closed) return;
-    hasOpened = true;
     errorCount = 0;
     handlers.onConnected?.();
   });
@@ -141,14 +102,15 @@ export function subscribeToFirebaseSessionStream(
 
   es.addEventListener('error', () => {
     if (closed) return;
-    errorCount += 1;
-    if (!hasOpened && (es.readyState === EventSource.CLOSED || errorCount >= 2)) {
+    const isOffline = !navigator.onLine;
+    if (!isOffline) errorCount += 1;
+    if (!isOffline && (es.readyState === EventSource.CLOSED || errorCount >= 2)) {
       closed = true;
       es.close();
       handlers.onPermissionDeniedOrClosed('Firebase RTDB permission denied or unreachable.');
       return;
     }
-    handlers.onDisconnected?.(typeof navigator !== 'undefined' && !navigator.onLine);
+    handlers.onDisconnected?.(isOffline);
   });
 
   return () => {

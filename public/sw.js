@@ -16,13 +16,13 @@
  */
 
 
-const CACHE_NAME = 'nola-offline-v4';
+const CACHE_NAME = 'nola-offline-v5';
 
 const PRECACHE_URLS = [
-  '/',
+  '/app',
   '/manifest.json',
-  '/dictionary',
-  '/speaking',
+  '/app/dictionary',
+  '/app/speaking',
 ];
 
 const NEVER_CACHE_PREFIXES = [
@@ -102,7 +102,7 @@ function createHonestOfflineResponse() {
       <li>Kamus bahasa offline</li>
       <li>Kuis lokal &amp; latihan pelafalan</li>
     </ul>
-    <a href="/">Kembali ke Beranda</a>
+    <a href="/app">Kembali ke Ruang Belajar</a>
   </main>
 </body>
 </html>`;
@@ -176,10 +176,12 @@ self.addEventListener('fetch', (event) => {
 
   // 3. Offline-capable page navigations: network-first, fall back to cached shell or honest offline page
   if (request.mode === 'navigate') {
+    if (url.pathname !== '/app' && !url.pathname.startsWith('/app/')) return;
+
     const isOfflineCapableRoute =
-      url.pathname === '/' ||
-      url.pathname.startsWith('/dictionary') ||
-      url.pathname.startsWith('/speaking');
+      url.pathname === '/app' ||
+      url.pathname.startsWith('/app/dictionary') ||
+      url.pathname.startsWith('/app/speaking');
 
     if (!isOfflineCapableRoute) {
       event.respondWith(

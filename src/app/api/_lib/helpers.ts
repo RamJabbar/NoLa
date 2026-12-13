@@ -136,7 +136,7 @@ export async function generateJoinQr(
   origin: string,
   classCode: string
 ): Promise<{ joinUrl: string; qrDataUrl: string; qrSvg: string }> {
-  const joinUrl = `${origin}/join?code=${encodeURIComponent(classCode)}`;
+  const joinUrl = `${origin}/app/join?code=${encodeURIComponent(classCode)}`;
   const [qrDataUrl, qrSvg] = await Promise.all([
     QRCode.toDataURL(joinUrl, {
       width: 256,

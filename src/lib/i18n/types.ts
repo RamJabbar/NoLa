@@ -81,6 +81,13 @@ export interface Messages {
     heroBadge: string;
     heroTitle: string;
     heroSubtitle: string;
+    openApp: string;
+    workspace: string;
+    selfStudy: string;
+    boardExample: string;
+    boardTranslation: string;
+    boardArticle: string;
+    boardWord: string;
     heroDescription: string;
     startAsTeacher: string;
     joinAsStudent: string;

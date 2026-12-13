@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { NextResponse } from 'next/server';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { STUDENT_COOKIE_NAME, TEACHER_COOKIE_NAME } from '@/lib/auth';
 import { closeDb, getDb } from '@/lib/db';
 import type { BoardElement, QuizQuestion, WheelGroup } from '@/types';
@@ -14,6 +14,7 @@ import { POST as studentJoinPost } from '@/app/api/auth/student/join/route';
 import { GET as classesGet, POST as classesPost } from '@/app/api/classes/route';
 import { GET as classDetailGet } from '@/app/api/classes/[id]/route';
 import { GET as sessionsGet } from '@/app/api/sessions/route';
+import { GET as sessionStreamGet } from '@/app/api/sessions/[id]/stream/route';
 import {
   GET as sessionDetailGet,
   PATCH as sessionDetailPatch,
@@ -193,7 +194,7 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
     expect(data.classRoom.classCode).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
     expect(data.classRoom.leaderboardEnabled).toBe(false);
     expect(data.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
-    expect(data.joinUrl).toContain(`/join?code=${data.classRoom.classCode}`);
+    expect(data.joinUrl).toContain(`/app/join?code=${data.classRoom.classCode}`);
     expect(data.session.isActive).toBe(true);
     expect(data.session.classId).toBe(data.classRoom.id);
 
@@ -306,6 +307,48 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
     expect(attData.presentCount).toBe(3);
     expect(attData.absentCount).toBe(0);
     expect(attData.attendance.every((a) => a.status === 'present')).toBe(true);
+  });
+
+  it('streams Firebase only to classroom participants and falls back when unconfigured', async () => {
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(
+      'event: put\ndata: {"path":"/","data":null}\n\n',
+      { headers: { 'Content-Type': 'text/event-stream' } }
+    ));
+
+    const url = `http://localhost:3000/api/sessions/${sessionId}/stream`;
+    const context = { params: Promise.resolve({ id: sessionId }) };
+    const outsider = await teacherDemoPost(
+      makeJsonRequest('http://localhost:3000/api/auth/teacher/demo', 'POST')
+    );
+    const outsiderCookie = extractCookieHeader(outsider, TEACHER_COOKIE_NAME);
+
+    const settings = ['FIREBASE_DATABASE_URL', 'FIREBASE_DATABASE_SECRET', 'NOLA_DISABLE_FIREBASE',
+      'NOLA_REALTIME_TRANSPORT', 'NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT'];
+    const previous = settings.map((key) => [key, process.env[key]] as const);
+    try {
+      for (const key of settings) delete process.env[key];
+      process.env.FIREBASE_DATABASE_URL = 'https://example.firebaseio.com';
+      expect((await sessionStreamGet(makeJsonRequest(url, 'GET', undefined, teacherCookie), context)).status).toBe(204);
+
+      process.env.FIREBASE_DATABASE_SECRET = 'test-only-secret';
+      expect((await sessionStreamGet(makeJsonRequest(url, 'GET'), context)).status).toBe(401);
+      expect((await sessionStreamGet(makeJsonRequest(url, 'GET', undefined, outsiderCookie), context)).status).toBe(403);
+      expect(upstream).not.toHaveBeenCalled();
+
+      const response = await sessionStreamGet(makeJsonRequest(url, 'GET', undefined, student1Cookie), context);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('text/event-stream');
+      expect(await response.text()).toContain('event: put');
+      const [firebaseUrl, options] = upstream.mock.calls[0];
+      expect(String(firebaseUrl)).toBe(`https://example.firebaseio.com/nola_private_sessions/${sessionId}.json?auth=test-only-secret`);
+      expect(options?.headers).toEqual({ Accept: 'text/event-stream' });
+    } finally {
+      upstream.mockRestore();
+      for (const [key, value] of previous) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 
   it('4. executes voice commands for water cycle concept map, 3 German food words, and graceful failure fallback', async () => {

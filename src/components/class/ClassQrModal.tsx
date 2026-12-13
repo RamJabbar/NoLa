@@ -30,7 +30,7 @@ export function ClassQrModal({
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
-    const url = `${window.location.origin}/join?code=${encodeURIComponent(classCode)}`;
+    const url = `${window.location.origin}/app/join?code=${encodeURIComponent(classCode)}`;
     setJoinUrl(url);
 
     if (!qrDataUrl) {

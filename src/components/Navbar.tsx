@@ -103,8 +103,8 @@ export function Navbar() {
         student: role === 'student' || role === 'all' ? null : prev.student,
       }));
       notifyAuthChanged();
-      if (pathname?.startsWith('/teacher') && (role === 'teacher' || role === 'all')) {
-        router.push('/');
+      if (pathname?.startsWith('/app/teacher') && (role === 'teacher' || role === 'all')) {
+        router.push('/app');
       }
     } catch {
       // Ignore network errors during offline logout attempt
@@ -114,16 +114,16 @@ export function Navbar() {
   };
 
   const navLinks = [
-    { href: '/', label: messages.nav.home, icon: Home },
-    { href: '/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
-    { href: '/join', label: messages.nav.joinClass, icon: QrCode },
-    { href: '/mading', label: messages.nav.mading, icon: Newspaper },
-    { href: '/speaking', label: messages.nav.speaking, icon: Mic },
-    { href: '/dictionary', label: messages.nav.dictionary, icon: BookOpen },
+    { href: '/app', label: messages.landing.workspace, icon: Home },
+    { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
+    { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
+    { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
+    { href: '/app/speaking', label: messages.nav.speaking, icon: Mic },
+    { href: '/app/dictionary', label: messages.nav.dictionary, icon: BookOpen },
   ];
 
   const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
+    if (href === '/app') return pathname === '/app';
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
 
@@ -137,24 +137,16 @@ export function Navbar() {
             : 'Langsung ke konten utama'}
       </a>
 
-      <header className="no-print sticky top-0 z-40 overflow-x-clip border-b border-[var(--nola-border)] bg-[var(--nola-surface)]/95 backdrop-blur">
+      <header className="no-print sticky top-0 z-40 overflow-x-clip border-b border-[var(--nola-border)] bg-[var(--nola-surface)]">
         <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6">
           {/* Brand */}
           <Link
-            href="/"
+            href="/app"
             className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1 font-bold text-[var(--nola-ink)] transition-colors hover:text-[var(--nola-primary)]"
             aria-label={`${messages.common.appName} — ${messages.common.appTagline}`}
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--nola-primary)] font-editorial text-sm font-bold text-white">
-              NL
-            </span>
-            <span className="flex flex-col leading-tight">
-              <span className="text-base font-bold tracking-tight text-[var(--nola-ink)]">
-                {messages.common.appName}
-              </span>
-              <span className="hidden 2xl:inline text-[0.65rem] font-mono uppercase tracking-wider text-[var(--nola-ink-muted)]">
-                kNOwledge LAnguage
-              </span>
+            <span className="font-editorial text-2xl font-normal">
+              {messages.common.appName}<span className="text-nola-primary">.</span>
             </span>
           </Link>
 
@@ -242,7 +234,7 @@ export function Navbar() {
               <div className="hidden items-center gap-1 sm:flex">
                 {auth.teacher && (
                   <Link
-                    href="/teacher"
+                    href="/app/teacher"
                     className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--nola-primary)]/30 bg-[var(--nola-primary-soft)] px-2 py-1 text-xs font-bold text-[var(--nola-primary-ink)] transition-colors hover:bg-[var(--nola-primary)] hover:text-white"
                     title={`${messages.roles.teacher}: ${auth.teacher.name}`}
                   >
@@ -252,7 +244,7 @@ export function Navbar() {
                 )}
                 {auth.student && (
                   <Link
-                    href={`/class/${encodeURIComponent(auth.student.classCode)}`}
+                    href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
                     className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--nola-accent)]/30 bg-[var(--nola-accent-soft)] px-2 py-1 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-accent)]"
                     title={`${messages.roles.student}: ${auth.student.nickname} (${auth.student.classCode})`}
                   >
@@ -375,7 +367,7 @@ export function Navbar() {
                 <div className="flex flex-wrap items-center gap-2">
                   {auth.teacher && (
                     <Link
-                      href="/teacher"
+                      href="/app/teacher"
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]"
                     >
                       <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
@@ -386,7 +378,7 @@ export function Navbar() {
                   )}
                   {auth.student && (
                     <Link
-                      href={`/class/${encodeURIComponent(auth.student.classCode)}`}
+                      href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-accent-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-ink)]"
                     >
                       <User className="h-3.5 w-3.5 text-[var(--nola-accent)]" aria-hidden="true" />

@@ -96,18 +96,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    if (
-      typeof navigator !== 'undefined' &&
-      'serviceWorker' in navigator &&
-      window.location.protocol !== 'file:'
-    ) {
-      navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
-        .catch(() => {
-          // Service worker registration is best-effort for PWA offline support
-        });
-    }
-
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);

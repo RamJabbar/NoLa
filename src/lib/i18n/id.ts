@@ -63,8 +63,15 @@ export const id: Messages = {
   },
   landing: {
     heroBadge: 'Papan Tulis Kelas Bahasa • ID · EN · DE',
-    heroTitle: 'Papan Tulis Pintar untuk Kelas Bahasa Modern',
-    heroSubtitle: 'Suara jadi peta konsep, kosakata, terjemahan, dan kuis dalam hitungan detik.',
+    heroTitle: 'Papan tulis untuk kelas bahasa.',
+    heroSubtitle: 'Ajar kosakata, bedah kalimat, dan jalankan kuis langsung dari satu papan yang juga dilihat siswa.',
+    openApp: 'Buka NoLa',
+    workspace: 'Ruang belajar',
+    selfStudy: 'Belajar mandiri',
+    boardExample: 'Contoh papan tulis',
+    boardTranslation: 'Hari ini saya belajar bahasa Jerman.',
+    boardArticle: 'Artikel',
+    boardWord: 'Kosakata',
     heroDescription:
       'NoLa membantu guru bahasa Indonesia, Inggris, dan Jerman mengajar lebih interaktif dengan papan tulis langsung, latihan bicara jujur tanpa skor aksen, kamus offline, serta mading kelas.',
     startAsTeacher: 'Masuk sebagai Guru',
