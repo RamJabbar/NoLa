@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "nola_sessions": {
+      "$sessionId": {
+        ".read": true,
+        ".write": true,
+        "$channel": {
+          ".validate": "($channel === 'board' || $channel === 'attendance' || $channel === 'activeQuiz' || $channel === 'wheelResult' || $channel === 'editAccess') && newData.hasChildren(['sessionId', 'updatedAt', 'payloadJson']) && newData.child('sessionId').isString() && newData.child('updatedAt').isString() && newData.child('payloadJson').isString() && newData.child('payloadJson').val().length <= 524288"
+        }
+      }
+    }
+  }
+}

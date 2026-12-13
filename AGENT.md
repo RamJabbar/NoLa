@@ -9,7 +9,7 @@ Use this document as the authoritative technical reference before planning, modi
 ## 1. Core Architecture & Tech Stack
 
 - **Framework:** Next.js 15 (`15.3.0`, App Router), React 19, TypeScript (`strict: true`), Tailwind CSS v4 (`@tailwindcss/postcss`), Lucide icons (`lucide-react`).
-- **Real-Time Sync:** Custom Node HTTP server in `server.ts` hosting Next.js + Socket.IO (`4.8.1`) on a single port (`/socket.io`).
+- **Real-Time Sync:** Hybrid REST-verified mutations + **Firebase Realtime Database (RTDB)** WebSocket push (`src/lib/realtime/firebase-rtdb.ts` & `src/lib/firebase-client.ts`), with automatic fallback to Socket.IO (`4.8.1` via `server.ts` on `/socket.io`) when RTDB is disabled or rejects connections.
 - **Database:** Local SQLite via `better-sqlite3` (`13.2.0`), WAL mode (for file DBs), `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`, idempotent demo seed on boot.
 - **Validation:** `zod` (`3.24.2`) via `parseJsonBody()` in `src/app/api/_lib/helpers.ts`.
 - **Speech & Audio:** 100% client-side W3C Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition` & `SpeechSynthesis`) with mandatory text-input fallbacks. **Zero audio is ever uploaded or stored.**
@@ -28,7 +28,7 @@ npm test           # Runs `vitest run` (all 8 test suites in tests/)
 
 ### Critical Runtime Rules
 
-1. **Always run via `server.ts` (`npm run dev` / `npm start`) for live features.** `server.ts` initializes Socket.IO and stores the singleton on `globalThis.__nolaIo`, which Next.js API routes read via `getIo()` / `emitToSession()` (`src/app/api/_lib/helpers.ts`). Running bare `next dev` or serverless deployments will not attach Socket.IO (client hook `useLiveSession` falls back to REST `PATCH /api/sessions/[id]`, and `src/lib/db/index.ts` redirects default DB path to `os.tmpdir()/nola.db` when `process.env.VERCEL` is set).
+1. **Running Live Features (`server.ts` vs Vercel Serverless):** `server.ts` initializes Socket.IO and stores the singleton on `globalThis.__nolaIo`, which Next.js API routes read via `getIo()` / `emitToSession()` (`src/app/api/_lib/helpers.ts`). All API route broadcasters also publish student-safe updates unconditionally to Firebase RTDB (`nola_sessions/<sessionId>/*`), so live sync works both on custom `server.ts` and serverless deployments (`src/lib/db/index.ts` redirects default DB path to `os.tmpdir()/nola.db` when `process.env.VERCEL` is set).
 2. **`better-sqlite3` is a native C++ addon.** It is listed in `next.config.ts` under `serverExternalPackages: ['better-sqlite3']`. Avoid mixing package managers (`npm` vs `bun`) or switching Node major versions without rebuilding (`npm rebuild better-sqlite3`); an ABI mismatch causes `SIGSEGV` / Vitest `ERR_IPC_CHANNEL_CLOSED` on DB tests.
 3. **Built-in Demo Data (Idempotent Seed):**
    - Demo Teacher: `guru@nola.edu` / `nola2026` (1-click via `POST /api/auth/teacher/demo`, ID `teacher-demo-1`).
@@ -188,14 +188,13 @@ SQLite with `PRAGMA foreign_keys = ON`. Complex nested structures are persisted 
 
 ---
 
-## 6. Real-Time Socket.IO Contract (`server.ts` & `src/hooks/useLiveSession.ts`)
+## 6. Real-Time Hybrid Sync Contract (`firebase-rtdb.ts`, `server.ts`, & `src/hooks/useLiveSession.ts`)
 
-- **Auth Middleware:** `server.ts` parses `socket.handshake.headers.cookie` and attaches `socket.data.teacher` and `socket.data.student`.
-- **Rooms:** `session:<sessionId>` and `class:<classId>`.
-- **Client → Server Events:** `join_session`, `leave_session`, `board_update`, `attendance_update`, `quiz_update`, `wheel_result`, `edit_access_request`, `edit_access_grant`, `edit_access_revoke`.
-- **Server → Client Events:** `session_state`, `board_state`, `attendance_state`, `quiz_state`, `wheel_result`, `edit_access_state`, `error_message`.
-- **Live Quiz Answer Stripping:** Whenever `activeQuiz.isOpen === true`, both `server.ts` (`sanitizeActiveQuizForSocket`) and REST routes (`stripQuizAnswers`) remove `correctAnswer` before sending to students.
-- **Offline Teacher Board Snapshot:** `useLiveSession` saves teacher board edits to `localStorage` under `nola_offline_board:<sessionId>` and falls back to REST `PATCH /api/sessions/[id]` when the socket is momentarily reconnecting.
+- **Primary Transport (Firebase RTDB):** Client `useLiveSession` subscribes to `nola_sessions/<sessionId>` (`board`, `attendance`, `activeQuiz`, `wheelResult`, `editAccess` JSON envelopes) via `src/lib/firebase-client.ts`, while mutations flow through authenticated REST API routes (`PATCH /api/sessions/[id]`, `PATCH /api/sessions/[id]/attendance`, `POST /api/sessions/[id]/edit-access`, `POST /api/sessions/[id]/wheel`, `PATCH /api/quizzes/[id]`) which publish updates via `publishSessionEventToFirebase()`.
+- **Draft Confidentiality on RTDB:** `buildSafeBoardBroadcastPayload()` ALWAYS strips `isDraft: true` elements before publishing to Firebase RTDB or Socket.IO student rooms.
+- **Socket.IO Fallback (`server.ts`):** If RTDB fails (e.g., permission-denied) or `NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT=socketio`, `useLiveSession` automatically switches to Socket.IO (`/socket.io`, cookie auth middleware, `session:<sessionId>` & `class:<classId>` rooms).
+- **Live Quiz Answer Stripping:** Whenever `activeQuiz.isOpen === true`, both `server.ts` (`sanitizeActiveQuizForSocket`) and REST routes (`stripQuizAnswers`) remove `correctAnswer` and `explanation` before sending to students.
+- **Offline Teacher Board Snapshot:** `useLiveSession` saves teacher board edits to `localStorage` under `nola_offline_board:<sessionId>` and coalesces rapid REST `PATCH /api/sessions/[id]` calls cleanly, flushing pending edits upon reconnect.
 
 ---
 
@@ -214,6 +213,7 @@ SQLite with `PRAGMA foreign_keys = ON`. Complex nested structures are persisted 
 | `/api/sessions` | `GET`, `POST` | Teacher | List session history with attendance; start new session (closes prior active session, optional `carryOverBoard`) |
 | `/api/sessions/[id]` | `GET`, `PATCH` | Owner / Student (`GET`); Owner or Edit-Lock Student (`PATCH`) | Hydrate session state; update board (sanitized + broadcast), title, active flag, or edit lock |
 | `/api/sessions/[id]/attendance` | `GET`, `PATCH` | Owner / Student (`GET`); Owner (`PATCH`) | Roster + attendance list; toggle student `present`/`absent` & broadcast |
+| `/api/sessions/[id]/edit-access` | `POST` | Class Student (`request`); Owner (`grant`/`revoke`) | Request, grant (max 1 student), or revoke P2 board edit lock & broadcast |
 | `/api/sessions/[id]/wheel` | `POST` | Teacher Owner | Spin wheel (`pick_one`) or `split_groups` strictly from present students; optional `postToBoard` |
 | `/api/ai/voice-command` | `POST` | Teacher or Edit-Lock Student | Rate-limited; parses voice/text command → board elements or `create_quiz` intent; returns `fallbackTemplate` on failure |
 | `/api/ai/translate` | `POST` | Teacher or Edit-Lock Student | Rate-limited; inline ID/EN/DE translation merging custom DB + bundled dictionary + optional LLM |
@@ -327,6 +327,11 @@ All environment variables read in `src/` and `server.ts`:
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model name read by `src/lib/ai/*` |
 | `NOLA_AI_RATE_LIMIT_MAX` | `30` | Max AI requests per window per user/IP |
 | `NOLA_AI_RATE_LIMIT_WINDOW_MS` | `60000` | Sliding window duration in ms |
+| `NEXT_PUBLIC_FIREBASE_*` | built-in NoLa RTDB config | Optional override for browser Firebase SDK config (`API_KEY`, `AUTH_DOMAIN`, `DATABASE_URL`, `PROJECT_ID`, `STORAGE_BUCKET`, `MESSAGING_SENDER_ID`, `APP_ID`, `MEASUREMENT_ID`) |
+| `NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT` | unset | Set `'socketio'` to force Socket.IO and skip Firebase RTDB on the client |
+| `FIREBASE_DATABASE_URL` | `NEXT_PUBLIC_FIREBASE_DATABASE_URL` fallback | Server-side RTDB REST publisher URL |
+| `FIREBASE_DATABASE_SECRET` | unset | Optional legacy RTDB database secret appended as `?auth=...` on server writes |
+| `NOLA_DISABLE_FIREBASE` | unset | Set `'1'` to disable server-side Firebase RTDB REST publishing |
 
 ---
 

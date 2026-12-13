@@ -8,6 +8,10 @@ import {
   verifySessionToken,
 } from './src/lib/auth';
 import { closeDb, getDb } from './src/lib/db';
+import {
+  buildSafeBoardBroadcastPayload,
+  publishSessionEventToFirebase,
+} from './src/lib/realtime/firebase-rtdb';
 import { generateId, normalizeClassCode, sanitizeBoardElements } from './src/lib/security';
 import type {
   ActiveQuizState,
@@ -72,6 +76,13 @@ function emitBoardStateToSession(
   actorRole?: 'teacher' | 'student',
   actorId?: string
 ): void {
+  const safePayload = buildSafeBoardBroadcastPayload({
+    sessionId,
+    elements,
+    updatedAt,
+    actorRole,
+    actorId,
+  });
   io.to(teacherSessionRoom(sessionId)).emit('board_state', {
     sessionId,
     elements,
@@ -79,13 +90,8 @@ function emitBoardStateToSession(
     actorRole,
     actorId,
   });
-  io.to(studentSessionRoom(sessionId)).emit('board_state', {
-    sessionId,
-    elements: elements.filter((el) => !el.isDraft),
-    updatedAt,
-    actorRole,
-    actorId,
-  });
+  io.to(studentSessionRoom(sessionId)).emit('board_state', safePayload);
+  void publishSessionEventToFirebase(sessionId, 'board', safePayload);
 }
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -270,10 +276,12 @@ function attachSocketHandlers(io: NoLaIO): void {
           editRequests,
         });
 
-        io.to(room).emit('attendance_state', {
+        const attendancePayload = {
           sessionId: session.id,
           attendance,
-        });
+        };
+        io.to(room).emit('attendance_state', attendancePayload);
+        void publishSessionEventToFirebase(session.id, 'attendance', attendancePayload);
       } catch (err) {
         console.error('[NoLa Socket] join_session error:', err);
         socket.emit('error_message', {
@@ -408,10 +416,12 @@ function attachSocketHandlers(io: NoLaIO): void {
         ).run(generateId('att'), session.id, payload.studentId, payload.status, now, now);
 
         const attendance = listSessionAttendance(session.id);
-        io.to(sessionRoom(session.id)).emit('attendance_state', {
+        const attendancePayload = {
           sessionId: session.id,
           attendance,
-        });
+        };
+        io.to(sessionRoom(session.id)).emit('attendance_state', attendancePayload);
+        void publishSessionEventToFirebase(session.id, 'attendance', attendancePayload);
       } catch (err) {
         console.error('[NoLa Socket] attendance_update error:', err);
       }
@@ -438,12 +448,14 @@ function attachSocketHandlers(io: NoLaIO): void {
         ).run(serializedQuiz, now, session.id);
 
         const broadcastQuiz = sanitizeActiveQuizForSocket(payload.quiz ?? null, false);
-
-        io.to(sessionRoom(session.id)).emit('quiz_state', {
+        const quizPayload = {
           sessionId: session.id,
           quiz: broadcastQuiz,
           stats: payload.stats ?? null,
-        });
+        };
+
+        io.to(sessionRoom(session.id)).emit('quiz_state', quizPayload);
+        void publishSessionEventToFirebase(session.id, 'activeQuiz', quizPayload);
       } catch (err) {
         console.error('[NoLa Socket] quiz_update error:', err);
       }
@@ -461,10 +473,12 @@ function attachSocketHandlers(io: NoLaIO): void {
           return;
         }
 
-        io.to(sessionRoom(session.id)).emit('wheel_result', {
+        const wheelPayload = {
           sessionId: session.id,
           result: payload.result,
-        });
+        };
+        io.to(sessionRoom(session.id)).emit('wheel_result', wheelPayload);
+        void publishSessionEventToFirebase(session.id, 'wheelResult', wheelPayload);
       } catch (err) {
         console.error('[NoLa Socket] wheel_result error:', err);
       }
@@ -503,11 +517,13 @@ function attachSocketHandlers(io: NoLaIO): void {
           ).run(JSON.stringify(requests), new Date().toISOString(), session.id);
         }
 
-        io.to(sessionRoom(session.id)).emit('edit_access_state', {
+        const editAccessPayload = {
           sessionId: session.id,
           editLockStudentId: session.edit_lock_student_id,
           editRequests: requests,
-        });
+        };
+        io.to(sessionRoom(session.id)).emit('edit_access_state', editAccessPayload);
+        void publishSessionEventToFirebase(session.id, 'editAccess', editAccessPayload);
       } catch (err) {
         console.error('[NoLa Socket] edit_access_request error:', err);
       }
@@ -546,11 +562,13 @@ function attachSocketHandlers(io: NoLaIO): void {
           session.id
         );
 
-        io.to(sessionRoom(session.id)).emit('edit_access_state', {
+        const editAccessPayload = {
           sessionId: session.id,
           editLockStudentId: payload.studentId,
           editRequests: remainingRequests,
-        });
+        };
+        io.to(sessionRoom(session.id)).emit('edit_access_state', editAccessPayload);
+        void publishSessionEventToFirebase(session.id, 'editAccess', editAccessPayload);
       } catch (err) {
         console.error('[NoLa Socket] edit_access_grant error:', err);
       }
@@ -592,11 +610,13 @@ function attachSocketHandlers(io: NoLaIO): void {
           'UPDATE sessions SET edit_lock_student_id = ?, edit_requests_json = ?, updated_at = ? WHERE id = ?'
         ).run(nextLock, JSON.stringify(nextRequests), new Date().toISOString(), session.id);
 
-        io.to(sessionRoom(session.id)).emit('edit_access_state', {
+        const editAccessPayload = {
           sessionId: session.id,
           editLockStudentId: nextLock,
           editRequests: nextRequests,
-        });
+        };
+        io.to(sessionRoom(session.id)).emit('edit_access_state', editAccessPayload);
+        void publishSessionEventToFirebase(session.id, 'editAccess', editAccessPayload);
       } catch (err) {
         console.error('[NoLa Socket] edit_access_revoke error:', err);
       }

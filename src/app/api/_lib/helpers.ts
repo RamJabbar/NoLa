@@ -4,6 +4,10 @@ import type { Server as SocketIOServer } from 'socket.io';
 import type { ZodType, ZodTypeDef } from 'zod';
 import { getDb } from '@/lib/db';
 import { calculateStudentLevel } from '@/lib/logic/scoring';
+import {
+  buildSafeBoardBroadcastPayload,
+  publishSessionEventToFirebase,
+} from '@/lib/realtime/firebase-rtdb';
 import type {
   ActiveQuizState,
   AttendanceRecord,
@@ -34,22 +38,35 @@ export function emitToSession<K extends keyof ServerToClientEvents>(
   event: K,
   ...args: Parameters<ServerToClientEvents[K]>
 ): void {
+  if (!sessionId) return;
   const io = getIo();
-  if (!io || !sessionId) return;
-  io.to(`session:${sessionId}`).emit(event, ...args);
+  if (io) {
+    io.to(`session:${sessionId}`).emit(event, ...args);
+  }
+
+  if (event === 'attendance_state') {
+    void publishSessionEventToFirebase(sessionId, 'attendance', args[0]);
+  } else if (event === 'quiz_state') {
+    void publishSessionEventToFirebase(sessionId, 'activeQuiz', args[0]);
+  } else if (event === 'wheel_result') {
+    void publishSessionEventToFirebase(sessionId, 'wheelResult', args[0]);
+  } else if (event === 'edit_access_state') {
+    void publishSessionEventToFirebase(sessionId, 'editAccess', args[0]);
+  }
 }
 
 export function emitBoardState(
   sessionId: string,
   payload: Parameters<ServerToClientEvents['board_state']>[0]
 ): void {
+  if (!sessionId) return;
+  const safePayload = buildSafeBoardBroadcastPayload(payload);
   const io = getIo();
-  if (!io || !sessionId) return;
-  io.to(`session:${sessionId}:teacher`).emit('board_state', payload);
-  io.to(`session:${sessionId}:student`).emit('board_state', {
-    ...payload,
-    elements: payload.elements.filter((el) => !el.isDraft),
-  });
+  if (io) {
+    io.to(`session:${sessionId}:teacher`).emit('board_state', payload);
+    io.to(`session:${sessionId}:student`).emit('board_state', safePayload);
+  }
+  void publishSessionEventToFirebase(sessionId, 'board', safePayload);
 }
 
 export function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {

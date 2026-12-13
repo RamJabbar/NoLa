@@ -16,6 +16,7 @@ import {
   sanitizeNickname,
   sanitizeText,
 } from '@/lib/security';
+import { buildSafeBoardBroadcastPayload } from '@/lib/realtime/firebase-rtdb';
 import { POST as voiceCommandPost } from '@/app/api/ai/voice-command/route';
 import { POST as translatePost } from '@/app/api/ai/translate/route';
 import { POST as generateQuizPost } from '@/app/api/ai/generate-quiz/route';
@@ -159,6 +160,49 @@ describe('security & auth utilities', () => {
       // Expired token
       const expired = signSessionToken(user, -10);
       expect(verifySessionToken(expired)).toBeNull();
+    });
+  });
+
+  describe('buildSafeBoardBroadcastPayload', () => {
+    it('strips isDraft: true elements so teacher drafts never leak into Firebase RTDB', () => {
+      const now = new Date().toISOString();
+      const safe = buildSafeBoardBroadcastPayload({
+        sessionId: 'sess-1',
+        updatedAt: now,
+        actorRole: 'teacher',
+        actorId: 'teacher-1',
+        elements: [
+          {
+            id: 'el-pub',
+            type: 'text',
+            x: 10,
+            y: 10,
+            width: 200,
+            height: 100,
+            language: 'id',
+            content: { text: 'Materi Publik' },
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: 'el-draft',
+            type: 'vocab_card',
+            x: 30,
+            y: 30,
+            width: 250,
+            height: 150,
+            language: 'de',
+            isDraft: true,
+            content: { topic: 'Draft Rahasia', items: [] },
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      });
+
+      expect(safe.elements).toHaveLength(1);
+      expect(safe.elements[0].id).toBe('el-pub');
+      expect(safe.elements.some((el) => el.isDraft)).toBe(false);
     });
   });
 });

@@ -22,6 +22,7 @@ import {
   GET as attendanceGet,
   PATCH as attendancePatch,
 } from '@/app/api/sessions/[id]/attendance/route';
+import { POST as editAccessPost } from '@/app/api/sessions/[id]/edit-access/route';
 import { POST as wheelPost } from '@/app/api/sessions/[id]/wheel/route';
 import { POST as voiceCommandPost } from '@/app/api/ai/voice-command/route';
 import { POST as translatePost } from '@/app/api/ai/translate/route';
@@ -1143,5 +1144,71 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
     const rSpk = closedJson.myResponses.find((r) => r.questionId === 'q-reg-spk');
     expect(rDe?.isCorrect).toBe(true);
     expect(rSpk?.isCorrect).toBe(true);
+  });
+
+  it('11. handles POST /api/sessions/[id]/edit-access lifecycle (request, student grant 403, teacher grant 200, teacher revoke 200)', async () => {
+    // Student requests edit access -> 200
+    const reqRes = await editAccessPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}/edit-access`,
+        'POST',
+        { action: 'request' },
+        student2Cookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(reqRes.status).toBe(200);
+    const reqJson = (await reqRes.json()) as {
+      editLockStudentId: string | null;
+      editRequests: Array<{ studentId: string; nickname: string }>;
+    };
+    expect(reqJson.editRequests.some((r) => r.studentId === student2Id)).toBe(true);
+
+    // Student cannot grant edit access -> 401/403
+    const forbiddenGrant = await editAccessPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}/edit-access`,
+        'POST',
+        { action: 'grant', studentId: student2Id },
+        student2Cookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect([401, 403]).toContain(forbiddenGrant.status);
+
+    // Teacher grants edit access to student2 -> 200 and clears student2 from editRequests
+    const grantRes = await editAccessPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}/edit-access`,
+        'POST',
+        { action: 'grant', studentId: student2Id },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(grantRes.status).toBe(200);
+    const grantJson = (await grantRes.json()) as {
+      editLockStudentId: string | null;
+      editRequests: Array<{ studentId: string }>;
+    };
+    expect(grantJson.editLockStudentId).toBe(student2Id);
+    expect(grantJson.editRequests.some((r) => r.studentId === student2Id)).toBe(false);
+
+    // Teacher revokes edit access -> 200 and clears editLockStudentId
+    const revokeRes = await editAccessPost(
+      makeJsonRequest(
+        `http://localhost:3000/api/sessions/${sessionId}/edit-access`,
+        'POST',
+        { action: 'revoke', studentId: student2Id },
+        teacherCookie
+      ),
+      { params: Promise.resolve({ id: sessionId }) }
+    );
+    expect(revokeRes.status).toBe(200);
+    const revokeJson = (await revokeRes.json()) as {
+      editLockStudentId: string | null;
+      editRequests: Array<{ studentId: string }>;
+    };
+    expect(revokeJson.editLockStudentId).toBeNull();
   });
 });

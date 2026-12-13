@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import {
+  isFirebaseRealtimeEnabled,
+  subscribeToFirebaseSessionStream,
+} from '@/lib/firebase-client';
 import type {
   ActiveQuizState,
   AttendanceRecord,
@@ -102,6 +106,22 @@ function saveOfflineBoardSnapshot(
   }
 }
 
+function parseChannelEnvelope<T>(raw: unknown): { updatedAt: string; payload: T } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+  if (typeof record.updatedAt !== 'string' || typeof record.payloadJson !== 'string') {
+    return null;
+  }
+  try {
+    return {
+      updatedAt: record.updatedAt,
+      payload: JSON.parse(record.payloadJson) as T,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionReturn {
   const {
     sessionId,
@@ -113,6 +133,11 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
     initialElements = [],
     enabled = true,
   } = options;
+
+  const [activeTransport, setActiveTransport] = useState<'firebase' | 'socketio'>(() =>
+    isFirebaseRealtimeEnabled() ? 'firebase' : 'socketio'
+  );
+  const [reconnectNonce, setReconnectNonce] = useState(0);
 
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(() => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -135,6 +160,11 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
   const socketRef = useRef<NoLaClientSocket | null>(null);
   const hasPendingOfflineEditsRef = useRef(false);
   const latestElementsRef = useRef<BoardElement[]>(initialElements);
+  const lastBoardUpdatedAtRef = useRef('');
+  const lastWheelUpdatedAtRef = useRef('');
+  const patchInFlightRef = useRef(false);
+  const queuedElementsRef = useRef<BoardElement[] | null>(null);
+
   const resolvedActorId = actorId ?? studentId ?? '';
   const resolvedActorIdRef = useRef(resolvedActorId);
   resolvedActorIdRef.current = resolvedActorId;
@@ -147,6 +177,62 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       }
     },
     [role, sessionId]
+  );
+
+  // Coalesce rapid board updates into sequential REST PATCH calls without race drops
+  const flushBoardPatch = useCallback(
+    async (nextElements: BoardElement[]) => {
+      if (!sessionId) return;
+      queuedElementsRef.current = nextElements;
+      if (patchInFlightRef.current) return;
+
+      patchInFlightRef.current = true;
+      try {
+        while (queuedElementsRef.current !== null) {
+          const toSend = queuedElementsRef.current;
+          queuedElementsRef.current = null;
+
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            if (role === 'teacher') {
+              hasPendingOfflineEditsRef.current = true;
+            }
+            break;
+          }
+
+          try {
+            const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ boardElements: toSend }),
+            });
+
+            if (res.ok) {
+              hasPendingOfflineEditsRef.current = false;
+              setLastSyncedAt(new Date().toISOString());
+              setError(null);
+            } else {
+              const errData = (await res.json().catch(() => ({}))) as { error?: string };
+              if (res.status === 401 || res.status === 403) {
+                setError(errData.error ?? 'Anda tidak memiliki izin mengedit papan.');
+                break;
+              }
+              if (role === 'teacher') {
+                hasPendingOfflineEditsRef.current = true;
+              }
+            }
+          } catch {
+            if (role === 'teacher') {
+              hasPendingOfflineEditsRef.current = true;
+            }
+            break;
+          }
+        }
+      } finally {
+        patchInFlightRef.current = false;
+      }
+    },
+    [sessionId, role]
   );
 
   // Hydrate initial session state from REST API (or localStorage snapshot when teacher is offline)
@@ -263,6 +349,16 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
     };
 
     const handleOnline = () => {
+      if (activeTransport === 'firebase') {
+        setConnectionStatus('reconnecting');
+        setReconnectNonce((n) => n + 1);
+        if (role === 'teacher' && hasPendingOfflineEditsRef.current) {
+          void flushBoardPatch(latestElementsRef.current);
+        }
+        void refreshSession();
+        return;
+      }
+
       const socket = socketRef.current;
       if (socket && !socket.connected) {
         setConnectionStatus('reconnecting');
@@ -278,11 +374,149 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, []);
+  }, [activeTransport, role, flushBoardPatch, refreshSession]);
 
-  // Socket.IO realtime connection lifecycle
+  // Firebase RTDB REST Streaming (EventSource SSE) subscription (with automatic fallback to Socket.IO)
   useEffect(() => {
-    if (!enabled || !sessionId || typeof window === 'undefined') {
+    if (
+      !enabled ||
+      !sessionId ||
+      typeof window === 'undefined' ||
+      activeTransport !== 'firebase'
+    ) {
+      return;
+    }
+
+    lastWheelUpdatedAtRef.current = new Date().toISOString();
+    setConnectionStatus(navigator.onLine ? 'connecting' : 'offline');
+
+    const applyChannelUpdate = (channel: string, rawEnvelope: unknown) => {
+      switch (channel) {
+        case 'board': {
+          const boardEnv = parseChannelEnvelope<
+            Parameters<ServerToClientEvents['board_state']>[0]
+          >(rawEnvelope);
+          if (
+            boardEnv &&
+            boardEnv.payload?.sessionId === sessionId &&
+            boardEnv.updatedAt > lastBoardUpdatedAtRef.current
+          ) {
+            lastBoardUpdatedAtRef.current = boardEnv.updatedAt;
+            const incoming = Array.isArray(boardEnv.payload.elements)
+              ? boardEnv.payload.elements
+              : [];
+
+            if (role === 'teacher') {
+              if (
+                !hasPendingOfflineEditsRef.current &&
+                !patchInFlightRef.current &&
+                !queuedElementsRef.current
+              ) {
+                const localDrafts = latestElementsRef.current.filter((el) => el.isDraft);
+                const incomingIds = new Set(incoming.map((el) => el.id));
+                const merged = [
+                  ...incoming,
+                  ...localDrafts.filter((d) => !incomingIds.has(d.id)),
+                ];
+                latestElementsRef.current = merged;
+                setElements(merged);
+                persistLocalIfTeacher(merged);
+                setLastSyncedAt(boardEnv.payload.updatedAt || boardEnv.updatedAt);
+              }
+            } else {
+              const studentSafe = incoming.filter((el) => !el.isDraft);
+              latestElementsRef.current = studentSafe;
+              setElements(studentSafe);
+              setLastSyncedAt(boardEnv.payload.updatedAt || boardEnv.updatedAt);
+            }
+          }
+          break;
+        }
+        case 'attendance': {
+          const attEnv = parseChannelEnvelope<
+            Parameters<ServerToClientEvents['attendance_state']>[0]
+          >(rawEnvelope);
+          if (
+            attEnv &&
+            attEnv.payload?.sessionId === sessionId &&
+            Array.isArray(attEnv.payload.attendance)
+          ) {
+            setAttendance(attEnv.payload.attendance);
+          }
+          break;
+        }
+        case 'activeQuiz': {
+          const quizEnv = parseChannelEnvelope<QuizUpdatePayload>(rawEnvelope);
+          if (quizEnv && quizEnv.payload?.sessionId === sessionId) {
+            setActiveQuiz(quizEnv.payload.quiz ? quizEnv.payload : null);
+          }
+          break;
+        }
+        case 'editAccess': {
+          const editEnv = parseChannelEnvelope<
+            Parameters<ServerToClientEvents['edit_access_state']>[0]
+          >(rawEnvelope);
+          if (editEnv && editEnv.payload?.sessionId === sessionId) {
+            setEditLockStudentId(editEnv.payload.editLockStudentId ?? null);
+            setEditRequests(
+              Array.isArray(editEnv.payload.editRequests) ? editEnv.payload.editRequests : []
+            );
+          }
+          break;
+        }
+        case 'wheelResult': {
+          const wheelEnv = parseChannelEnvelope<WheelResultPayload>(rawEnvelope);
+          if (
+            wheelEnv &&
+            wheelEnv.payload?.sessionId === sessionId &&
+            wheelEnv.updatedAt > lastWheelUpdatedAtRef.current
+          ) {
+            lastWheelUpdatedAtRef.current = wheelEnv.updatedAt;
+            setWheelResult(wheelEnv.payload);
+          }
+          break;
+        }
+      }
+    };
+
+    return subscribeToFirebaseSessionStream(sessionId, {
+      onConnected: () => {
+        setConnectionStatus('connected');
+        setError(null);
+        if (role === 'teacher' && hasPendingOfflineEditsRef.current) {
+          void flushBoardPatch(latestElementsRef.current);
+        }
+      },
+      onDisconnected: (isOffline) => {
+        setConnectionStatus(isOffline ? 'offline' : 'reconnecting');
+      },
+      onChannelUpdate: applyChannelUpdate,
+      onPermissionDeniedOrClosed: (reason) => {
+        console.warn(
+          '[NoLa Firebase] RTDB subscription failed, falling back to Socket.IO:',
+          reason
+        );
+        setActiveTransport('socketio');
+      },
+    });
+  }, [
+    enabled,
+    sessionId,
+    activeTransport,
+    reconnectNonce,
+    role,
+    persistLocalIfTeacher,
+    flushBoardPatch,
+  ]);
+
+  // Socket.IO realtime connection lifecycle (used when Firebase RTDB is disabled or unavailable)
+  useEffect(() => {
+    if (
+      !enabled ||
+      !sessionId ||
+      typeof window === 'undefined' ||
+      activeTransport !== 'socketio'
+    ) {
       return;
     }
 
@@ -419,7 +653,16 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [enabled, sessionId, classCode, role, studentId, nickname, persistLocalIfTeacher]);
+  }, [
+    enabled,
+    sessionId,
+    classCode,
+    role,
+    studentId,
+    nickname,
+    activeTransport,
+    persistLocalIfTeacher,
+  ]);
 
   // Emitters with resilient HTTP fallback & offline local persistence
   const syncBoard = useCallback(
@@ -431,7 +674,7 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       if (!sessionId) return;
 
       const socket = socketRef.current;
-      if (socket?.connected) {
+      if (activeTransport === 'socketio' && socket?.connected) {
         hasPendingOfflineEditsRef.current = false;
         socket.emit('board_update', {
           sessionId,
@@ -447,33 +690,18 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
         hasPendingOfflineEditsRef.current = true;
       }
 
-      // If browser is online but socket is momentarily reconnecting, persist via REST PATCH
       if (typeof navigator === 'undefined' || navigator.onLine) {
-        void fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ boardElements: nextElements }),
-        })
-          .then((res) => {
-            if (res.ok) {
-              hasPendingOfflineEditsRef.current = false;
-              setLastSyncedAt(new Date().toISOString());
-            }
-          })
-          .catch(() => {
-            // Keep optimistic local board state when offline
-          });
+        void flushBoardPatch(nextElements);
       }
     },
-    [sessionId, role, resolvedActorId, persistLocalIfTeacher]
+    [sessionId, role, activeTransport, persistLocalIfTeacher, flushBoardPatch]
   );
 
   const toggleAttendance = useCallback(
     (targetStudentId: string, status: AttendanceStatus) => {
       if (!sessionId) return;
       const socket = socketRef.current;
-      if (socket?.connected) {
+      if (activeTransport === 'socketio' && socket?.connected) {
         socket.emit('attendance_update', {
           sessionId,
           studentId: targetStudentId,
@@ -481,6 +709,10 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
         });
         return;
       }
+
+      setAttendance((prev) =>
+        prev.map((a) => (a.studentId === targetStudentId ? { ...a, status } : a))
+      );
 
       void fetch(`/api/sessions/${encodeURIComponent(sessionId)}/attendance`, {
         method: 'PATCH',
@@ -496,7 +728,7 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
         })
         .catch(() => {});
     },
-    [sessionId]
+    [sessionId, activeTransport]
   );
 
   const broadcastWheel = useCallback(
@@ -504,11 +736,11 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       if (!sessionId) return;
       setWheelResult({ sessionId, result });
       const socket = socketRef.current;
-      if (socket?.connected) {
+      if (activeTransport === 'socketio' && socket?.connected) {
         socket.emit('wheel_result', { sessionId, result });
       }
     },
-    [sessionId]
+    [sessionId, activeTransport]
   );
 
   const broadcastQuiz = useCallback(
@@ -516,42 +748,132 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
       if (!sessionId) return;
       setActiveQuiz(quiz ? { sessionId, quiz, stats: stats ?? null } : null);
       const socket = socketRef.current;
-      if (socket?.connected) {
+      if (activeTransport === 'socketio' && socket?.connected) {
         socket.emit('quiz_update', { sessionId, quiz, stats: stats ?? null });
       }
     },
-    [sessionId]
+    [sessionId, activeTransport]
   );
 
   const requestEditAccess = useCallback(() => {
     if (!sessionId || !studentId) return;
-    socketRef.current?.emit('edit_access_request', {
-      sessionId,
-      studentId,
-      nickname: nickname || 'Siswa',
-    });
-  }, [sessionId, studentId, nickname]);
+    const socket = socketRef.current;
+    if (activeTransport === 'socketio' && socket?.connected) {
+      socket.emit('edit_access_request', {
+        sessionId,
+        studentId,
+        nickname: nickname || 'Siswa',
+      });
+      return;
+    }
+
+    void fetch(`/api/sessions/${encodeURIComponent(sessionId)}/edit-access`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ action: 'request' }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            editLockStudentId?: string | null;
+            editRequests?: EditAccessRequest[];
+          } | null
+        ) => {
+          if (!data) return;
+          if ('editLockStudentId' in data) {
+            setEditLockStudentId(data.editLockStudentId ?? null);
+          }
+          if (Array.isArray(data.editRequests)) {
+            setEditRequests(data.editRequests);
+          }
+        }
+      )
+      .catch(() => {});
+  }, [sessionId, studentId, nickname, activeTransport]);
 
   const grantEditAccess = useCallback(
     (targetStudentId: string) => {
       if (!sessionId) return;
-      socketRef.current?.emit('edit_access_grant', {
-        sessionId,
-        studentId: targetStudentId,
-      });
+      const socket = socketRef.current;
+      if (activeTransport === 'socketio' && socket?.connected) {
+        socket.emit('edit_access_grant', {
+          sessionId,
+          studentId: targetStudentId,
+        });
+        return;
+      }
+
+      void fetch(`/api/sessions/${encodeURIComponent(sessionId)}/edit-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'grant', studentId: targetStudentId }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then(
+          (
+            data: {
+              editLockStudentId?: string | null;
+              editRequests?: EditAccessRequest[];
+            } | null
+          ) => {
+            if (!data) return;
+            if ('editLockStudentId' in data) {
+              setEditLockStudentId(data.editLockStudentId ?? null);
+            }
+            if (Array.isArray(data.editRequests)) {
+              setEditRequests(data.editRequests);
+            }
+          }
+        )
+        .catch(() => {});
     },
-    [sessionId]
+    [sessionId, activeTransport]
   );
 
   const revokeEditAccess = useCallback(
     (targetStudentId?: string) => {
       if (!sessionId) return;
-      socketRef.current?.emit('edit_access_revoke', {
-        sessionId,
-        studentId: targetStudentId,
-      });
+      const socket = socketRef.current;
+      if (activeTransport === 'socketio' && socket?.connected) {
+        socket.emit('edit_access_revoke', {
+          sessionId,
+          studentId: targetStudentId,
+        });
+        return;
+      }
+
+      void fetch(`/api/sessions/${encodeURIComponent(sessionId)}/edit-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'revoke',
+          ...(targetStudentId ? { studentId: targetStudentId } : {}),
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then(
+          (
+            data: {
+              editLockStudentId?: string | null;
+              editRequests?: EditAccessRequest[];
+            } | null
+          ) => {
+            if (!data) return;
+            if ('editLockStudentId' in data) {
+              setEditLockStudentId(data.editLockStudentId ?? null);
+            }
+            if (Array.isArray(data.editRequests)) {
+              setEditRequests(data.editRequests);
+            }
+          }
+        )
+        .catch(() => {});
     },
-    [sessionId]
+    [sessionId, activeTransport]
   );
 
   const clearWheelResult = useCallback(() => {
@@ -559,18 +881,29 @@ export function useLiveSession(options: UseLiveSessionOptions): UseLiveSessionRe
   }, []);
 
   const reconnectNow = useCallback(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setConnectionStatus('offline');
+      return;
+    }
+
+    if (activeTransport === 'firebase') {
+      setConnectionStatus('reconnecting');
+      setReconnectNonce((n) => n + 1);
+      if (role === 'teacher' && hasPendingOfflineEditsRef.current) {
+        void flushBoardPatch(latestElementsRef.current);
+      }
+      void refreshSession();
+      return;
+    }
+
     const socket = socketRef.current;
     if (!socket) {
       void refreshSession();
       return;
     }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setConnectionStatus('offline');
-      return;
-    }
     setConnectionStatus('reconnecting');
     socket.connect();
-  }, [refreshSession]);
+  }, [activeTransport, role, flushBoardPatch, refreshSession]);
 
   return {
     connectionStatus,
