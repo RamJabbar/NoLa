@@ -17,6 +17,7 @@ import type { DictionaryEntry, LanguageCode } from '@/types';
 
 interface DisplayDictionaryEntry extends DictionaryEntry {
   isCustom?: boolean;
+  alternatives?: string[];
 }
 
 interface RawCustomApiEntry {
@@ -185,16 +186,17 @@ export default function DictionaryPage() {
     fetch('/data/langle.json')
       .then((response) => {
         if (!response.ok) throw new Error('Dictionary unavailable');
-        return response.json() as Promise<Array<[LanguageCode, string, string, string, string]>>;
+        return response.json() as Promise<Array<[LanguageCode, string, string, string, string, string[]]>>;
       })
       .then((rows) => {
         if (!active) return;
         setAdditionalStatus('ready');
-        setAdditionalEntries(rows.map(([language, word, partOfSpeech, meaning, otherTranslation], index) => ({
+        setAdditionalEntries(rows.map(([language, word, partOfSpeech, meaning, otherTranslation, alternatives], index) => ({
           id: `langle-${index}`,
           word,
           language,
           partOfSpeech,
+          alternatives,
           translations: { id: meaning, en: language === 'en' ? word : otherTranslation, de: language === 'de' ? word : otherTranslation },
           definition: { id: '', en: '', de: '' },
           example: { sentence: '', translations: { id: '', en: '', de: '' } },
@@ -234,6 +236,7 @@ export default function DictionaryPage() {
         entry.definition.id,
         entry.definition.en,
         entry.definition.de,
+        ...(entry.alternatives ?? []),
       ]
         .join(' ')
         .normalize('NFC')
@@ -548,6 +551,14 @@ export default function DictionaryPage() {
                       </dd>
                     </div>
                   </dl>
+
+                  {Boolean(entry.alternatives?.length) && (
+                    <div className="mt-3 text-sm text-[var(--nola-ink-secondary)]">
+                      <p className="font-semibold">{lang === 'de' ? 'Weitere mögliche Bedeutungen' : lang === 'en' ? 'Other possible meanings' : 'Kemungkinan arti lain'}</p>
+                      <p>{lang === 'de' ? 'Diese Bedeutungen können sich auf andere Wortsinne beziehen.' : lang === 'en' ? 'These may refer to other senses of the word.' : 'Arti berikut bisa merujuk pada makna kata yang berbeda.'}</p>
+                      <ul className="mt-1 list-disc pl-5">{entry.alternatives?.map((alternative) => <li key={alternative}>{alternative}</li>)}</ul>
+                    </div>
+                  )}
 
                   {/* Definition */}
                   {defText && (
