@@ -30,12 +30,21 @@ export default function HomePage() {
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeNode, setActiveNode] = useState<'water' | 'evap' | 'cond' | 'precip'>('water');
+  const [boardTab, setBoardTab] = useState<'vocab' | 'sentence' | 'compare'>('vocab');
   const [quizChoice, setQuizChoice] = useState<string>('Evaporasi');
   const [flippedLang, setFlippedLang] = useState<Record<string, boolean>>({});
   const chartRef = useRef<HTMLDivElement>(null);
   const sectionNavRef = useRef<HTMLDivElement>(null);
   const langNavRef = useRef<HTMLDivElement>(null);
   const [chartVisible, setChartVisible] = useState(false);
+
+  const HERO_NODES = {
+    water: { en: 'Water Cycle', de: 'Wasserkreislauf' },
+    evap: { en: 'Evaporation', de: 'Verdunstung' },
+    cond: { en: 'Condensation', de: 'Kondensation' },
+    precip: { en: 'Precipitation', de: 'Niederschlag' },
+  } as const;
 
   const sectionPill = useSlidingIndicator(sectionNavRef, activeSection, [lang]);
   const langPill = useSlidingIndicator(langNavRef, lang);
@@ -139,7 +148,7 @@ export default function HomePage() {
   ];
 
   return (
-    <div id="top" className="nola-page-enter min-h-dvh text-[#0B1A33]">
+    <div id="top" className="nola-page-enter min-h-dvh overflow-x-clip text-[#0B1A33]">
       {/* 1. DEDICATED LANDING NAVBAR (Intro links + Language + 1 Single Core App CTA) */}
       <header
         className={`no-print pointer-events-none sticky z-40 px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 ${
@@ -300,29 +309,56 @@ export default function HomePage() {
       <main>
         {/* 2. HERO */}
         <section className="mx-auto max-w-6xl px-4 pb-14 pt-10 sm:px-8 sm:pt-14 lg:pb-20 lg:pt-16">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+          <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_1fr]">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4A5568] shadow-xs">
+              <div
+                style={{ '--nola-delay': '0ms' } as CSSProperties}
+                className="nola-hero-stagger inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4A5568] shadow-xs"
+              >
                 <span className="h-2 w-2 rounded-full bg-[#FF6B1A]" />
                 {copy.badge}
               </div>
 
               <h1 className="mt-6 font-sans text-5xl font-black leading-[0.98] tracking-tight sm:text-6xl lg:text-[4.5rem]">
-                <span className="block text-[#0B1A33]">Bicara.</span>
-                <span className="block text-[#FF6B1A]">Speak.</span>
-                <span className="block text-[#165DFC]">Sprich.</span>
+                <span
+                  style={{ '--nola-delay': '60ms' } as CSSProperties}
+                  className="nola-hero-stagger block text-[#0B1A33]"
+                >
+                  Bicara.
+                </span>
+                <span
+                  style={{ '--nola-delay': '130ms' } as CSSProperties}
+                  className="nola-hero-stagger block text-[#FF6B1A]"
+                >
+                  Speak.
+                </span>
+                <span
+                  style={{ '--nola-delay': '200ms' } as CSSProperties}
+                  className="nola-hero-stagger block text-[#165DFC]"
+                >
+                  Sprich.
+                </span>
               </h1>
 
-              <p className="mt-4 font-serif text-2xl italic text-[#0B1A33]/90 sm:text-3xl">
+              <p
+                style={{ '--nola-delay': '260ms' } as CSSProperties}
+                className="nola-hero-stagger mt-4 font-serif text-2xl italic text-[#0B1A33]/90 sm:text-3xl"
+              >
                 {copy.heroAccent}
               </p>
 
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-[#4A5568] sm:text-lg">
+              <p
+                style={{ '--nola-delay': '320ms' } as CSSProperties}
+                className="nola-hero-stagger mt-4 max-w-lg text-base leading-relaxed text-[#4A5568] sm:text-lg"
+              >
                 {m.landing.heroSubtitle}
               </p>
 
               {/* Single Primary Action to Core App + Quiet Section Anchor */}
-              <div className="mt-8 flex flex-wrap items-center gap-5">
+              <div
+                style={{ '--nola-delay': '380ms' } as CSSProperties}
+                className="nola-hero-stagger mt-8 flex flex-wrap items-center gap-5"
+              >
                 <Link
                   href="/app"
                   className="nola-btn-primary group !px-8 !py-4 !text-base"
@@ -338,18 +374,36 @@ export default function HomePage() {
                 </a>
               </div>
 
-              <p className="mt-5 text-xs font-medium text-[#64748B]">{copy.microNote}</p>
+              <p
+                style={{ '--nola-delay': '430ms' } as CSSProperties}
+                className="nola-hero-stagger mt-5 text-xs font-medium text-[#64748B]"
+              >
+                {copy.microNote}
+              </p>
             </div>
 
-            {/* Hero Visual Showcase */}
+            {/* Hero Visual Showcase — Zero Overlap, Fully Interactive */}
             <div className="relative mx-auto w-full max-w-[540px]">
-              <div className="relative rounded-[2rem] bg-[#165DFC] p-6 pb-8 pt-10 text-white shadow-[0_24px_60px_rgba(22,93,252,0.28)]">
-                <div className="nola-float absolute -right-4 -top-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-lg">
-                  <Sparkles className="h-7 w-7" />
+              <div className="relative overflow-hidden rounded-[2rem] bg-[#165DFC] p-5 text-white shadow-[0_24px_60px_rgba(22,93,252,0.28)] sm:p-6">
+                {/* Ambient floating glow orb inside stage */}
+                <div
+                  aria-hidden="true"
+                  className="nola-float-slow pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FF6B1A]/25 blur-2xl"
+                />
+
+                {/* Stage Top Header + Floating Sparkles Icon safely inside bounds */}
+                <div className="relative z-10 mb-3 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-blue-50 backdrop-blur-xs">
+                    <Sparkles className="h-3.5 w-3.5 text-[#FFD1B3]" />
+                    Klik node atau kuis untuk simulasi
+                  </span>
+                  <span className="nola-float flex h-10 w-10 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-md">
+                    <Sparkles className="h-5 w-5" />
+                  </span>
                 </div>
 
-                {/* Board Mock */}
-                <div className="rounded-2xl bg-white p-4 text-[#0B1A33] shadow-xl">
+                {/* Interactive Board Mock */}
+                <div className="relative z-10 rounded-2xl bg-white p-4 text-[#0B1A33] shadow-xl">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-full bg-[#FF6B1A]" />
@@ -368,63 +422,121 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  <div className="relative mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F8FAFC] p-4">
-                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold shadow-2xs transition-transform duration-200 hover:-translate-y-0.5">
-                      <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#165DFC]" />
-                      Evaporation
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold shadow-2xs transition-transform duration-200 hover:-translate-y-0.5">
-                      <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#FF6B1A]" />
-                      Condensation
-                    </div>
-                    <div className="col-span-2 mx-auto rounded-xl bg-[#0B1A33] px-5 py-2.5 text-sm font-bold text-white shadow-sm">
-                      Water Cycle
-                    </div>
-                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-[#165DFC]">
-                      <span className="rounded bg-[#165DFC] px-1 py-0.5 text-[9px] text-white">
-                        DE
-                      </span>
-                      Wasserkreislauf
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold shadow-2xs transition-transform duration-200 hover:-translate-y-0.5">
-                      <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                      Precipitation
-                    </div>
-                  </div>
-                </div>
-
-                {/* Overlapping Interactive Phone Mock */}
-                <div className="mt-4 ml-auto w-56 rounded-2xl border-4 border-[#0B1A33] bg-white p-3.5 text-[#0B1A33] shadow-2xl transition-transform duration-300 hover:-translate-y-1 sm:-mt-10 sm:mr-2">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
-                    <span>KUIS · 2/5</span>
-                    <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[#FF6B1A]">
-                      0:18
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs font-bold leading-snug">
-                    Proses air berubah menjadi uap disebut…
-                  </p>
-                  <div className="mt-2.5 space-y-1.5 text-[11px] font-semibold">
-                    {['Evaporasi', 'Kondensasi', 'Presipitasi'].map((option) => {
-                      const selected = quizChoice === option;
+                  <div className="mt-3.5 grid grid-cols-2 gap-2.5 rounded-xl bg-[#F8FAFC] p-3.5">
+                    {(
+                      [
+                        { id: 'evap', label: 'Evaporation', dot: 'bg-[#165DFC]' },
+                        { id: 'cond', label: 'Condensation', dot: 'bg-[#FF6B1A]' },
+                      ] as const
+                    ).map((node) => {
+                      const active = activeNode === node.id;
                       return (
                         <button
-                          key={option}
+                          key={node.id}
                           type="button"
-                          onClick={() => setQuizChoice(option)}
-                          className={`w-full rounded-lg border px-2.5 py-1.5 text-left transition-all duration-150 ${
-                            selected
-                              ? 'border-[#165DFC] bg-blue-50 text-[#165DFC] shadow-2xs'
-                              : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                          onClick={() => setActiveNode(node.id)}
+                          className={`flex items-center rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 ${
+                            active
+                              ? 'border-[#165DFC] bg-blue-50 text-[#165DFC] shadow-xs -translate-y-0.5'
+                              : 'border-slate-200 bg-white text-[#0B1A33] hover:-translate-y-0.5 hover:border-slate-300'
                           }`}
                         >
-                          {option}
+                          <span className={`mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${node.dot}`} />
+                          <span className="truncate">{node.label}</span>
                         </button>
                       );
                     })}
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveNode('water')}
+                      className={`col-span-2 mx-auto rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 ${
+                        activeNode === 'water'
+                          ? 'bg-[#0B1A33] ring-4 ring-[#165DFC]/20'
+                          : 'bg-[#0B1A33]/90 hover:bg-[#0B1A33]'
+                      }`}
+                    >
+                      Water Cycle
+                    </button>
+
+                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-[#165DFC] transition-all duration-200">
+                      <span className="rounded bg-[#165DFC] px-1 py-0.5 text-[9px] text-white">
+                        DE
+                      </span>
+                      <span className="truncate">{HERO_NODES[activeNode].de}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveNode('precip')}
+                      className={`flex items-center rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 ${
+                        activeNode === 'precip'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-xs -translate-y-0.5'
+                          : 'border-slate-200 bg-white text-[#0B1A33] hover:-translate-y-0.5 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                      <span className="truncate">Precipitation</span>
+                    </button>
                   </div>
-                  <div className="mt-3 rounded-full bg-[#FF6B1A] py-1.5 text-center text-[11px] font-bold text-white">
-                    {quizChoice === 'Evaporasi' ? 'Jawaban dipilih ✓' : 'Kirim jawaban'}
+                </div>
+
+                {/* Bottom Row inside Stage: Live Translation Summary + Interactive Phone Quiz (Zero Overlap!) */}
+                <div className="relative z-10 mt-4 grid gap-3 sm:grid-cols-[1fr_220px] sm:items-stretch">
+                  <div className="flex flex-col justify-between rounded-2xl bg-white/12 p-4 text-white ring-1 ring-white/20 backdrop-blur-xs">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                        <Mic className="h-3.5 w-3.5 text-[#FFD1B3]" />
+                        Terjemahan Langsung
+                      </span>
+                      <p className="mt-2 text-base font-extrabold leading-snug text-white">
+                        {HERO_NODES[activeNode].en}
+                      </p>
+                      <p className="mt-0.5 font-serif text-lg italic text-[#FFD1B3]">
+                        → {HERO_NODES[activeNode].de}
+                      </p>
+                    </div>
+                    <p className="mt-3 text-[11px] leading-relaxed text-blue-100/90">
+                      Tersinkronisasi otomatis ke perangkat siswa &lt; 1 detik.
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border-4 border-[#0B1A33] bg-white p-3.5 text-[#0B1A33] shadow-2xl transition-transform duration-300 hover:-translate-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                      <span>KUIS · 2/5</span>
+                      <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[#FF6B1A]">
+                        0:18
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs font-bold leading-snug">
+                      Proses air berubah menjadi uap disebut…
+                    </p>
+                    <div className="mt-2.5 space-y-1.5 text-[11px] font-semibold">
+                      {['Evaporasi', 'Kondensasi', 'Presipitasi'].map((option) => {
+                        const selected = quizChoice === option;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => setQuizChoice(option)}
+                            className={`w-full rounded-lg border px-2.5 py-1.5 text-left transition-all duration-150 ${
+                              selected
+                                ? 'border-[#165DFC] bg-blue-50 text-[#165DFC] shadow-2xs'
+                                : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div
+                      className={`mt-3 rounded-full py-1.5 text-center text-[11px] font-bold text-white transition-colors ${
+                        quizChoice === 'Evaporasi' ? 'bg-emerald-600' : 'bg-[#FF6B1A]'
+                      }`}
+                    >
+                      {quizChoice === 'Evaporasi' ? 'Tepat! +100 poin ✓' : 'Coba pilih Evaporasi'}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -582,32 +694,96 @@ export default function HomePage() {
 
                 <div className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
                   <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-[#165DFC]">
-                        {m.landing.boardExample}
-                      </span>
+                    {/* Interactive Board Mode Tabs */}
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5">
+                        {(
+                          [
+                            { id: 'vocab', label: 'Kartu Kosakata' },
+                            { id: 'sentence', label: 'Bedah Kalimat' },
+                            { id: 'compare', label: 'Perbandingan' },
+                          ] as const
+                        ).map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setBoardTab(tab.id)}
+                            className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                              boardTab === tab.id
+                                ? 'bg-[#0B1A33] text-white'
+                                : 'text-slate-500 hover:text-[#0B1A33]'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
                         <Volume2 className="h-3.5 w-3.5" /> TTS Aktif
                       </span>
                     </div>
-                    <p lang="de" className="mt-3 font-sans text-2xl font-extrabold text-[#0B1A33]">
-                      Heute lerne ich <span className="text-[#FF6B1A]">Deutsch.</span>
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">{m.landing.boardTranslation}</p>
-                    <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-200 pt-3 text-xs">
-                      <div>
-                        <span className="text-slate-400">{m.landing.boardArticle}: </span>
-                        <strong lang="de" className="font-sans text-sm font-extrabold text-[#0B1A33]">
-                          die
-                        </strong>
+
+                    {boardTab === 'vocab' && (
+                      <div key="vocab" className="nola-page-enter">
+                        <p lang="de" className="font-sans text-2xl font-extrabold text-[#0B1A33]">
+                          Heute lerne ich <span className="text-[#FF6B1A]">Deutsch.</span>
+                        </p>
+                        <p className="mt-1 text-sm text-slate-600">{m.landing.boardTranslation}</p>
+                        <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-200 pt-3 text-xs">
+                          <div>
+                            <span className="text-slate-400">{m.landing.boardArticle}: </span>
+                            <strong lang="de" className="font-sans text-sm font-extrabold text-[#0B1A33]">
+                              die
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-400">{m.landing.boardWord}: </span>
+                            <strong lang="de" className="font-sans text-sm font-extrabold text-[#0B1A33]">
+                              Sprache
+                            </strong>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-slate-400">{m.landing.boardWord}: </span>
-                        <strong lang="de" className="font-sans text-sm font-extrabold text-[#0B1A33]">
-                          Sprache
-                        </strong>
+                    )}
+
+                    {boardTab === 'sentence' && (
+                      <div key="sentence" className="nola-page-enter space-y-3">
+                        <div className="flex flex-wrap gap-2 text-sm font-bold">
+                          <span className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-900">
+                            <span className="mr-1 text-[10px] text-blue-600">S</span> Adik
+                          </span>
+                          <span className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-orange-900">
+                            <span className="mr-1 text-[10px] text-orange-600">P</span> membaca
+                          </span>
+                          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-900">
+                            <span className="mr-1 text-[10px] text-emerald-600">O</span> buku
+                          </span>
+                          <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-700">
+                            <span className="mr-1 text-[10px] text-slate-400">K</span> di perpustakaan
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          Pola SPOK otomatis ditandai warna sesuai peran tata bahasa.
+                        </p>
                       </div>
-                    </div>
+                    )}
+
+                    {boardTab === 'compare' && (
+                      <div key="compare" className="nola-page-enter grid gap-2.5 sm:grid-cols-2">
+                        <div className="rounded-xl border border-slate-200 bg-white p-3">
+                          <span className="text-[10px] font-bold uppercase text-[#FF6B1A]">ID</span>
+                          <p className="mt-1 text-sm font-bold text-[#0B1A33]">
+                            Saya belajar bahasa setiap hari.
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+                          <span className="text-[10px] font-bold uppercase text-[#165DFC]">DE (V2)</span>
+                          <p lang="de" className="mt-1 text-sm font-bold text-[#0B1A33]">
+                            Jeden Tag <span className="text-[#165DFC]">lerne</span> ich Sprachen.
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -846,7 +1022,7 @@ export default function HomePage() {
                   return (
                     <div
                       key={card.key}
-                      className="nola-flip-scene min-h-[285px] cursor-pointer"
+                      className="nola-flip-scene h-full cursor-pointer"
                       onClick={() =>
                         setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }))
                       }
@@ -861,10 +1037,10 @@ export default function HomePage() {
                       aria-label={`${card.badge} — ${card.title}`}
                     >
                       <div
-                        className="nola-flip-card min-h-[285px]"
+                        className="nola-flip-card"
                         data-flipped={isFlipped ? 'true' : 'false'}
                       >
-                        <div className="nola-flip-face absolute inset-0 flex flex-col rounded-2xl bg-white p-6 text-[#0B1A33] shadow-lg">
+                        <div className="nola-flip-face flex flex-col rounded-2xl bg-white p-6 text-[#0B1A33] shadow-lg">
                           <div className="flex items-center justify-between gap-2">
                             <span
                               className={`rounded-full px-3 py-1 text-xs font-bold ${card.badgeClass}`}
@@ -877,7 +1053,7 @@ export default function HomePage() {
                             </span>
                           </div>
                           <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
-                          <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
+                          <p className="mt-1.5 mb-5 text-sm leading-relaxed text-[#4A5568]">
                             {card.desc}
                           </p>
                           <div className="mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white">
@@ -885,7 +1061,7 @@ export default function HomePage() {
                           </div>
                         </div>
 
-                        <div className="nola-flip-face nola-flip-back absolute inset-0 flex flex-col justify-between rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white shadow-xl">
+                        <div className="nola-flip-face nola-flip-back flex flex-col justify-between gap-4 rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white shadow-xl">
                           <div>
                             <div className="flex items-center justify-between gap-2">
                               <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
@@ -987,22 +1163,29 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
-              <div className="mt-5 flex h-28 items-end gap-2 rounded-xl bg-[#F8FAFC] p-4">
+              <div className="mt-5 flex h-32 items-end gap-2 rounded-xl bg-[#F8FAFC] px-4 pb-3 pt-6">
                 {[48, 62, 58, 76, 72, 84, 88].map((h, idx) => (
                   <div
                     key={idx}
-                    data-visible={chartVisible ? 'true' : 'false'}
-                    style={
-                      {
-                        height: `${h}%`,
-                        '--nola-delay': `${300 + idx * 75}ms`,
-                      } as CSSProperties
-                    }
-                    title={`Minggu ${idx + 1}: ${h}%`}
-                    className={`nola-bar-rise flex-1 rounded-t-md hover:opacity-85 ${
-                      idx === 6 ? 'bg-[#FF6B1A]' : 'bg-[#165DFC]'
-                    }`}
-                  />
+                    className="group relative flex h-full flex-1 items-end"
+                  >
+                    <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-[#0B1A33] px-1.5 py-0.5 text-[10px] font-bold text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                      {h}%
+                    </span>
+                    <div
+                      data-visible={chartVisible ? 'true' : 'false'}
+                      style={
+                        {
+                          height: `${h}%`,
+                          '--nola-delay': `${300 + idx * 75}ms`,
+                        } as CSSProperties
+                      }
+                      title={`Minggu ${idx + 1}: ${h}%`}
+                      className={`nola-bar-rise w-full rounded-t-md transition-opacity group-hover:opacity-85 ${
+                        idx === 6 ? 'bg-[#FF6B1A]' : 'bg-[#165DFC]'
+                      }`}
+                    />
+                  </div>
                 ))}
               </div>
             </div>
