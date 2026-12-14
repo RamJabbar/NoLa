@@ -50,8 +50,16 @@ export function Navbar() {
   const isXLarge = fontScale === 'xlarge';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [auth, setAuth] = useState<AuthMeResponse>({ teacher: null, student: null });
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const fetchAuth = useCallback(async () => {
     try {
@@ -138,8 +146,18 @@ export function Navbar() {
             : 'Langsung ke konten utama'}
       </a>
 
-      <header className="no-print pointer-events-none sticky top-4 z-40 px-4 sm:px-8">
-        <div className="pointer-events-auto mx-auto flex min-h-[66px] max-w-7xl items-center justify-between gap-2 rounded-full border border-[#E7DFD3] bg-white/95 px-4 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md sm:px-6">
+      <header
+        className={`no-print pointer-events-none sticky z-40 px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 ${
+          scrolled ? 'top-2.5' : 'top-4'
+        }`}
+      >
+        <div
+          className={`pointer-events-auto mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full border px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-6 ${
+            scrolled
+              ? 'min-h-[60px] border-[#D5CBBF] bg-white/98 py-2 shadow-[0_14px_38px_rgba(11,26,51,0.12)] backdrop-blur-lg'
+              : 'min-h-[66px] border-[#E7DFD3] bg-white/95 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md'
+          }`}
+        >
           {/* Brand Logo (Top-Left) */}
           <Link
             href="/"
@@ -286,7 +304,7 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div
             id="mobile-nav-menu"
-            className={`pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl ${isXLarge ? '2xl:hidden' : 'lg:hidden'}`}
+            className={`nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl ${isXLarge ? '2xl:hidden' : 'lg:hidden'}`}
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
               {navLinks.map(({ href, label, icon: Icon }) => {

@@ -3,8 +3,8 @@
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useI18n } from '@/components/I18nProvider';
+import { PageTransition } from '@/components/MotionPrimitives';
 import { Navbar } from '@/components/Navbar';
-
 import { NolaLogo } from '@/components/NolaLogo';
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col bg-[#FBF6EE] text-[#0B1A33]">
       <Navbar />
       <main id="main-content" className="min-w-0 flex-1">
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
       <footer className="no-print mt-10 bg-[#0B1A33] text-white">
         <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-sm text-slate-300 sm:px-6">
