@@ -33,6 +33,8 @@
   --nola-radius-sm: 0.75rem;
   --nola-radius-md: 1rem;
   --nola-radius-lg: 1.5rem;
+  --nola-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --nola-spring-soft: cubic-bezier(0.34, 1.38, 0.64, 1);
 
   --nola-font-sans: var(--font-plus-jakarta), 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --nola-font-serif: var(--font-instrument-serif), 'Instrument Serif', Georgia, 'Iowan Old Style', serif;
@@ -108,6 +110,15 @@
     cursor: pointer;
   }
 
+  /* Tactile springy press & hover lift on buttons and CTA links (overridable by Tailwind utilities) */
+  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a.inline-flex, a.flex):not(.absolute):not(.fixed):not([class*="translate-"]):not([class*="scale-"]):not(.transition-none):not(.no-nola-motion):not(.nola-flip-card):not(.nola-flip-scene):hover {
+    transform: translate3d(0, -1.5px, 0);
+  }
+
+  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a.inline-flex, a.flex):not(.absolute):not(.fixed):not([class*="translate-"]):not([class*="scale-"]):not(.transition-none):not(.no-nola-motion):not(.nola-flip-card):not(.nola-flip-scene):active {
+    transform: translate3d(0, 1.5px, 0) scale(0.97);
+  }
+
   /* Prevent iOS/Android mobile auto-zoom on form focus while keeping rem scaling */
   input,
   textarea,
@@ -124,6 +135,14 @@
       box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
       background-color 180ms ease;
   }
+}
+
+/* Smooth GPU-accelerated spring transitions for all interactive buttons & button-links */
+:where(button, [role="button"], a.inline-flex, a.flex):not(.transition-none):not(.no-nola-motion):not(.nola-flip-card):not(.nola-flip-scene) {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity, filter;
+  transition-duration: 240ms;
+  transition-timing-function: var(--nola-spring);
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Skip navigation link for keyboard & screen-reader users */
@@ -168,65 +187,72 @@
   background-size: 1.375rem 1.375rem;
 }
 
-/* Elevated card surface */
+/* Elevated card surface (Tactile Neo-Cartoon depth) */
 .nola-card {
   background-color: var(--nola-surface);
-  border: 1px solid var(--nola-border);
+  border: 2px solid var(--nola-border);
   border-radius: var(--nola-radius-lg);
-  box-shadow: 0 8px 30px rgba(11, 26, 51, 0.05);
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+  box-shadow: 0 5px 0 rgba(11, 26, 51, 0.07), 0 12px 28px rgba(11, 26, 51, 0.05);
+  transition: transform 260ms var(--nola-spring),
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms ease;
 }
 
 .nola-card-interactive {
   background-color: var(--nola-surface);
-  border: 1px solid var(--nola-border);
+  border: 2px solid var(--nola-border);
   border-radius: var(--nola-radius-lg);
-  box-shadow: 0 8px 30px rgba(11, 26, 51, 0.05);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+  box-shadow: 0 6px 0 rgba(11, 26, 51, 0.08), 0 12px 24px rgba(11, 26, 51, 0.05);
+  transition: transform 280ms var(--nola-spring),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms ease;
 }
 
 .nola-card-interactive:hover {
-  transform: translateY(-3px);
-  border-color: rgba(22, 93, 252, 0.35);
-  box-shadow: 0 18px 40px rgba(11, 26, 51, 0.1);
+  transform: translate3d(0, -4px, 0) scale(1.006);
+  border-color: var(--nola-accent);
+  box-shadow: 0 9px 0 rgba(22, 93, 252, 0.2), 0 20px 38px rgba(11, 26, 51, 0.1);
 }
 
 .nola-card-interactive:active {
-  transform: translateY(-1px) scale(0.992);
+  transform: translate3d(0, 2px, 0) scale(0.99);
+  box-shadow: 0 2px 0 rgba(22, 93, 252, 0.24), 0 6px 14px rgba(11, 26, 51, 0.08);
 }
 
-/* Primary action button (Vibrant NoLa Orange Pill) */
+/* Primary action button (Vibrant Tactile Kartunis Orange Pill) */
 .nola-btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0.625rem 1.375rem;
-  background-color: var(--nola-primary);
+  padding: 0.625rem 1.45rem;
+  background: linear-gradient(180deg, #FF7D33 0%, #FF6B1A 55%, #F25807 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 107, 26, 0.25);
-  font-weight: 700;
+  border: 2px solid var(--nola-ink);
+  font-weight: 800;
   font-size: 0.9375rem;
   border-radius: 9999px;
-  box-shadow: 0 6px 18px rgba(255, 107, 26, 0.22);
-  transition: background-color 180ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    0 4px 0 var(--nola-ink),
+    0 10px 22px rgba(255, 107, 26, 0.22);
+  transition: filter 180ms ease,
+    transform 240ms var(--nola-spring),
+    box-shadow 220ms var(--nola-spring);
 }
 
 .nola-btn-primary:hover:not(:disabled) {
-  background-color: var(--nola-primary-hover);
-  transform: translateY(-1.5px);
-  box-shadow: 0 12px 26px rgba(234, 88, 12, 0.3);
+  filter: brightness(1.04);
+  transform: translate3d(0, -2.5px, 0) scale(1.02);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6.5px 0 var(--nola-ink),
+    0 16px 30px rgba(255, 107, 26, 0.3);
 }
 
 .nola-btn-primary:active:not(:disabled) {
-  transform: translateY(0.5px) scale(0.985);
+  transform: translate3d(0, 3px, 0) scale(0.975);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 1px 0 var(--nola-ink);
 }
 
 .nola-btn-primary:disabled {
@@ -234,34 +260,40 @@
   cursor: not-allowed;
 }
 
-/* Navy contrast accent button */
+/* Navy contrast accent button (Tactile Kartunis Pill) */
 .nola-btn-accent {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0.625rem 1.375rem;
-  background-color: var(--nola-ink);
+  padding: 0.625rem 1.45rem;
+  background: linear-gradient(180deg, #16305B 0%, #0B1A33 100%);
   color: #ffffff;
-  border: 1px solid rgba(11, 26, 51, 0.25);
-  font-weight: 700;
+  border: 2px solid #061020;
+  font-weight: 800;
   font-size: 0.9375rem;
   border-radius: 9999px;
-  box-shadow: 0 6px 18px rgba(11, 26, 51, 0.16);
-  transition: background-color 180ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2),
+    0 4px 0 #040B16,
+    0 10px 22px rgba(11, 26, 51, 0.16);
+  transition: background 180ms ease,
+    transform 240ms var(--nola-spring),
+    box-shadow 220ms var(--nola-spring);
 }
 
 .nola-btn-accent:hover:not(:disabled) {
-  background-color: #162D54;
-  transform: translateY(-1.5px);
-  box-shadow: 0 12px 26px rgba(11, 26, 51, 0.24);
+  background: linear-gradient(180deg, #1E3E73 0%, #0F2344 100%);
+  transform: translate3d(0, -2.5px, 0) scale(1.02);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25),
+    0 6.5px 0 #040B16,
+    0 16px 30px rgba(11, 26, 51, 0.24);
 }
 
 .nola-btn-accent:active:not(:disabled) {
-  transform: translateY(0.5px) scale(0.985);
+  transform: translate3d(0, 3px, 0) scale(0.975);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 0 #040B16;
 }
 
 .nola-btn-accent:disabled {
@@ -269,37 +301,43 @@
   cursor: not-allowed;
 }
 
-/* Secondary outline pill button */
+/* Secondary outline pill button (Crisp Tactile Kartunis Pill) */
 .nola-btn-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0.625rem 1.375rem;
+  padding: 0.625rem 1.45rem;
   background-color: var(--nola-surface);
   color: var(--nola-ink);
-  border: 1.5px solid var(--nola-border-strong);
-  font-weight: 700;
+  border: 2px solid var(--nola-ink);
+  font-weight: 800;
   font-size: 0.9375rem;
   border-radius: 9999px;
+  box-shadow: inset 0 -2px 0 rgba(11, 26, 51, 0.04),
+    0 4px 0 var(--nola-ink),
+    0 6px 16px rgba(11, 26, 51, 0.07);
   transition: background-color 180ms ease,
     border-color 180ms ease,
     color 180ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 240ms var(--nola-spring),
+    box-shadow 220ms var(--nola-spring);
 }
 
 .nola-btn-secondary:hover:not(:disabled) {
   background-color: var(--nola-accent-soft);
   border-color: var(--nola-accent);
   color: var(--nola-accent);
-  transform: translateY(-1.5px);
-  box-shadow: 0 8px 20px rgba(22, 93, 252, 0.12);
+  transform: translate3d(0, -2.5px, 0) scale(1.02);
+  box-shadow: inset 0 -2px 0 rgba(22, 93, 252, 0.08),
+    0 6.5px 0 var(--nola-accent),
+    0 14px 26px rgba(22, 93, 252, 0.16);
 }
 
 .nola-btn-secondary:active:not(:disabled) {
-  transform: translateY(0.5px) scale(0.985);
+  transform: translate3d(0, 3px, 0) scale(0.975);
+  box-shadow: 0 1px 0 var(--nola-accent);
 }
 
 /* =========================================================
@@ -411,9 +449,37 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* 3D Card Flip utilities (CSS Grid stacked — zero overlap or clipping) */
-.nola-flip-scene {
-  perspective: 1200px;
+/* 3D Mouse-Depth + Flip Cards (CSS Grid stacked — zero overlap or clipping) */
+.nola-flip-scene,
+.nola-tilt-scene {
+  perspective: 950px;
+}
+
+.nola-tilt-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, 0, 0);
+  transition: transform 500ms var(--nola-spring-soft);
+}
+
+.nola-flip-scene[data-tilting="true"] .nola-tilt-layer,
+.nola-tilt-scene[data-tilting="true"] .nola-tilt-layer {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale3d(1.022, 1.022, 1.022);
+  transition: transform 95ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.nola-tilt-surface {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: box-shadow 180ms ease, border-color 200ms ease;
+}
+
+.nola-tilt-scene[data-tilting="true"] .nola-tilt-surface {
+  box-shadow: calc(var(--px, 0px) * -1.35) calc(18px - var(--py, 0px) * 1.35) 34px rgba(11, 26, 51, 0.18),
+    0 6px 0 rgba(11, 26, 51, 0.08);
 }
 
 .nola-flip-card {
@@ -423,22 +489,66 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 640ms var(--nola-spring-soft);
 }
 
-.nola-flip-scene:hover .nola-flip-card,
 .nola-flip-card[data-flipped="true"] {
   transform: rotateY(180deg);
 }
 
 .nola-flip-face {
+  position: relative;
   grid-area: 1 / 1;
+  transform-style: preserve-3d;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  box-shadow: calc(var(--px, 0px) * -1.4) calc(16px - var(--py, 0px) * 1.4) 36px rgba(4, 11, 24, 0.34);
+  transition: box-shadow 160ms ease;
 }
 
 .nola-flip-back {
   transform: rotateY(180deg);
+}
+
+.nola-depth-sm {
+  transform: translateZ(16px);
+}
+
+.nola-depth-md {
+  transform: translateZ(26px);
+}
+
+.nola-depth-lg {
+  transform: translateZ(38px);
+}
+
+.nola-tilt-glare {
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.55),
+    rgba(22, 93, 252, 0.08) 45%,
+    transparent 75%
+  );
+  transition: opacity 220ms ease;
+}
+
+.nola-tilt-glare-dark {
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.18),
+    rgba(255, 107, 26, 0.09) 45%,
+    transparent 75%
+  );
+  transition: opacity 220ms ease;
+}
+
+.nola-flip-scene[data-tilting="true"] .nola-tilt-glare,
+.nola-flip-scene[data-tilting="true"] .nola-tilt-glare-dark,
+.nola-tilt-scene[data-tilting="true"] .nola-tilt-glare,
+.nola-tilt-scene[data-tilting="true"] .nola-tilt-glare-dark {
+  opacity: 1;
 }
 
 /* Staggered chart bar rise */
@@ -470,15 +580,16 @@
   white-space: nowrap;
   border-radius: 9999px;
   background-color: #0B1A33;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
   color: #ffffff;
-  padding: 0.3rem 0.65rem;
+  padding: 0.32rem 0.72rem;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
-  box-shadow: 0 8px 20px rgba(11, 26, 51, 0.22);
+  box-shadow: 0 4px 0 rgba(11, 26, 51, 0.25), 0 10px 22px rgba(11, 26, 51, 0.22);
   opacity: 0;
-  transform: translate3d(-50%, 4px, 0) scale(0.96);
-  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(-50%, 6px, 0) scale(0.92);
+  transition: opacity 160ms ease, transform 220ms var(--nola-spring);
 }
 
 .nola-tip-wrap:hover > .nola-tip,

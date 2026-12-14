@@ -441,6 +441,7 @@ export default function TeacherClassStudioPage() {
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Undo / Redo history stacks
   const [undoStack, setUndoStack] = useState<BoardElement[][]>([]);
@@ -459,6 +460,26 @@ export default function TeacherClassStudioPage() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   const fetchClassDetails = useCallback(async () => {
     if (!classId) return;
@@ -1334,7 +1355,7 @@ export default function TeacherClassStudioPage() {
                 </span>
               </span>
 
-              <div className="relative">
+              <div ref={exportMenuRef} className="relative">
                 <span className="nola-tip-wrap">
                   <button
                     type="button"

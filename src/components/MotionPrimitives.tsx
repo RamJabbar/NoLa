@@ -70,7 +70,7 @@ export function ScrollReveal({
           }
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -36px 0px' }
+      { threshold: 0.02, rootMargin: '0px 0px 40px 0px' }
     );
 
     observer.observe(el);
@@ -95,39 +95,108 @@ export function ScrollReveal({
  * Measures the active item inside a horizontal nav/segmented container
  * and returns GPU-friendly left offset & width for a smooth sliding pill.
  */
+const SLIDE_PILL_TRANSITION =
+  'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease';
+const FADE_PILL_TRANSITION = 'opacity 180ms ease';
+
 export function useSlidingIndicator(
   containerRef: RefObject<HTMLElement | null>,
   activeKey: string | number | null | undefined,
   remeasureDeps: unknown[] = []
 ) {
-  const [rect, setRect] = useState<{ left: number; width: number; ready: boolean }>({
+  const [rect, setRect] = useState<{
+    left: number;
+    width: number;
+    ready: boolean;
+    slide: boolean;
+  }>({
     left: 0,
     width: 0,
     ready: false,
+    slide: false,
   });
+  const armRafRef = useRef<number | null>(null);
+  const wasReadyRef = useRef(false);
+
+  const cancelArm = useCallback(() => {
+    if (armRafRef.current !== null) {
+      cancelAnimationFrame(armRafRef.current);
+      armRafRef.current = null;
+    }
+  }, []);
 
   const measure = useCallback(() => {
     const container = containerRef.current;
     if (!container || activeKey === null || activeKey === undefined || activeKey === -1) {
-      setRect((prev) => (prev.width === 0 && !prev.ready ? prev : { left: 0, width: 0, ready: false }));
+      cancelArm();
+      wasReadyRef.current = false;
+      setRect((prev) =>
+        !prev.ready && !prev.slide ? prev : { left: prev.left, width: prev.width, ready: false, slide: false }
+      );
       return;
     }
     const target = container.querySelector<HTMLElement>(
       `[data-slide-key="${CSS.escape(String(activeKey))}"]`
     );
     if (!target || target.offsetWidth === 0) {
-      setRect((prev) => (prev.width === 0 ? prev : { left: 0, width: 0, ready: false }));
+      cancelArm();
+      wasReadyRef.current = false;
+      setRect((prev) =>
+        !prev.ready && !prev.slide ? prev : { left: prev.left, width: prev.width, ready: false, slide: false }
+      );
       return;
     }
-    setRect({
-      left: target.offsetLeft,
-      width: target.offsetWidth,
-      ready: true,
+    const nextLeft = target.offsetLeft;
+    const nextWidth = target.offsetWidth;
+    const wasReady = wasReadyRef.current;
+    wasReadyRef.current = true;
+
+    if (!wasReady) {
+      setRect({
+        left: nextLeft,
+        width: nextWidth,
+        ready: true,
+        slide: false,
+      });
+      if (typeof requestAnimationFrame !== 'undefined') {
+        cancelArm();
+        armRafRef.current = requestAnimationFrame(() => {
+          armRafRef.current = requestAnimationFrame(() => {
+            armRafRef.current = null;
+            if (wasReadyRef.current) {
+              setRect((prev) => (prev.ready && !prev.slide ? { ...prev, slide: true } : prev));
+            }
+          });
+        });
+      }
+      return;
+    }
+
+    setRect((prev) => {
+      if (prev.ready && prev.left === nextLeft && prev.width === nextWidth && prev.slide) {
+        return prev;
+      }
+      return {
+        left: nextLeft,
+        width: nextWidth,
+        ready: true,
+        slide: true,
+      };
     });
-  }, [activeKey, containerRef]);
+  }, [activeKey, cancelArm, containerRef]);
 
   useLayoutEffect(() => {
     measure();
+    let active = true;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) measure();
+      });
+    }
+    return () => {
+      active = false;
+      cancelArm();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, ...remeasureDeps]);
 
@@ -143,5 +212,8 @@ export function useSlidingIndicator(
     };
   }, [containerRef, measure]);
 
-  return rect;
+  return {
+    ...rect,
+    transition: rect.slide ? SLIDE_PILL_TRANSITION : FADE_PILL_TRANSITION,
+  };
 }

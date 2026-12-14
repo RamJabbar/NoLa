@@ -193,11 +193,12 @@ export function Navbar() {
             <div ref={navContainerRef} className="relative flex items-center gap-0.5">
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs"
                 style={{
                   width: navPill.width,
                   transform: `translate3d(${navPill.left}px, 0, 0)`,
                   opacity: navPill.ready ? 1 : 0,
+                  transition: navPill.transition,
                 }}
               />
               {navLinks.map(({ href, label, icon: Icon }) => {
@@ -232,11 +233,12 @@ export function Navbar() {
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs"
                 style={{
                   width: langPill.width,
                   transform: `translate3d(${langPill.left}px, 0, 0)`,
                   opacity: langPill.ready ? 1 : 0,
+                  transition: langPill.transition,
                 }}
               />
               {SUPPORTED_LANGUAGES.map((item) => {
@@ -269,11 +271,12 @@ export function Navbar() {
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs"
                 style={{
                   width: fontPill.width,
                   transform: `translate3d(${fontPill.left}px, 0, 0)`,
                   opacity: fontPill.ready ? 1 : 0,
+                  transition: fontPill.transition,
                 }}
               />
               {FONT_SCALE_OPTIONS.map((opt) => {

@@ -82,29 +82,38 @@ export async function runBoardAgent(prompt: string, lang: LanguageCode, board: B
       apiKey: key, vertexai: false, useInteractionsApi: false, retryOptions: { attempts: 1 } }),
     instruction: instructions,
     generateContentConfig: { maxOutputTokens: 3072 },
-    tools: [
-      new FunctionTool({
-        name: 'inspect_board', description: 'Recent published card titles and short text excerpts.',
-        parameters: z.object({ limit: z.number().int().min(1).max(12) }),
-        execute: ({ limit }) => ({ cards: board.filter(c => !c.isDraft).slice(-limit).map(c => ({
-          type: c.type, title: c.title, excerpt: sanitizeText(c.content.text, 160),
-        })) }),
-      }),
-      new FunctionTool({
-        name: 'propose', description: 'Validate and lay out all new cards and illustrations together.',
-        parameters: proposal,
-        execute: input => {
-          deadline.throwIfAborted();
-          if (result) return { accepted: false };
-          try {
-            result = compile(proposal.parse(input), board, lang);
-            return { accepted: true };
-          } catch (error) {
-            return { accepted: false, reason: error instanceof Error ? error.message.slice(0, 180) : 'Invalid plan' };
-          }
-        },
-      }),
-    ],
+    tools: (() => {
+      type AdkToolParams = NonNullable<ConstructorParameters<typeof FunctionTool>[0]['parameters']>;
+      const inspectBoardParams = z.object({ limit: z.number().int().min(1).max(12) });
+      return [
+        new FunctionTool({
+          name: 'inspect_board', description: 'Recent published card titles and short text excerpts.',
+          parameters: inspectBoardParams as unknown as AdkToolParams,
+          execute: (input: unknown) => {
+            const { limit } = inspectBoardParams.parse(input);
+            return {
+              cards: board.filter(c => !c.isDraft).slice(-limit).map(c => ({
+                type: c.type, title: c.title, excerpt: sanitizeText(c.content.text, 160),
+              })),
+            };
+          },
+        }),
+        new FunctionTool({
+          name: 'propose', description: 'Validate and lay out all new cards and illustrations together.',
+          parameters: proposal as unknown as AdkToolParams,
+          execute: (input: unknown) => {
+            deadline.throwIfAborted();
+            if (result) return { accepted: false };
+            try {
+              result = compile(proposal.parse(input), board, lang);
+              return { accepted: true };
+            } catch (error) {
+              return { accepted: false, reason: error instanceof Error ? error.message.slice(0, 180) : 'Invalid plan' };
+            }
+          },
+        }),
+      ];
+    })(),
   });
   const appName = 'nola';
   const userId = 'teacher';

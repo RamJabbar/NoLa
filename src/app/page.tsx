@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -37,6 +44,8 @@ export default function HomePage() {
   const chartRef = useRef<HTMLDivElement>(null);
   const sectionNavRef = useRef<HTMLDivElement>(null);
   const langNavRef = useRef<HTMLDivElement>(null);
+  const scrollLockUntilRef = useRef(0);
+  const lockedSectionRef = useRef<string | null>(null);
   const [chartVisible, setChartVisible] = useState(false);
 
   const HERO_NODES = {
@@ -49,28 +58,145 @@ export default function HomePage() {
   const sectionPill = useSlidingIndicator(sectionNavRef, activeSection, [lang]);
   const langPill = useSlidingIndicator(langNavRef, lang);
 
+  const handleSectionNavClick = (
+    e: ReactMouseEvent<HTMLAnchorElement>,
+    href: string,
+    closeMobile = false
+  ) => {
+    if (!href.startsWith('#')) return;
+    e.preventDefault();
+    if (closeMobile) setMobileMenuOpen(false);
+
+    if (href === '#top') {
+      lockedSectionRef.current = null;
+      scrollLockUntilRef.current = Date.now() + 900;
+      setActiveSection(null);
+      window.history.replaceState(null, '', '#top');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const targetEl = document.getElementById(href.slice(1));
+    if (!targetEl) return;
+
+    lockedSectionRef.current = href;
+    scrollLockUntilRef.current = Date.now() + 1100;
+    setActiveSection(href);
+
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const top = Math.min(
+      maxScroll,
+      Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - 96)
+    );
+    window.history.replaceState(null, '', href);
+    window.scrollTo({ top, behavior: 'smooth' });
+  };
+
+  const handleCardPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const nx = Math.max(-1, Math.min(1, (x / rect.width) * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, (y / rect.height) * 2 - 1));
+    const power = Number(el.dataset.tiltPower || '11');
+    el.style.setProperty('--rx', `${(-ny * power).toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${(nx * power * 1.18).toFixed(2)}deg`);
+    el.style.setProperty('--px', `${(nx * 10).toFixed(2)}px`);
+    el.style.setProperty('--py', `${(ny * 10).toFixed(2)}px`);
+    el.style.setProperty('--mx', `${((x / rect.width) * 100).toFixed(1)}%`);
+    el.style.setProperty('--my', `${((y / rect.height) * 100).toFixed(1)}%`);
+    el.dataset.tilting = 'true';
+  };
+
+  const handleCardPointerLeave = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--px', '0px');
+    el.style.setProperty('--py', '0px');
+    el.dataset.tilting = 'false';
+  };
+
   useEffect(() => {
     const ids = ['cara-kerja', 'papan', 'fitur', 'bahasa', 'progres'];
-    const onScroll = () => {
+    let rafId: number | null = null;
+
+    const evaluateScroll = () => {
+      rafId = null;
       setScrolled(window.scrollY > 12);
-      if (window.scrollY < 260) {
-        setActiveSection(null);
+
+      if (Date.now() < scrollLockUntilRef.current) {
+        const locked = lockedSectionRef.current;
+        setActiveSection((prev) => (prev === locked ? prev : locked));
         return;
       }
+
+      lockedSectionRef.current = null;
+      if (window.scrollY < 200) {
+        setActiveSection((prev) => (prev === null ? prev : null));
+        return;
+      }
+
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;
+      if (atBottom) {
+        setActiveSection((prev) => (prev === '#progres' ? prev : '#progres'));
+        return;
+      }
+
+      const triggerY = Math.min(240, window.innerHeight * 0.36);
       let current: string | null = null;
       for (const id of ids) {
         const el = document.getElementById(id);
         if (!el) continue;
-        const top = el.getBoundingClientRect().top;
-        if (top <= 200) {
+        if (el.getBoundingClientRect().top <= triggerY) {
           current = `#${id}`;
         }
       }
-      setActiveSection(current);
+      setActiveSection((prev) => (prev === current ? prev : current));
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+
+    const scheduleEvaluate = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(evaluateScroll);
+    };
+
+    const releaseClickLock = () => {
+      if (scrollLockUntilRef.current !== 0) {
+        scrollLockUntilRef.current = 0;
+        lockedSectionRef.current = null;
+      }
+    };
+
+    const onKeyScroll = (e: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
+        releaseClickLock();
+      }
+    };
+
+    const onScrollEnd = () => {
+      releaseClickLock();
+      evaluateScroll();
+    };
+
+    evaluateScroll();
+    window.addEventListener('scroll', scheduleEvaluate, { passive: true });
+    window.addEventListener('wheel', releaseClickLock, { passive: true });
+    window.addEventListener('touchstart', releaseClickLock, { passive: true });
+    window.addEventListener('keydown', onKeyScroll);
+    window.addEventListener('scrollend', onScrollEnd);
+
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleEvaluate);
+      window.removeEventListener('wheel', releaseClickLock);
+      window.removeEventListener('touchstart', releaseClickLock);
+      window.removeEventListener('keydown', onKeyScroll);
+      window.removeEventListener('scrollend', onScrollEnd);
+    };
   }, []);
 
   useEffect(() => {
@@ -162,9 +288,13 @@ export default function HomePage() {
               : 'min-h-[66px] border-[#E7DFD3] bg-white/95 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md'
           }`}
         >
-          <Link href="#top" className="shrink-0">
+          <a
+            href="#top"
+            onClick={(e) => handleSectionNavClick(e, '#top')}
+            className="shrink-0"
+          >
             <NolaLogo />
-          </Link>
+          </a>
 
           <nav
             aria-label="Navigasi Landing Page"
@@ -173,11 +303,12 @@ export default function HomePage() {
             <div ref={sectionNavRef} className="relative flex items-center gap-1">
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs"
                 style={{
                   width: sectionPill.width,
                   transform: `translate3d(${sectionPill.left}px, 0, 0)`,
                   opacity: sectionPill.ready ? 1 : 0,
+                  transition: sectionPill.transition,
                 }}
               />
               {sectionLinks.map((item) => {
@@ -187,7 +318,7 @@ export default function HomePage() {
                     key={item.href}
                     href={item.href}
                     data-slide-key={item.href}
-                    onClick={() => setActiveSection(item.href)}
+                    onClick={(e) => handleSectionNavClick(e, item.href)}
                     className={`relative z-10 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200 ${
                       active ? 'text-white' : 'text-[#4A5568] hover:text-[#0B1A33]'
                     }`}
@@ -209,11 +340,12 @@ export default function HomePage() {
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs"
                 style={{
                   width: langPill.width,
                   transform: `translate3d(${langPill.left}px, 0, 0)`,
                   opacity: langPill.ready ? 1 : 0,
+                  transition: langPill.transition,
                 }}
               />
               {SUPPORTED_LANGUAGES.map(({ code, nativeLabel }) => {
@@ -267,7 +399,7 @@ export default function HomePage() {
                 <a
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => handleSectionNavClick(e, item.href, true)}
                   className="rounded-xl border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-2.5 text-[#0B1A33]"
                 >
                   {item.label}
@@ -368,6 +500,7 @@ export default function HomePage() {
                 </Link>
                 <a
                   href="#cara-kerja"
+                  onClick={(e) => handleSectionNavClick(e, '#cara-kerja')}
                   className="text-sm font-semibold text-[#4A5568] underline decoration-[#D5CBBF] underline-offset-4 transition-colors hover:text-[#0B1A33] hover:decoration-[#0B1A33]"
                 >
                   {copy.seeHow}
@@ -647,17 +780,33 @@ export default function HomePage() {
                 delay: 240,
               },
             ].map(({ icon: Icon, title, desc, iconColor, bgHover, delay }) => (
-              <ScrollReveal key={title} delay={delay}>
-                <div className="nola-card-interactive group h-full p-6">
-                  <div
-                    className={`flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors ${bgHover}`}
-                  >
-                    <Icon
-                      className={`h-9 w-9 ${iconColor} transition-transform duration-200 group-hover:scale-110`}
-                    />
+              <ScrollReveal key={title} delay={delay} className="h-full">
+                <div
+                  className="nola-tilt-scene h-full"
+                  onPointerMove={handleCardPointerMove}
+                  onPointerLeave={handleCardPointerLeave}
+                >
+                  <div className="nola-tilt-layer">
+                    <div className="nola-tilt-surface nola-card group flex h-full flex-col p-6 hover:border-[#165DFC]/45">
+                      <div
+                        aria-hidden="true"
+                        className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-[var(--nola-radius-lg)]"
+                      />
+                      <div
+                        className={`nola-depth-lg flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors ${bgHover}`}
+                      >
+                        <Icon
+                          className={`h-9 w-9 ${iconColor} transition-transform duration-200 group-hover:scale-110`}
+                        />
+                      </div>
+                      <h3 className="nola-depth-md mt-5 text-lg font-bold text-[#0B1A33]">
+                        {title}
+                      </h3>
+                      <p className="nola-depth-sm mt-1.5 text-sm leading-relaxed text-[#4A5568]">
+                        {desc}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="mt-5 text-lg font-bold text-[#0B1A33]">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">{desc}</p>
                 </div>
               </ScrollReveal>
             ))}
@@ -824,53 +973,127 @@ export default function HomePage() {
           </ScrollReveal>
 
           <div className="mt-10 grid gap-5 lg:grid-cols-6">
-            <div className="nola-card-interactive p-6 lg:col-span-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#165DFC]">
-                <Mic className="h-4 w-4" /> {m.landing.featureWhiteboardTitle}
-              </span>
-              <h3 className="mt-2 text-xl font-bold">Perintah suara &amp; edit instan</h3>
-              <p className="mt-1.5 text-sm text-[#4A5568]">{m.landing.featureWhiteboardDesc}</p>
+            <div
+              className="nola-tilt-scene h-full lg:col-span-3"
+              data-tilt-power="8"
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
+            >
+              <div className="nola-tilt-layer">
+                <div className="nola-tilt-surface nola-card flex h-full flex-col p-6 hover:border-[#165DFC]/45">
+                  <div
+                    aria-hidden="true"
+                    className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-[var(--nola-radius-lg)]"
+                  />
+                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#165DFC]">
+                    <Mic className="h-4 w-4" /> {m.landing.featureWhiteboardTitle}
+                  </span>
+                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                    Perintah suara &amp; edit instan
+                  </h3>
+                  <p className="nola-depth-sm mt-1.5 text-sm text-[#4A5568]">
+                    {m.landing.featureWhiteboardDesc}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="rounded-3xl bg-[#165DFC] p-6 text-white shadow-md lg:col-span-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-blue-200">
-                <Users className="h-4 w-4" /> {m.landing.featureSyncTitle}
-              </span>
-              <h3 className="mt-2 text-xl font-bold">Pilih siswa &amp; bagi kelompok adil</h3>
-              <p className="mt-1.5 text-sm text-blue-100">{m.landing.featureSyncDesc}</p>
+            <div
+              className="nola-tilt-scene h-full lg:col-span-3"
+              data-tilt-power="8"
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
+            >
+              <div className="nola-tilt-layer">
+                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl bg-[#165DFC] p-6 text-white shadow-md">
+                  <div
+                    aria-hidden="true"
+                    className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
+                  />
+                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-blue-200">
+                    <Users className="h-4 w-4" /> {m.landing.featureSyncTitle}
+                  </span>
+                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                    Pilih siswa &amp; bagi kelompok adil
+                  </h3>
+                  <p className="nola-depth-sm mt-1.5 text-sm text-blue-100">
+                    {m.landing.featureSyncDesc}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="rounded-3xl bg-[#FF6B1A] p-6 text-white shadow-md lg:col-span-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-orange-100">
-                <Layers className="h-4 w-4" /> Kuis Papan Live
-              </span>
-              <h3 className="mt-2 text-xl font-bold">Kuis instan dari isi papan</h3>
-              <p className="mt-1.5 text-sm text-orange-50">
-                Pilihan ganda &amp; isian rumpang, anti-duplikat jawaban, dan ringkasan persentase
-                benar.
-              </p>
+            <div
+              className="nola-tilt-scene h-full lg:col-span-2"
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
+            >
+              <div className="nola-tilt-layer">
+                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl bg-[#FF6B1A] p-6 text-white shadow-md">
+                  <div
+                    aria-hidden="true"
+                    className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
+                  />
+                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-orange-100">
+                    <Layers className="h-4 w-4" /> Kuis Papan Live
+                  </span>
+                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                    Kuis instan dari isi papan
+                  </h3>
+                  <p className="nola-depth-sm mt-1.5 text-sm text-orange-50">
+                    Pilihan ganda &amp; isian rumpang, anti-duplikat jawaban, dan ringkasan
+                    persentase benar.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="rounded-3xl bg-[#0B1A33] p-6 text-white shadow-md lg:col-span-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-slate-300">
-                <BookOpen className="h-4 w-4" /> {m.nav.mading}
-              </span>
-              <h3 className="mt-2 text-xl font-bold">Arsip materi baca-saja</h3>
-              <p className="mt-1.5 text-sm text-slate-300">
-                Guru mempublikasikan materi terbaik ke mading digital agar siswa dapat mengulang
-                kapan saja.
-              </p>
+            <div
+              className="nola-tilt-scene h-full lg:col-span-2"
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
+            >
+              <div className="nola-tilt-layer">
+                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl bg-[#0B1A33] p-6 text-white shadow-md">
+                  <div
+                    aria-hidden="true"
+                    className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
+                  />
+                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-slate-300">
+                    <BookOpen className="h-4 w-4" /> {m.nav.mading}
+                  </span>
+                  <h3 className="nola-depth-md mt-2 text-xl font-bold">Arsip materi baca-saja</h3>
+                  <p className="nola-depth-sm mt-1.5 text-sm text-slate-300">
+                    Guru mempublikasikan materi terbaik ke mading digital agar siswa dapat
+                    mengulang kapan saja.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="nola-card-interactive p-6 lg:col-span-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#FF6B1A]">
-                <Volume2 className="h-4 w-4" /> {m.nav.speaking}
-              </span>
-              <h3 className="mt-2 text-xl font-bold">Koreksi per kata tanpa skor aksen</h3>
-              <p className="mt-1.5 text-sm text-[#4A5568]">
-                Umpan balik jujur (benar, salah, terlewat) untuk ID, EN, dan DE tanpa menyimpan
-                rekaman audio.
-              </p>
+            <div
+              className="nola-tilt-scene h-full lg:col-span-2"
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
+            >
+              <div className="nola-tilt-layer">
+                <div className="nola-tilt-surface nola-card flex h-full flex-col p-6 hover:border-[#165DFC]/45">
+                  <div
+                    aria-hidden="true"
+                    className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-[var(--nola-radius-lg)]"
+                  />
+                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#FF6B1A]">
+                    <Volume2 className="h-4 w-4" /> {m.nav.speaking}
+                  </span>
+                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                    Koreksi per kata tanpa skor aksen
+                  </h3>
+                  <p className="nola-depth-sm mt-1.5 text-sm text-[#4A5568]">
+                    Umpan balik jujur (benar, salah, terlewat) untuk ID, EN, dan DE tanpa
+                    menyimpan rekaman audio.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -888,56 +1111,82 @@ export default function HomePage() {
           </ScrollReveal>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <ScrollReveal delay={0}>
-              <div className="flex h-full flex-col justify-between rounded-3xl bg-[#165DFC] p-8 text-white shadow-lg">
-                <div>
-                  <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
-                    MODE KELAS (LIVE)
-                  </span>
-                  <h3 className="mt-4 text-2xl font-extrabold">
-                    Sinkronisasi papan &amp; interaksi langsung
-                  </h3>
-                  <ul className="mt-4 space-y-2.5 text-sm text-blue-100">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                      Papan suara real-time &amp; izin edit terkendali (1 siswa)
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                      Presensi QR tanpa email &amp; roda putar
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                      Kuis live &amp; terjemahan langsung di papan
-                    </li>
-                  </ul>
+            <ScrollReveal delay={0} className="h-full">
+              <div
+                className="nola-tilt-scene h-full"
+                data-tilt-power="7"
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={handleCardPointerLeave}
+              >
+                <div className="nola-tilt-layer">
+                  <div className="nola-tilt-surface flex h-full flex-col justify-between rounded-3xl bg-[#165DFC] p-8 text-white shadow-lg">
+                    <div
+                      aria-hidden="true"
+                      className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
+                    />
+                    <div>
+                      <span className="nola-depth-lg inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+                        MODE KELAS (LIVE)
+                      </span>
+                      <h3 className="nola-depth-md mt-4 text-2xl font-extrabold">
+                        Sinkronisasi papan &amp; interaksi langsung
+                      </h3>
+                      <ul className="nola-depth-sm mt-4 space-y-2.5 text-sm text-blue-100">
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                          Papan suara real-time &amp; izin edit terkendali (1 siswa)
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                          Presensi QR tanpa email &amp; roda putar
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                          Kuis live &amp; terjemahan langsung di papan
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
                 </div>
               </div>
             </ScrollReveal>
 
-            <ScrollReveal delay={100}>
-              <div className="flex h-full flex-col justify-between rounded-3xl bg-[#FF6B1A] p-8 text-white shadow-lg">
-                <div>
-                  <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
-                    MODE MANDIRI
-                  </span>
-                  <h3 className="mt-4 text-2xl font-extrabold">
-                    Belajar mandiri dengan challenge &amp; kamus
-                  </h3>
-                  <ul className="mt-4 space-y-2.5 text-sm text-orange-50">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                      Challenge pilihan ganda, isian rumpang, dan soal berbicara
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                      {m.landing.featureDictionaryDesc}
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                      Poin &amp; level pribadi siswa yang aman
-                    </li>
-                  </ul>
+            <ScrollReveal delay={100} className="h-full">
+              <div
+                className="nola-tilt-scene h-full"
+                data-tilt-power="7"
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={handleCardPointerLeave}
+              >
+                <div className="nola-tilt-layer">
+                  <div className="nola-tilt-surface flex h-full flex-col justify-between rounded-3xl bg-[#FF6B1A] p-8 text-white shadow-lg">
+                    <div
+                      aria-hidden="true"
+                      className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
+                    />
+                    <div>
+                      <span className="nola-depth-lg inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+                        MODE MANDIRI
+                      </span>
+                      <h3 className="nola-depth-md mt-4 text-2xl font-extrabold">
+                        Belajar mandiri dengan challenge &amp; kamus
+                      </h3>
+                      <ul className="nola-depth-sm mt-4 space-y-2.5 text-sm text-orange-50">
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                          Challenge pilihan ganda, isian rumpang, dan soal berbicara
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                          {m.landing.featureDictionaryDesc}
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                          Poin &amp; level pribadi siswa yang aman
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
                 </div>
               </div>
             </ScrollReveal>
@@ -1022,7 +1271,9 @@ export default function HomePage() {
                   return (
                     <div
                       key={card.key}
-                      className="nola-flip-scene h-full cursor-pointer"
+                      className="nola-flip-scene h-full cursor-pointer select-none"
+                      onPointerMove={handleCardPointerMove}
+                      onPointerLeave={handleCardPointerLeave}
                       onClick={() =>
                         setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }))
                       }
@@ -1036,62 +1287,72 @@ export default function HomePage() {
                       }}
                       aria-label={`${card.badge} — ${card.title}`}
                     >
-                      <div
-                        className="nola-flip-card"
-                        data-flipped={isFlipped ? 'true' : 'false'}
-                      >
-                        <div className="nola-flip-face flex flex-col rounded-2xl bg-white p-6 text-[#0B1A33] shadow-lg">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-bold ${card.badgeClass}`}
-                            >
-                              {card.badge}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
-                              <RotateCw className="h-3 w-3" />
-                              Balik
-                            </span>
-                          </div>
-                          <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
-                          <p className="mt-1.5 mb-5 text-sm leading-relaxed text-[#4A5568]">
-                            {card.desc}
-                          </p>
-                          <div className="mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white">
-                            {card.frontSentence}
-                          </div>
-                        </div>
-
-                        <div className="nola-flip-face nola-flip-back flex flex-col justify-between gap-4 rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white shadow-xl">
-                          <div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                      <div className="nola-tilt-layer">
+                        <div
+                          className="nola-flip-card"
+                          data-flipped={isFlipped ? 'true' : 'false'}
+                        >
+                          <div className="nola-flip-face flex flex-col rounded-2xl border border-[#0B1A33]/10 bg-white p-6 text-[#0B1A33]">
+                            <div
+                              aria-hidden="true"
+                              className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-2xl"
+                            />
+                            <div className="nola-depth-sm flex items-center justify-between gap-2">
+                              <span
+                                className={`rounded-full px-3 py-1 text-xs font-bold ${card.badgeClass}`}
+                              >
                                 {card.badge}
                               </span>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-200">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
                                 <RotateCw className="h-3 w-3" />
-                                Kembali
+                                Balik
                               </span>
                             </div>
-                            <h3 className="mt-3 text-lg font-extrabold text-white">
-                              {card.backTitle}
-                            </h3>
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                              {card.backTags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                            <p className="mt-3 text-xs leading-relaxed text-slate-300">
-                              {card.backTip}
+                            <h3 className="nola-depth-md mt-3 text-lg font-extrabold">{card.title}</h3>
+                            <p className="nola-depth-sm mt-1.5 mb-5 text-sm leading-relaxed text-[#4A5568]">
+                              {card.desc}
                             </p>
+                            <div className="nola-depth-lg mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white shadow-[0_12px_24px_rgba(11,26,51,0.24)]">
+                              {card.frontSentence}
+                            </div>
                           </div>
 
-                          <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100">
-                            Tersedia langsung di aplikasi NoLa
+                          <div className="nola-flip-face nola-flip-back flex flex-col justify-between gap-4 rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white">
+                            <div
+                              aria-hidden="true"
+                              className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-2xl"
+                            />
+                            <div className="nola-depth-sm">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                                  {card.badge}
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-200">
+                                  <RotateCw className="h-3 w-3" />
+                                  Kembali
+                                </span>
+                              </div>
+                              <h3 className="nola-depth-md mt-3 text-lg font-extrabold text-white">
+                                {card.backTitle}
+                              </h3>
+                              <div className="mt-3 flex flex-wrap gap-1.5">
+                                {card.backTags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                              <p className="mt-3 text-xs leading-relaxed text-slate-300">
+                                {card.backTip}
+                              </p>
+                            </div>
+
+                            <div className="nola-depth-lg rounded-xl bg-white/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100">
+                              Tersedia langsung di aplikasi NoLa
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1301,7 +1562,11 @@ export default function HomePage() {
                 <ul className="mt-3 space-y-2">
                   {sectionLinks.map((item) => (
                     <li key={item.href}>
-                      <a href={item.href} className="hover:text-white">
+                      <a
+                        href={item.href}
+                        onClick={(e) => handleSectionNavClick(e, item.href)}
+                        className="hover:text-white"
+                      >
                         {item.label}
                       </a>
                     </li>
