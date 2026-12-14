@@ -2,7 +2,7 @@
   "name": "NoLa — Papan Tulis Pintar untuk Pembelajaran Bahasa",
   "short_name": "NoLa",
   "description": "Papan tulis pintar interaktif untuk pembelajaran bahasa Indonesia, Inggris, dan Jerman. Mendukung mode offline terbatas untuk papan tulis tunggal, kamus, kuis lokal, dan latihan pelafalan.",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

@@ -1,6 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { usePathname } from 'next/navigation';
 
 /**
@@ -80,4 +89,59 @@ export function ScrollReveal({
       {children}
     </div>
   );
+}
+
+/**
+ * Measures the active item inside a horizontal nav/segmented container
+ * and returns GPU-friendly left offset & width for a smooth sliding pill.
+ */
+export function useSlidingIndicator(
+  containerRef: RefObject<HTMLElement | null>,
+  activeKey: string | number | null | undefined,
+  remeasureDeps: unknown[] = []
+) {
+  const [rect, setRect] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const measure = useCallback(() => {
+    const container = containerRef.current;
+    if (!container || activeKey === null || activeKey === undefined || activeKey === -1) {
+      setRect((prev) => (prev.width === 0 && !prev.ready ? prev : { left: 0, width: 0, ready: false }));
+      return;
+    }
+    const target = container.querySelector<HTMLElement>(
+      `[data-slide-key="${CSS.escape(String(activeKey))}"]`
+    );
+    if (!target || target.offsetWidth === 0) {
+      setRect((prev) => (prev.width === 0 ? prev : { left: 0, width: 0, ready: false }));
+      return;
+    }
+    setRect({
+      left: target.offsetLeft,
+      width: target.offsetWidth,
+      ready: true,
+    });
+  }, [activeKey, containerRef]);
+
+  useLayoutEffect(() => {
+    measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measure, ...remeasureDeps]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(container);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [containerRef, measure]);
+
+  return rect;
 }

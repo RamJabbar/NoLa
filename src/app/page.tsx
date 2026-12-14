@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -8,43 +8,61 @@ import {
   BookOpen,
   CheckCircle2,
   Globe2,
-  GraduationCap,
   Layers,
   Lock,
+  Menu,
   Mic,
-  Newspaper,
   QrCode,
   RotateCw,
   ShieldCheck,
   Sparkles,
-  User,
   Users,
   Volume2,
+  X,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
-import { ScrollReveal } from '@/components/MotionPrimitives';
-import { Navbar } from '@/components/Navbar';
+import { ScrollReveal, useSlidingIndicator } from '@/components/MotionPrimitives';
 import { NolaLogo } from '@/components/NolaLogo';
-import type { StudentSessionUser, TeacherSessionUser } from '@/types';
-
-interface AuthMeResponse {
-  teacher: TeacherSessionUser | null;
-  student:
-    | (StudentSessionUser & {
-        className?: string;
-        level?: number;
-        totalPoints?: number;
-      })
-    | null;
-}
+import { isSupportedLanguage, SUPPORTED_LANGUAGES } from '@/lib/i18n';
 
 export default function HomePage() {
-  const { lang, messages: m } = useI18n();
+  const { lang, setLang, messages: m } = useI18n();
+  const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quizChoice, setQuizChoice] = useState<string>('Evaporasi');
   const [flippedLang, setFlippedLang] = useState<Record<string, boolean>>({});
-  const [auth, setAuth] = useState<AuthMeResponse>({ teacher: null, student: null });
   const chartRef = useRef<HTMLDivElement>(null);
+  const sectionNavRef = useRef<HTMLDivElement>(null);
+  const langNavRef = useRef<HTMLDivElement>(null);
   const [chartVisible, setChartVisible] = useState(false);
+
+  const sectionPill = useSlidingIndicator(sectionNavRef, activeSection, [lang]);
+  const langPill = useSlidingIndicator(langNavRef, lang);
+
+  useEffect(() => {
+    const ids = ['cara-kerja', 'papan', 'fitur', 'bahasa', 'progres'];
+    const onScroll = () => {
+      setScrolled(window.scrollY > 12);
+      if (window.scrollY < 260) {
+        setActiveSection(null);
+        return;
+      }
+      let current: string | null = null;
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const top = el.getBoundingClientRect().top;
+        if (top <= 200) {
+          current = `#${id}`;
+        }
+      }
+      setActiveSection(current);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const el = chartRef.current;
@@ -73,45 +91,6 @@ export default function HomePage() {
     return () => observer.disconnect();
   }, []);
 
-  // Register Service Worker (same as AppShell)
-  useEffect(() => {
-    if ('serviceWorker' in navigator) {
-      void navigator.serviceWorker.register('/sw.js').catch(() => {});
-    }
-  }, []);
-
-  const fetchAuth = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/me', {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as AuthMeResponse;
-      setAuth({
-        teacher: data.teacher ?? null,
-        student: data.student ?? null,
-      });
-    } catch {
-      // Offline or unreachable server — preserve existing UI state quietly
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchAuth();
-  }, [fetchAuth]);
-
-  useEffect(() => {
-    const onAuthChange = () => {
-      void fetchAuth();
-    };
-    window.addEventListener('nola-auth-changed', onAuthChange);
-    return () => {
-      window.removeEventListener('nola-auth-changed', onAuthChange);
-    };
-  }, [fetchAuth]);
-
   const copy = {
     id: {
       navHow: 'Cara kerja',
@@ -121,9 +100,9 @@ export default function HomePage() {
       navProgress: 'Progres',
       badge: 'Papan tulis pintar untuk kelas bahasa',
       heroAccent: 'Satu suara, papan langsung jadi.',
+      seeHow: 'Lihat cara kerja',
       microNote: 'Tanpa instal · Masuk lewat QR · Suara tidak direkam',
-      joinDemo: 'Gabung Kelas (NOLA26)',
-      workspaceDesc: 'Akses cepat ruang kelas dan alat belajar mandiri langsung dari beranda.',
+      openAppCta: 'Buka Aplikasi',
     },
     en: {
       navHow: 'How it works',
@@ -133,9 +112,9 @@ export default function HomePage() {
       navProgress: 'Progress',
       badge: 'Smart whiteboard for language classes',
       heroAccent: 'One voice, instant whiteboard.',
+      seeHow: 'See how it works',
       microNote: 'No install · Join via QR · Voice is never recorded',
-      joinDemo: 'Join Class (NOLA26)',
-      workspaceDesc: 'Quick access to your live classroom and self-study tools directly from home.',
+      openAppCta: 'Open App',
     },
     de: {
       navHow: 'So geht’s',
@@ -145,41 +124,182 @@ export default function HomePage() {
       navProgress: 'Fortschritt',
       badge: 'Intelligente Tafel für den Sprachunterricht',
       heroAccent: 'Eine Stimme, sofortige Tafel.',
+      seeHow: 'So funktioniert’s',
       microNote: 'Keine Installation · Per QR beitreten · Keine Audioaufnahme',
-      joinDemo: 'Klasse beitreten (NOLA26)',
-      workspaceDesc: 'Direkter Zugriff auf Klassenraum und Selbstlernwerkzeuge von der Startseite.',
+      openAppCta: 'App öffnen',
     },
   }[lang];
 
-  const selfStudyLinks = [
-    {
-      href: '/app/dictionary',
-      label: m.nav.dictionary,
-      desc: '186+ entri trilingual ID / EN / DE',
-      icon: BookOpen,
-    },
-    {
-      href: '/app/speaking',
-      label: m.nav.speaking,
-      desc: 'Koreksi per kata tanpa simpan audio',
-      icon: Mic,
-    },
-    {
-      href: '/app/mading',
-      label: m.nav.mading,
-      desc: 'Arsip materi baca-saja dari guru',
-      icon: Newspaper,
-    },
+  const sectionLinks = [
+    { href: '#cara-kerja', label: copy.navHow },
+    { href: '#papan', label: copy.navBoard },
+    { href: '#fitur', label: copy.navFeatures },
+    { href: '#bahasa', label: copy.navLang },
+    { href: '#progres', label: copy.navProgress },
   ];
 
   return (
     <div id="top" className="nola-page-enter min-h-dvh text-[#0B1A33]">
-      {/* 1. UNIFIED NAVBAR */}
-      <Navbar />
+      {/* 1. DEDICATED LANDING NAVBAR (Intro links + Language + 1 Single Core App CTA) */}
+      <header
+        className={`no-print pointer-events-none sticky z-40 px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 ${
+          scrolled ? 'top-2.5' : 'top-4'
+        }`}
+      >
+        <div
+          className={`pointer-events-auto mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-6 ${
+            scrolled
+              ? 'min-h-[60px] border-[#D5CBBF] bg-white/98 py-2 shadow-[0_14px_38px_rgba(11,26,51,0.12)] backdrop-blur-lg'
+              : 'min-h-[66px] border-[#E7DFD3] bg-white/95 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md'
+          }`}
+        >
+          <Link href="#top" className="shrink-0">
+            <NolaLogo />
+          </Link>
+
+          <nav
+            aria-label="Navigasi Landing Page"
+            className="hidden items-center lg:flex"
+          >
+            <div ref={sectionNavRef} className="relative flex items-center gap-1">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: sectionPill.width,
+                  transform: `translate3d(${sectionPill.left}px, 0, 0)`,
+                  opacity: sectionPill.ready ? 1 : 0,
+                }}
+              />
+              {sectionLinks.map((item) => {
+                const active = activeSection === item.href;
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    data-slide-key={item.href}
+                    onClick={() => setActiveSection(item.href)}
+                    className={`relative z-10 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200 ${
+                      active ? 'text-white' : 'text-[#4A5568] hover:text-[#0B1A33]'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </div>
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {/* Language Switcher — sliding pill */}
+            <div
+              ref={langNavRef}
+              role="group"
+              aria-label={m.nav.languageSwitcher}
+              className="relative hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 sm:inline-flex"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: langPill.width,
+                  transform: `translate3d(${langPill.left}px, 0, 0)`,
+                  opacity: langPill.ready ? 1 : 0,
+                }}
+              />
+              {SUPPORTED_LANGUAGES.map(({ code, nativeLabel }) => {
+                const active = lang === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    data-slide-key={code}
+                    aria-pressed={active}
+                    aria-label={`${m.nav.languageSwitcher}: ${nativeLabel}`}
+                    onClick={() => {
+                      if (isSupportedLanguage(code)) setLang(code);
+                    }}
+                    className={`relative z-10 rounded-full px-2.5 py-1 text-xs font-bold uppercase transition-colors duration-200 ${
+                      active ? 'text-white' : 'text-[#5A6577] hover:text-[#0B1A33]'
+                    }`}
+                  >
+                    {code}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Single Entry CTA to Core App */}
+            <Link
+              href="/app"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#F25C05] px-5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(242,92,5,0.25)] transition-all duration-150 hover:bg-[#E05200] active:scale-[0.98] sm:text-sm"
+            >
+              <span>{copy.openAppCta}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? m.common.close : 'Menu'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] lg:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Dropdown Drawer */}
+        {mobileMenuOpen && (
+          <div className="nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-6xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl lg:hidden">
+            <nav className="grid grid-cols-2 gap-2 text-sm font-semibold">
+              {sectionLinks.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-2.5 text-[#0B1A33]"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E7DFD3] pt-3">
+              <div className="inline-flex items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5">
+                {SUPPORTED_LANGUAGES.map(({ code }) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => {
+                      if (isSupportedLanguage(code)) setLang(code);
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${
+                      lang === code ? 'bg-[#0B1A33] text-white' : 'text-[#5A6577]'
+                    }`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+
+              <Link
+                href="/app"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#F25C05] px-4 py-2 text-xs font-bold text-white"
+              >
+                <span>{copy.openAppCta}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
+      </header>
 
       <main>
         {/* 2. HERO */}
-        <section className="mx-auto max-w-6xl px-4 pb-12 pt-10 sm:px-8 sm:pt-14 lg:pb-16 lg:pt-16">
+        <section className="mx-auto max-w-6xl px-4 pb-14 pt-10 sm:px-8 sm:pt-14 lg:pb-20 lg:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4A5568] shadow-xs">
@@ -201,28 +321,27 @@ export default function HomePage() {
                 {m.landing.heroSubtitle}
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              {/* Single Primary Action to Core App + Quiet Section Anchor */}
+              <div className="mt-8 flex flex-wrap items-center gap-5">
                 <Link
-                  href="/app/teacher"
-                  className="nola-btn-primary group !px-7 !py-3.5 !text-sm"
+                  href="/app"
+                  className="nola-btn-primary group !px-8 !py-4 !text-base"
                 >
-                  <GraduationCap className="h-4 w-4" />
-                  {m.landing.startAsTeacher}
+                  <span>{m.landing.openApp}</span>
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Link>
-                <Link
-                  href="/app/join"
-                  className="nola-btn-secondary group !px-7 !py-3.5 !text-sm"
+                <a
+                  href="#cara-kerja"
+                  className="text-sm font-semibold text-[#4A5568] underline decoration-[#D5CBBF] underline-offset-4 transition-colors hover:text-[#0B1A33] hover:decoration-[#0B1A33]"
                 >
-                  <QrCode className="h-4 w-4 text-[#165DFC]" />
-                  {m.landing.joinAsStudent}
-                </Link>
+                  {copy.seeHow}
+                </a>
               </div>
 
               <p className="mt-5 text-xs font-medium text-[#64748B]">{copy.microNote}</p>
             </div>
 
-            {/* Hero Visual */}
+            {/* Hero Visual Showcase */}
             <div className="relative mx-auto w-full max-w-[540px]">
               <div className="relative rounded-[2rem] bg-[#165DFC] p-6 pb-8 pt-10 text-white shadow-[0_24px_60px_rgba(22,93,252,0.28)]">
                 <div className="nola-float absolute -right-4 -top-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-lg">
@@ -304,145 +423,16 @@ export default function HomePage() {
                       );
                     })}
                   </div>
-                  <Link
-                    href="/app/join?code=NOLA26"
-                    className="mt-3 block rounded-full bg-[#FF6B1A] py-1.5 text-center text-[11px] font-bold text-white transition hover:bg-[#EA580C]"
-                  >
-                    Kirim jawaban
-                  </Link>
+                  <div className="mt-3 rounded-full bg-[#FF6B1A] py-1.5 text-center text-[11px] font-bold text-white">
+                    {quizChoice === 'Evaporasi' ? 'Jawaban dipilih ✓' : 'Kirim jawaban'}
+                  </div>
                 </div>
-              </div>
-
-              {/* Voice Command Bar (Cleanly positioned below stage, zero overlap) */}
-              <div className="mt-4 flex w-full items-center gap-3.5 rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3.5 shadow-[0_12px_32px_rgba(11,26,51,0.08)]">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF6B1A] text-white shadow-sm">
-                  <Mic className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-[#0B1A33] sm:text-sm">
-                    &ldquo;Buat kartu kosakata tema makanan, bahasa Jerman&rdquo;
-                  </p>
-                  <p className="text-[11px] font-medium text-[#64748B]">
-                    Fast-path AI · &lt; 50 ms
-                  </p>
-                </div>
-                <span className="hidden rounded-full bg-[#FFF3EB] px-2.5 py-1 text-[10px] font-bold text-[#FF6B1A] sm:inline-block">
-                  ID / EN / DE
-                </span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2B. RUANG BELAJAR / WORKSPACE LAUNCHER */}
-        <section id="ruang-belajar" className="mx-auto max-w-6xl px-4 pb-12 sm:px-8">
-          <ScrollReveal>
-            <div className="nola-card p-6 sm:p-10">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#FF6B1A]">
-                  {m.landing.workspace}
-                </p>
-                <h2 className="mt-1 font-sans text-3xl font-black tracking-tight text-[#0B1A33] sm:text-4xl">
-                  {m.landing.workspace}
-                </h2>
-                <p className="mt-1.5 text-sm text-[#4A5568]">{copy.workspaceDesc}</p>
-              </div>
-
-              {(auth.teacher || auth.student) && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {auth.teacher && (
-                    <Link
-                      href="/app/teacher"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#FFF3EB] px-4 py-2 text-xs font-bold text-[#B94100] ring-1 ring-[#FF6B1A]/30"
-                    >
-                      <GraduationCap className="h-4 w-4" />
-                      {auth.teacher.name}
-                    </Link>
-                  )}
-                  {auth.student && (
-                    <Link
-                      href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-[#EEF4FF] px-4 py-2 text-xs font-bold text-[#165DFC] ring-1 ring-[#165DFC]/30"
-                    >
-                      <User className="h-4 w-4" />
-                      {auth.student.nickname} ({auth.student.classCode})
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Primary Role Actions (Masuk sebagai Guru & Gabung sebagai Siswa) */}
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Link
-                href="/app/teacher"
-                className="group flex items-center gap-4 rounded-2xl bg-[#FF6B1A] px-6 py-5 text-white shadow-md transition hover:bg-[#EA580C]"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
-                  <GraduationCap className="h-6 w-6" aria-hidden="true" />
-                </span>
-                <span className="text-base font-extrabold sm:text-lg">
-                  {m.landing.startAsTeacher}
-                </span>
-                <ArrowRight
-                  className="ml-auto h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
-              </Link>
-
-              <Link
-                href="/app/join"
-                className="group flex items-center gap-4 rounded-2xl border-2 border-[#0B1A33]/15 bg-[#FBF6EE] px-6 py-5 text-[#0B1A33] transition hover:border-[#165DFC] hover:bg-[#EEF4FF]"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0B1A33] text-white group-hover:bg-[#165DFC]">
-                  <QrCode className="h-6 w-6" aria-hidden="true" />
-                </span>
-                <span className="text-base font-extrabold sm:text-lg">
-                  {m.landing.joinAsStudent}
-                </span>
-                <ArrowRight
-                  className="ml-auto h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
-              </Link>
-            </div>
-
-            {/* Belajar Mandiri (Kamus Offline, Latihan Bicara, Mading Kelas) */}
-            <div className="mt-8">
-              <span className="inline-block rounded-lg bg-[#FFF3EB] px-3 py-1 font-serif text-lg font-semibold italic text-[#FF6B1A]">
-                {m.landing.selfStudy}
-              </span>
-
-              <div className="mt-3 divide-y divide-[#E7DFD3] rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/60">
-                {selfStudyLinks.map(({ href, label, desc, icon: Icon }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    className="group flex items-center gap-4 px-5 py-4 transition hover:bg-white first:rounded-t-2xl last:rounded-b-2xl"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#165DFC] shadow-2xs ring-1 ring-[#E7DFD3]">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-[#0B1A33] group-hover:text-[#165DFC]">
-                        {label}
-                      </p>
-                      <p className="text-xs text-[#64748B]">{desc}</p>
-                    </div>
-                    <ArrowRight
-                      className="h-4 w-4 shrink-0 text-[#64748B] transition-transform group-hover:translate-x-1 group-hover:text-[#165DFC]"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                ))}
-              </div>
-            </div>
-            </div>
-          </ScrollReveal>
-        </section>
-
-        {/* 3. COMMAND TICKER (Smooth 60fps Marquee) */}
+        {/* 3. COMMAND TICKER */}
         <section className="overflow-hidden border-y border-[#1E293B] bg-[#0B1A33] py-4 text-white">
           <div className="nola-ticker-track items-center gap-10 text-xs font-semibold sm:text-sm">
             {[0, 1].map((dup) => (
@@ -511,73 +501,54 @@ export default function HomePage() {
           </ScrollReveal>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <ScrollReveal delay={0}>
-              <Link
-                href="/app/teacher"
-                className="nola-card-interactive group block h-full p-6"
-              >
-                <div className="flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors group-hover:bg-[#FFF3EB]">
-                  <Mic className="h-9 w-9 text-[#FF6B1A] transition-transform duration-200 group-hover:scale-110" />
+            {[
+              {
+                icon: Mic,
+                title: '1. Ucapkan',
+                desc: 'Guru menekan mikrofon atau mengetik perintah singkat di papan tulis.',
+                iconColor: 'text-[#FF6B1A]',
+                bgHover: 'group-hover:bg-[#FFF3EB]',
+                delay: 0,
+              },
+              {
+                icon: Sparkles,
+                title: '2. Susun',
+                desc: 'AI membentuk kartu kosakata, bedah kalimat berwarna, atau perbandingan bahasa.',
+                iconColor: 'text-[#165DFC]',
+                bgHover: 'group-hover:bg-[#EEF4FF]',
+                delay: 80,
+              },
+              {
+                icon: QrCode,
+                title: '3. Bagikan',
+                desc: 'Siswa scan QR atau masukkan kode kelas tanpa perlu membuat akun email.',
+                iconColor: 'text-[#0B1A33]',
+                bgHover: 'group-hover:bg-[#EEF4FF]',
+                delay: 160,
+              },
+              {
+                icon: Award,
+                title: '4. Evaluasi',
+                desc: 'Jalankan kuis live, latihan bicara, dan pantau progres siswa secara langsung.',
+                iconColor: 'text-[#FF6B1A]',
+                bgHover: 'group-hover:bg-[#FFF3EB]',
+                delay: 240,
+              },
+            ].map(({ icon: Icon, title, desc, iconColor, bgHover, delay }) => (
+              <ScrollReveal key={title} delay={delay}>
+                <div className="nola-card-interactive group h-full p-6">
+                  <div
+                    className={`flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors ${bgHover}`}
+                  >
+                    <Icon
+                      className={`h-9 w-9 ${iconColor} transition-transform duration-200 group-hover:scale-110`}
+                    />
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold text-[#0B1A33]">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">{desc}</p>
                 </div>
-                <h3 className="mt-5 text-lg font-bold text-[#0B1A33] group-hover:text-[#165DFC]">
-                  1. Ucapkan
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
-                  Guru menekan mikrofon atau mengetik perintah singkat di papan tulis.
-                </p>
-              </Link>
-            </ScrollReveal>
-
-            <ScrollReveal delay={80}>
-              <Link
-                href="/app/teacher"
-                className="nola-card-interactive group block h-full p-6"
-              >
-                <div className="flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors group-hover:bg-[#EEF4FF]">
-                  <Sparkles className="h-9 w-9 text-[#165DFC] transition-transform duration-200 group-hover:scale-110" />
-                </div>
-                <h3 className="mt-5 text-lg font-bold text-[#0B1A33] group-hover:text-[#165DFC]">
-                  2. Susun
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
-                  AI membentuk kartu kosakata, bedah kalimat berwarna, atau perbandingan bahasa.
-                </p>
-              </Link>
-            </ScrollReveal>
-
-            <ScrollReveal delay={160}>
-              <Link
-                href="/app/join"
-                className="nola-card-interactive group block h-full p-6"
-              >
-                <div className="flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors group-hover:bg-[#EEF4FF]">
-                  <QrCode className="h-9 w-9 text-[#0B1A33] transition-transform duration-200 group-hover:scale-110" />
-                </div>
-                <h3 className="mt-5 text-lg font-bold text-[#0B1A33] group-hover:text-[#165DFC]">
-                  3. Bagikan
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
-                  Siswa scan QR atau masukkan kode kelas tanpa perlu membuat akun email.
-                </p>
-              </Link>
-            </ScrollReveal>
-
-            <ScrollReveal delay={240}>
-              <Link
-                href="/app/teacher/dashboard"
-                className="nola-card-interactive group block h-full p-6"
-              >
-                <div className="flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors group-hover:bg-[#FFF3EB]">
-                  <Award className="h-9 w-9 text-[#FF6B1A] transition-transform duration-200 group-hover:scale-110" />
-                </div>
-                <h3 className="mt-5 text-lg font-bold text-[#0B1A33] group-hover:text-[#165DFC]">
-                  4. Evaluasi
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
-                  Jalankan kuis live, latihan bicara, dan pantau progres siswa secara langsung.
-                </p>
-              </Link>
-            </ScrollReveal>
+              </ScrollReveal>
+            ))}
           </div>
         </section>
 
@@ -607,12 +578,6 @@ export default function HomePage() {
                       LIVE
                     </span>
                   </div>
-                  <Link
-                    href="/app/teacher"
-                    className="nola-btn-accent !min-h-9 !px-4 !py-1.5 !text-xs"
-                  >
-                    Buka Papan Guru
-                  </Link>
                 </div>
 
                 <div className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
@@ -683,32 +648,23 @@ export default function HomePage() {
           </ScrollReveal>
 
           <div className="mt-10 grid gap-5 lg:grid-cols-6">
-            <Link
-              href="/app/teacher"
-              className="nola-card-interactive p-6 lg:col-span-3"
-            >
+            <div className="nola-card-interactive p-6 lg:col-span-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#165DFC]">
                 <Mic className="h-4 w-4" /> {m.landing.featureWhiteboardTitle}
               </span>
               <h3 className="mt-2 text-xl font-bold">Perintah suara &amp; edit instan</h3>
               <p className="mt-1.5 text-sm text-[#4A5568]">{m.landing.featureWhiteboardDesc}</p>
-            </Link>
+            </div>
 
-            <Link
-              href="/app/teacher"
-              className="rounded-3xl bg-[#165DFC] p-6 text-white shadow-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-xl lg:col-span-3"
-            >
+            <div className="rounded-3xl bg-[#165DFC] p-6 text-white shadow-md lg:col-span-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-blue-200">
                 <Users className="h-4 w-4" /> {m.landing.featureSyncTitle}
               </span>
               <h3 className="mt-2 text-xl font-bold">Pilih siswa &amp; bagi kelompok adil</h3>
               <p className="mt-1.5 text-sm text-blue-100">{m.landing.featureSyncDesc}</p>
-            </Link>
+            </div>
 
-            <Link
-              href="/app/teacher"
-              className="rounded-3xl bg-[#FF6B1A] p-6 text-white shadow-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-xl lg:col-span-2"
-            >
+            <div className="rounded-3xl bg-[#FF6B1A] p-6 text-white shadow-md lg:col-span-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-orange-100">
                 <Layers className="h-4 w-4" /> Kuis Papan Live
               </span>
@@ -717,12 +673,9 @@ export default function HomePage() {
                 Pilihan ganda &amp; isian rumpang, anti-duplikat jawaban, dan ringkasan persentase
                 benar.
               </p>
-            </Link>
+            </div>
 
-            <Link
-              href="/app/mading"
-              className="rounded-3xl bg-[#0B1A33] p-6 text-white shadow-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-xl lg:col-span-2"
-            >
+            <div className="rounded-3xl bg-[#0B1A33] p-6 text-white shadow-md lg:col-span-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-slate-300">
                 <BookOpen className="h-4 w-4" /> {m.nav.mading}
               </span>
@@ -731,12 +684,9 @@ export default function HomePage() {
                 Guru mempublikasikan materi terbaik ke mading digital agar siswa dapat mengulang
                 kapan saja.
               </p>
-            </Link>
+            </div>
 
-            <Link
-              href="/app/speaking"
-              className="nola-card-interactive p-6 lg:col-span-2"
-            >
+            <div className="nola-card-interactive p-6 lg:col-span-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#FF6B1A]">
                 <Volume2 className="h-4 w-4" /> {m.nav.speaking}
               </span>
@@ -745,7 +695,7 @@ export default function HomePage() {
                 Umpan balik jujur (benar, salah, terlewat) untuk ID, EN, dan DE tanpa menyimpan
                 rekaman audio.
               </p>
-            </Link>
+            </div>
           </div>
         </section>
 
@@ -763,43 +713,34 @@ export default function HomePage() {
 
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
             <ScrollReveal delay={0}>
-              <div className="flex h-full flex-col justify-between rounded-3xl bg-[#165DFC] p-8 text-white shadow-lg transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1">
-              <div>
-                <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
-                  MODE KELAS (LIVE)
-                </span>
-                <h3 className="mt-4 text-2xl font-extrabold">
-                  Sinkronisasi papan &amp; interaksi langsung
-                </h3>
-                <ul className="mt-4 space-y-2.5 text-sm text-blue-100">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                    Papan suara real-time &amp; izin edit terkendali (1 siswa)
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                    Presensi QR tanpa email &amp; roda putar
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                    Kuis live &amp; terjemahan langsung di papan
-                  </li>
-                </ul>
-              </div>
-              <div className="mt-8">
-                <Link
-                  href="/app/teacher"
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#165DFC] transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:shadow-md"
-                >
-                  {m.landing.startAsTeacher}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
+              <div className="flex h-full flex-col justify-between rounded-3xl bg-[#165DFC] p-8 text-white shadow-lg">
+                <div>
+                  <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+                    MODE KELAS (LIVE)
+                  </span>
+                  <h3 className="mt-4 text-2xl font-extrabold">
+                    Sinkronisasi papan &amp; interaksi langsung
+                  </h3>
+                  <ul className="mt-4 space-y-2.5 text-sm text-blue-100">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                      Papan suara real-time &amp; izin edit terkendali (1 siswa)
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                      Presensi QR tanpa email &amp; roda putar
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                      Kuis live &amp; terjemahan langsung di papan
+                    </li>
+                  </ul>
+                </div>
               </div>
             </ScrollReveal>
 
             <ScrollReveal delay={100}>
-              <div className="flex h-full flex-col justify-between rounded-3xl bg-[#FF6B1A] p-8 text-white shadow-lg transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1">
+              <div className="flex h-full flex-col justify-between rounded-3xl bg-[#FF6B1A] p-8 text-white shadow-lg">
                 <div>
                   <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
                     MODE MANDIRI
@@ -822,185 +763,166 @@ export default function HomePage() {
                     </li>
                   </ul>
                 </div>
-                <div className="mt-8">
-                  <Link
-                    href="/app/student/challenges"
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#FF6B1A] transition-all duration-200 hover:-translate-y-0.5 hover:bg-orange-50 hover:shadow-md"
-                  >
-                    Buka Challenge Siswa
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
               </div>
             </ScrollReveal>
           </div>
         </section>
 
-        {/* 9. 05 TIGA BAHASA */}
+        {/* 9. 05 TIGA BAHASA (3D Flip Cards) */}
         <section id="bahasa" className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
           <ScrollReveal>
             <div className="rounded-[2.25rem] bg-[#0B1A33] px-6 py-12 text-white shadow-xl sm:px-12 sm:py-16">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#FF6B1A]">
-                  05 · TIGA BAHASA
-                </p>
-                <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                  Tiga bahasa.{' '}
-                  <span className="font-serif font-normal italic">Satu papan.</span>
-                </h2>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#FF6B1A]">
+                    05 · TIGA BAHASA
+                  </p>
+                  <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+                    Tiga bahasa.{' '}
+                    <span className="font-serif font-normal italic">Satu papan.</span>
+                  </h2>
+                </div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-slate-200">
+                  <Globe2 className="h-4 w-4 text-[#FF6B1A]" />
+                  ID · EN · DE
+                </span>
               </div>
-              <Link
-                href="/app/dictionary"
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/10"
-              >
-                <Globe2 className="h-4 w-4" />
-                {m.nav.dictionary}
-              </Link>
-            </div>
 
-            <div className="mt-10 grid gap-5 lg:grid-cols-3">
-              {[
-                {
-                  key: 'id',
-                  badge: 'Bahasa Indonesia',
-                  badgeClass: 'bg-[#FFF3EB] text-[#FF6B1A]',
-                  title: 'Struktur SPOK',
-                  desc: 'Bedah kalimat otomatis menandai Subjek, Predikat, Objek, dan Keterangan.',
-                  frontSentence: (
-                    <>
-                      <span className="text-blue-300">Adik</span>{' '}
-                      <span className="text-orange-300">membaca</span>{' '}
-                      <span className="text-emerald-300">buku</span> di perpustakaan.
-                    </>
-                  ),
-                  backTitle: 'Pola Kalimat Aktif (S-P-O-K)',
-                  backTags: ['S · Subjek', 'P · Predikat', 'O · Objek', 'K · Keterangan'],
-                  backTip: 'Cocok untuk latihan membaca nyaring & bedah teks di kelas.',
-                },
-                {
-                  key: 'en',
-                  badge: 'English',
-                  badgeClass: 'bg-[#EEF4FF] text-[#165DFC]',
-                  title: 'SVO & Tenses',
-                  desc: 'Penandaan Subject, Verb, Object beserta contoh kalimat dan pelafalan TTS.',
-                  frontSentence: (
-                    <>
-                      <span className="text-blue-300">She</span>{' '}
-                      <span className="text-orange-300">reads</span>{' '}
-                      <span className="text-emerald-300">a book</span> every morning.
-                    </>
-                  ),
-                  backTitle: 'Subject–Verb–Object & Tenses',
-                  backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
-                  backTip: 'Langsung terhubung ke latihan berbicara tanpa skor aksen.',
-                },
-                {
-                  key: 'de',
-                  badge: 'Deutsch',
-                  badgeClass: 'bg-slate-100 text-[#0B1A33]',
-                  title: 'V2 & Artikel der/die/das',
-                  desc: 'Akurat menjaga umlaut (ä, ö, ü) dan ß serta artikel kata benda Jerman.',
-                  frontSentence: (
-                    <>
-                      <span className="text-blue-300">Heute</span>{' '}
-                      <span className="text-orange-300">lerne</span> ich{' '}
-                      <span className="text-emerald-300">Deutsch</span>.
-                    </>
-                  ),
-                  backTitle: 'Aturan Verb-Zweit (V2) & Artikel',
-                  backTags: ['der (mask.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
-                  backTip: 'Kata kerja terkonjugasi selalu berada di posisi kedua kalimat.',
-                },
-              ].map((card) => {
-                const isFlipped = Boolean(flippedLang[card.key]);
-                return (
-                  <div
-                    key={card.key}
-                    className="nola-flip-scene min-h-[285px] cursor-pointer"
-                    onClick={() =>
-                      setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }))
-                    }
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }));
-                      }
-                    }}
-                    aria-label={`${card.badge} — ${card.title}`}
-                  >
+              <div className="mt-10 grid gap-5 lg:grid-cols-3">
+                {[
+                  {
+                    key: 'id',
+                    badge: 'Bahasa Indonesia',
+                    badgeClass: 'bg-[#FFF3EB] text-[#FF6B1A]',
+                    title: 'Struktur SPOK',
+                    desc: 'Bedah kalimat otomatis menandai Subjek, Predikat, Objek, dan Keterangan.',
+                    frontSentence: (
+                      <>
+                        <span className="text-blue-300">Adik</span>{' '}
+                        <span className="text-orange-300">membaca</span>{' '}
+                        <span className="text-emerald-300">buku</span> di perpustakaan.
+                      </>
+                    ),
+                    backTitle: 'Pola Kalimat Aktif (S-P-O-K)',
+                    backTags: ['S · Subjek', 'P · Predikat', 'O · Objek', 'K · Keterangan'],
+                    backTip: 'Cocok untuk latihan membaca nyaring & bedah teks di kelas.',
+                  },
+                  {
+                    key: 'en',
+                    badge: 'English',
+                    badgeClass: 'bg-[#EEF4FF] text-[#165DFC]',
+                    title: 'SVO & Tenses',
+                    desc: 'Penandaan Subject, Verb, Object beserta contoh kalimat dan pelafalan TTS.',
+                    frontSentence: (
+                      <>
+                        <span className="text-blue-300">She</span>{' '}
+                        <span className="text-orange-300">reads</span>{' '}
+                        <span className="text-emerald-300">a book</span> every morning.
+                      </>
+                    ),
+                    backTitle: 'Subject–Verb–Object & Tenses',
+                    backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
+                    backTip: 'Langsung terhubung ke latihan berbicara tanpa skor aksen.',
+                  },
+                  {
+                    key: 'de',
+                    badge: 'Deutsch',
+                    badgeClass: 'bg-slate-100 text-[#0B1A33]',
+                    title: 'V2 & Artikel der/die/das',
+                    desc: 'Akurat menjaga umlaut (ä, ö, ü) dan ß serta artikel kata benda Jerman.',
+                    frontSentence: (
+                      <>
+                        <span className="text-blue-300">Heute</span>{' '}
+                        <span className="text-orange-300">lerne</span> ich{' '}
+                        <span className="text-emerald-300">Deutsch</span>.
+                      </>
+                    ),
+                    backTitle: 'Aturan Verb-Zweit (V2) & Artikel',
+                    backTags: ['der (mask.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
+                    backTip: 'Kata kerja terkonjugasi selalu berada di posisi kedua kalimat.',
+                  },
+                ].map((card) => {
+                  const isFlipped = Boolean(flippedLang[card.key]);
+                  return (
                     <div
-                      className="nola-flip-card min-h-[285px]"
-                      data-flipped={isFlipped ? 'true' : 'false'}
+                      key={card.key}
+                      className="nola-flip-scene min-h-[285px] cursor-pointer"
+                      onClick={() =>
+                        setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }))
+                      }
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }));
+                        }
+                      }}
+                      aria-label={`${card.badge} — ${card.title}`}
                     >
-                      {/* Front Face */}
-                      <div className="nola-flip-face absolute inset-0 flex flex-col rounded-2xl bg-white p-6 text-[#0B1A33] shadow-lg">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-bold ${card.badgeClass}`}
-                          >
-                            {card.badge}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
-                            <RotateCw className="h-3 w-3" />
-                            Balik
-                          </span>
-                        </div>
-                        <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
-                          {card.desc}
-                        </p>
-                        <div className="mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white">
-                          {card.frontSentence}
-                        </div>
-                      </div>
-
-                      {/* Back Face (3D Flipped) */}
-                      <div className="nola-flip-face nola-flip-back absolute inset-0 flex flex-col justify-between rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white shadow-xl">
-                        <div>
+                      <div
+                        className="nola-flip-card min-h-[285px]"
+                        data-flipped={isFlipped ? 'true' : 'false'}
+                      >
+                        <div className="nola-flip-face absolute inset-0 flex flex-col rounded-2xl bg-white p-6 text-[#0B1A33] shadow-lg">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${card.badgeClass}`}
+                            >
                               {card.badge}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-200">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
                               <RotateCw className="h-3 w-3" />
-                              Kembali
+                              Balik
                             </span>
                           </div>
-                          <h3 className="mt-3 text-lg font-extrabold text-white">
-                            {card.backTitle}
-                          </h3>
-                          <div className="mt-3 flex flex-wrap gap-1.5">
-                            {card.backTags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                          <p className="mt-3 text-xs leading-relaxed text-slate-300">
-                            {card.backTip}
+                          <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
+                          <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
+                            {card.desc}
                           </p>
+                          <div className="mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white">
+                            {card.frontSentence}
+                          </div>
                         </div>
 
-                        <Link
-                          href="/app/dictionary"
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center justify-between rounded-xl bg-[#FF6B1A] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#EA580C]"
-                        >
-                          <span>Lihat di Kamus Offline</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
+                        <div className="nola-flip-face nola-flip-back absolute inset-0 flex flex-col justify-between rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white shadow-xl">
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                                {card.badge}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-200">
+                                <RotateCw className="h-3 w-3" />
+                                Kembali
+                              </span>
+                            </div>
+                            <h3 className="mt-3 text-lg font-extrabold text-white">
+                              {card.backTitle}
+                            </h3>
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {card.backTags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="mt-3 text-xs leading-relaxed text-slate-300">
+                              {card.backTip}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100">
+                            Tersedia langsung di aplikasi NoLa
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
             </div>
           </ScrollReveal>
         </section>
@@ -1034,15 +956,6 @@ export default function HomePage() {
                     <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
                     Poin &amp; level pribadi siswa (leaderboard opsional)
                   </p>
-                </div>
-                <div className="mt-7">
-                  <Link
-                    href="/app/teacher/dashboard"
-                    className="nola-btn-accent group"
-                  >
-                    Lihat Dasbor Progres
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-                  </Link>
                 </div>
               </div>
             </ScrollReveal>
@@ -1109,61 +1022,48 @@ export default function HomePage() {
           </ScrollReveal>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <ScrollReveal delay={0}>
-              <Link
-                href="/app/privacy"
-                className="nola-card-interactive block h-full !bg-[#F7F1E6] p-5"
-              >
-                <ShieldCheck className="h-6 w-6 text-[#165DFC]" />
-                <h3 className="mt-3 text-base font-bold">Tanpa Email Siswa</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">
-                  Siswa cukup memasukkan nama panggilan dan kode kelas.
-                </p>
-              </Link>
-            </ScrollReveal>
-
-            <ScrollReveal delay={70}>
-              <Link
-                href="/app/privacy"
-                className="nola-card-interactive block h-full !bg-[#F7F1E6] p-5"
-              >
-                <Lock className="h-6 w-6 text-[#FF6B1A]" />
-                <h3 className="mt-3 text-base font-bold">Audio Tidak Disimpan</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">
-                  Pengenalan suara berjalan di browser tanpa unggah rekaman.
-                </p>
-              </Link>
-            </ScrollReveal>
-
-            <ScrollReveal delay={140}>
-              <Link
-                href="/app/dictionary"
-                className="nola-card-interactive block h-full !bg-[#F7F1E6] p-5"
-              >
-                <BookOpen className="h-6 w-6 text-[#165DFC]" />
-                <h3 className="mt-3 text-base font-bold">{m.nav.dictionary}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">
-                  {m.landing.featureDictionaryDesc}
-                </p>
-              </Link>
-            </ScrollReveal>
-
-            <ScrollReveal delay={210}>
-              <Link
-                href="/app/speaking"
-                className="nola-card-interactive block h-full !bg-[#F7F1E6] p-5"
-              >
-                <Mic className="h-6 w-6 text-[#FF6B1A]" />
-                <h3 className="mt-3 text-base font-bold">Fallback Teks</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">
-                  Tetap bisa digunakan lewat ketik manual jika mikrofon tidak tersedia.
-                </p>
-              </Link>
-            </ScrollReveal>
+            {[
+              {
+                icon: ShieldCheck,
+                color: 'text-[#165DFC]',
+                title: 'Tanpa Email Siswa',
+                desc: 'Siswa cukup memasukkan nama panggilan dan kode kelas.',
+                delay: 0,
+              },
+              {
+                icon: Lock,
+                color: 'text-[#FF6B1A]',
+                title: 'Audio Tidak Disimpan',
+                desc: 'Pengenalan suara berjalan di browser tanpa unggah rekaman.',
+                delay: 70,
+              },
+              {
+                icon: BookOpen,
+                color: 'text-[#165DFC]',
+                title: m.nav.dictionary,
+                desc: m.landing.featureDictionaryDesc,
+                delay: 140,
+              },
+              {
+                icon: Mic,
+                color: 'text-[#FF6B1A]',
+                title: 'Fallback Teks',
+                desc: 'Tetap bisa digunakan lewat ketik manual jika mikrofon tidak tersedia.',
+                delay: 210,
+              },
+            ].map(({ icon: Icon, color, title, desc, delay }) => (
+              <ScrollReveal key={title} delay={delay}>
+                <div className="nola-card-interactive h-full !bg-[#F7F1E6] p-5">
+                  <Icon className={`h-6 w-6 ${color}`} />
+                  <h3 className="mt-3 text-base font-bold">{title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">{desc}</p>
+                </div>
+              </ScrollReveal>
+            ))}
           </div>
         </section>
 
-        {/* 12. 08 CTA */}
+        {/* 12. 08 CTA (Single Clear Entry to Core App) */}
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
           <ScrollReveal>
             <div className="flex flex-col items-center justify-between gap-8 rounded-[2.25rem] bg-[#165DFC] px-8 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.25)] lg:flex-row lg:px-14">
@@ -1173,35 +1073,26 @@ export default function HomePage() {
                   <span className="font-serif font-normal italic">hari ini.</span>
                 </h2>
                 <p className="mt-3 text-sm text-blue-100 sm:text-base">
-                  Coba demo guru 1-klik atau bergabung sebagai siswa menggunakan kode kelas{' '}
-                  <strong className="text-white">NOLA26</strong>.
+                  Masuk ke ruang belajar NoLa untuk mencoba papan tulis suara, kelas live, atau
+                  belajar mandiri.
                 </p>
-                <div className="mt-7 flex flex-wrap gap-3">
+                <div className="mt-7">
                   <Link
-                    href="/app/teacher"
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#165DFC] transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:shadow-lg"
+                    href="/app"
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-[#165DFC] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:shadow-lg"
                   >
-                    {m.landing.startAsTeacher}
+                    <span>{m.landing.openApp}</span>
                     <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/app/join?code=NOLA26"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/10"
-                  >
-                    {copy.joinDemo}
                   </Link>
                 </div>
               </div>
 
-              <Link
-                href="/app/join?code=NOLA26"
-                className="flex flex-col items-center rounded-2xl bg-white p-5 text-[#0B1A33] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:scale-[1.03]"
-              >
+              <div className="flex flex-col items-center rounded-2xl bg-white p-5 text-[#0B1A33] shadow-2xl">
                 <QrCode className="h-28 w-28 text-[#0B1A33]" strokeWidth={1.5} />
                 <span className="mt-2 rounded-full bg-[#FBF6EE] px-3 py-1 text-xs font-black tracking-widest text-[#0B1A33]">
                   NOLA26
                 </span>
-              </Link>
+              </div>
             </div>
           </ScrollReveal>
         </section>
@@ -1210,8 +1101,8 @@ export default function HomePage() {
       {/* 13. FOOTER */}
       <footer className="no-print mt-10 bg-[#0B1A33] text-white">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8">
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
+          <div className="flex flex-col justify-between gap-8 sm:flex-row sm:items-start">
+            <div className="max-w-sm">
               <NolaLogo light />
               <p className="mt-4 text-xs leading-relaxed text-slate-400">
                 Papan tulis pintar berbasis AI untuk pembelajaran Bahasa Indonesia, Inggris, dan
@@ -1219,74 +1110,44 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Produk</p>
-              <ul className="mt-3 space-y-2 text-sm text-slate-200">
-                <li>
-                  <Link href="/app/teacher" className="hover:text-white">
-                    {m.roles.teacher}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/join" className="hover:text-white">
-                    {m.nav.joinClass}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/student/challenges" className="hover:text-white">
-                    Challenge Siswa
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/speaking" className="hover:text-white">
-                    {m.nav.speaking}
-                  </Link>
-                </li>
-              </ul>
-            </div>
+            <div className="flex flex-wrap gap-8 text-sm text-slate-200">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Bagian
+                </p>
+                <ul className="mt-3 space-y-2">
+                  {sectionLinks.map((item) => (
+                    <li key={item.href}>
+                      <a href={item.href} className="hover:text-white">
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Sumber</p>
-              <ul className="mt-3 space-y-2 text-sm text-slate-200">
-                <li>
-                  <Link href="/app/mading" className="hover:text-white">
-                    {m.nav.mading}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/dictionary" className="hover:text-white">
-                    {m.nav.dictionary}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/teacher/dashboard" className="hover:text-white">
-                    Dasbor Progres Guru
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Privasi &amp; Info
-              </p>
-              <ul className="mt-3 space-y-2 text-sm text-slate-200">
-                <li>
-                  <Link href="/app/privacy" className="hover:text-white">
-                    {m.nav.privacy}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/credits" className="hover:text-white">
-                    {m.nav.credits}
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/app/login" className="hover:text-white">
-                    {m.nav.login}
-                  </Link>
-                </li>
-              </ul>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Aplikasi &amp; Info
+                </p>
+                <ul className="mt-3 space-y-2">
+                  <li>
+                    <Link href="/app" className="font-semibold text-[#FF6B1A] hover:underline">
+                      {copy.openAppCta}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/app/privacy" className="hover:text-white">
+                      {m.nav.privacy}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/app/credits" className="hover:text-white">
+                      {m.nav.credits}
+                    </Link>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
 

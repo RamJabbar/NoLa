@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -23,6 +23,7 @@ import {
   useI18n,
   type FontScale,
 } from '@/components/I18nProvider';
+import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import { NolaLogo } from '@/components/NolaLogo';
 import type { LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
 
@@ -113,7 +114,7 @@ export function Navbar() {
       }));
       notifyAuthChanged();
       if (pathname?.startsWith('/app/teacher') && (role === 'teacher' || role === 'all')) {
-        router.push('/');
+        router.push('/app');
       }
     } catch {
       // Ignore network errors during offline logout attempt
@@ -123,7 +124,7 @@ export function Navbar() {
   };
 
   const navLinks = [
-    { href: pathname === '/' ? '#ruang-belajar' : '/#ruang-belajar', label: messages.landing.workspace, icon: Home },
+    { href: '/app', label: messages.landing.workspace, icon: Home },
     { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
     { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
     { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
@@ -135,10 +136,19 @@ export function Navbar() {
     Boolean(pathname?.startsWith('/app/teacher/class/')) ||
     Boolean(pathname?.startsWith('/app/class/'));
 
+  const navContainerRef = useRef<HTMLDivElement>(null);
+  const langContainerRef = useRef<HTMLDivElement>(null);
+  const fontContainerRef = useRef<HTMLDivElement>(null);
+
   const isActive = (href: string) => {
-    if (href.includes('#ruang-belajar')) return pathname === '/';
+    if (href === '/app') return pathname === '/app';
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
+
+  const activeNavHref = navLinks.find((item) => isActive(item.href))?.href ?? null;
+  const navPill = useSlidingIndicator(navContainerRef, activeNavHref, [lang, fontScale]);
+  const langPill = useSlidingIndicator(langContainerRef, lang, [fontScale]);
+  const fontPill = useSlidingIndicator(fontContainerRef, fontScale, [lang]);
 
   if (isLearningSession) {
     return null;
@@ -175,49 +185,72 @@ export function Navbar() {
             <NolaLogo />
           </Link>
 
-          {/* Desktop Navigation — compact spacing so nothing clips at 1280px+ */}
+          {/* Desktop Navigation — sliding pill indicator */}
           <nav
             aria-label="Primary Navigation"
-            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden xl:flex'} min-w-0 flex-1 items-center justify-center gap-0.5`}
+            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden xl:flex'} min-w-0 flex-1 items-center justify-center`}
           >
-            {navLinks.map(({ href, label, icon: Icon }) => {
-              const active = isActive(href);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-200 ${active
-                      ? 'bg-[#0B1A33] text-white shadow-xs'
-                      : 'text-[#4A5568] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
-                    }`}
-                >
-                  <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline" aria-hidden="true" />
-                  <span className="whitespace-nowrap">{label}</span>
-                </Link>
-              );
-            })}
+            <div ref={navContainerRef} className="relative flex items-center gap-0.5">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: navPill.width,
+                  transform: `translate3d(${navPill.left}px, 0, 0)`,
+                  opacity: navPill.ready ? 1 : 0,
+                }}
+              />
+              {navLinks.map(({ href, label, icon: Icon }) => {
+                const active = isActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    data-slide-key={href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors duration-200 ${active
+                        ? 'text-white'
+                        : 'text-[#4A5568] hover:text-[#0B1A33]'
+                      }`}
+                  >
+                    <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline" aria-hidden="true" />
+                    <span className="whitespace-nowrap">{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
 
           {/* Right Utilities: Language, Font Size, Auth Badge, Mobile Menu Button */}
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* Language Switcher */}
+            {/* Language Switcher — sliding pill */}
             <div
+              ref={langContainerRef}
               role="group"
               aria-label={messages.nav.languageSwitcher}
-              className="hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 sm:inline-flex"
+              className="relative hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 sm:inline-flex"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: langPill.width,
+                  transform: `translate3d(${langPill.left}px, 0, 0)`,
+                  opacity: langPill.ready ? 1 : 0,
+                }}
+              />
               {SUPPORTED_LANGUAGES.map((item) => {
                 const selected = item.code === lang;
                 return (
                   <button
                     key={item.code}
                     type="button"
+                    data-slide-key={item.code}
                     onClick={() => setLang(item.code as LanguageCode)}
                     aria-pressed={selected}
                     aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
-                    className={`min-h-7 rounded-full px-2 py-1 text-[11px] font-bold uppercase transition-colors ${selected
-                        ? 'bg-[#0B1A33] text-white shadow-xs'
+                    className={`relative z-10 min-h-7 rounded-full px-2 py-1 text-[11px] font-bold uppercase transition-colors duration-200 ${selected
+                        ? 'text-white'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
                   >
@@ -227,24 +260,35 @@ export function Navbar() {
               })}
             </div>
 
-            {/* Font Size Switcher (PRD 8 Accessibility) */}
+            {/* Font Size Switcher — sliding pill */}
             <div
+              ref={fontContainerRef}
               role="group"
               aria-label={messages.whiteboard.fontSizeLabel}
-              className="hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 md:inline-flex"
+              className="relative hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 md:inline-flex"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: fontPill.width,
+                  transform: `translate3d(${fontPill.left}px, 0, 0)`,
+                  opacity: fontPill.ready ? 1 : 0,
+                }}
+              />
               {FONT_SCALE_OPTIONS.map((opt) => {
                 const selected = fontScale === opt.value;
                 return (
                   <button
                     key={opt.value}
                     type="button"
+                    data-slide-key={opt.value}
                     onClick={() => setFontScale(opt.value)}
                     aria-pressed={selected}
                     aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
                     title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`min-h-7 rounded-full px-2 py-1 text-[11px] font-bold transition-colors ${selected
-                        ? 'bg-[#0B1A33] text-white shadow-xs'
+                    className={`relative z-10 min-h-7 rounded-full px-2 py-1 text-[11px] font-bold transition-colors duration-200 ${selected
+                        ? 'text-white'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
                   >
