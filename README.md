@@ -9,6 +9,16 @@
 - **Mode Kelas (Live):** Papan tulis pintar berbasis suara + sinkronisasi real-time Socket.IO (`< 1 dtk`), gabung siswa lewat kode kelas / QR tanpa email, presensi otomatis, roda putar & bagi kelompok, kuis papan live, terjemahan langsung di papan, ekspor PNG/PDF, dan izin edit siswa terkendali (1 siswa pada satu waktu).
 - **Mode Mandiri:** Challenge belajar mandiri (pilihan ganda, isian rumpang, dan soal berbicara), latihan berbicara baca-lalu-dikoreksi tanpa menyimpan audio dan tanpa skor aksen (Indonesia, Inggris, Jerman), mading digital baca-saja, kamus offline trilingual, poin & level pribadi, serta dasbor progres guru.
 
+### Keunggulan AI papan tulis
+
+- **Agen papan berbasis Google ADK** dapat merancang beberapa materi dalam satu permintaan, membaca konteks papan yang sudah ada, dan mencoba memperbaiki rancangan yang gagal validasi.
+- **Bisa menggambar komponen SVG sendiri** seperti diagram, garis, bentuk, kurva, dan label. Server menyusun SVG dari geometri yang dibatasi dan tervalidasi.
+- **Preview aman untuk guru.** Materi baru berupa draf, penempatannya menghindari kartu yang ada, dan hasil tidak tersimpan atau dipublikasikan otomatis.
+- **Gemini 3.1 Flash-Lite** berjalan di server. Tanpa API key, parser lokal tetap dapat menangani perintah papan terstruktur.
+- **Batas sumber daya jelas:** hingga enam item, 40 bentuk per SVG, tiga panggilan model, dan timeout inferensi empat detik.
+
+Aktifkan dengan mengisi `GEMINI_API_KEY` dan `NOLA_AUTH_SECRET` di environment server. Dokumentasi request dan response ada di [docs/board-agent.md](docs/board-agent.md). Integrasi tombol dan renderer SVG ke kanvas belum tersedia.
+
 ---
 
 ## Rute aplikasi

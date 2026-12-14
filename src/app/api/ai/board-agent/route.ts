@@ -1,0 +1,40 @@
+import { z } from 'zod';
+import { getTeacherSession } from '@/lib/auth';
+import { checkAiRateLimit, sanitizeBoardElements, sanitizeText } from '@/lib/security';
+import { localPreview, runBoardAgent } from '@/lib/ai/board/harness';
+
+export const runtime = 'nodejs';
+export const maxDuration = 10;
+
+const input = z.object({
+  prompt: z.string().trim().min(1).max(1000),
+  language: z.enum(['id', 'en', 'de']).optional(),
+  existingElements: z.array(z.record(z.unknown())).max(149).default([]),
+}).strict();
+
+export async function POST(request: Request) {
+  if (process.env.NODE_ENV === 'production' && (process.env.NOLA_AUTH_SECRET?.trim().length ?? 0) < 16)
+    return Response.json({ error: 'Rahasia sesi guru belum dikonfigurasi.' }, { status: 503 });
+
+  const teacher = await getTeacherSession(request);
+  if (!teacher) return Response.json({ error: 'Masuk sebagai guru terlebih dahulu.' }, { status: 401 });
+
+  const rate = checkAiRateLimit('board:teacher:' + teacher.id);
+  if (!rate.allowed) return Response.json({ error: 'Batas permintaan tercapai.' }, {
+    status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+  });
+
+  const parsed = input.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: 'Periksa perintah dan isi papan.' }, { status: 400 });
+  const prompt = sanitizeText(parsed.data.prompt.normalize('NFC'), 1000);
+  if (!prompt) return Response.json({ error: 'Perintah kosong.' }, { status: 400 });
+  const lang = parsed.data.language ?? teacher.preferredLanguage ?? 'id';
+  const board = sanitizeBoardElements(parsed.data.existingElements);
+  const preview = await runBoardAgent(prompt, lang, board, request.signal)
+    .catch(() => localPreview(prompt, lang, board, 'agent_unavailable'));
+  const ok = preview.elements.length + preview.components.length > 0;
+  return Response.json({
+    ...preview, ok, previewOnly: true,
+    ...(!ok && { error: 'Pratinjau belum tersedia. Coba perintah lain atau gunakan editor manual.' }),
+  }, { status: ok ? 200 : 422, headers: { 'Cache-Control': 'private, no-store' } });
+}
