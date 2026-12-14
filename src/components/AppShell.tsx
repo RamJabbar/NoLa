@@ -17,7 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#FBF6EE] text-[#0B1A33]">
+    <div className="flex min-h-dvh flex-col text-[#0B1A33]">
       <Navbar />
       <main id="main-content" className="min-w-0 flex-1">
         <PageTransition>{children}</PageTransition>

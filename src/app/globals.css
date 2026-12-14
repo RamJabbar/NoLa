@@ -70,6 +70,13 @@
 
   body {
     background-color: var(--nola-bg);
+    background-image:
+      radial-gradient(ellipse 75% 45% at 12% 0%, rgba(22, 93, 252, 0.075) 0%, transparent 65%),
+      radial-gradient(ellipse 65% 45% at 88% 8%, rgba(255, 107, 26, 0.08) 0%, transparent 65%),
+      radial-gradient(ellipse 70% 50% at 50% 100%, rgba(22, 93, 252, 0.045) 0%, transparent 70%),
+      radial-gradient(rgba(11, 26, 51, 0.055) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+    background-attachment: fixed, fixed, fixed, scroll;
     color: var(--nola-ink);
     font-family: var(--nola-font-sans);
     font-size: 1rem;
@@ -373,6 +380,91 @@
 .nola-reveal[data-visible="true"] {
   opacity: 1;
   transform: translate3d(0, 0, 0);
+}
+
+/* 3D Card Flip utilities */
+.nola-flip-scene {
+  perspective: 1200px;
+}
+
+.nola-flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nola-flip-scene:hover .nola-flip-card,
+.nola-flip-card[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.nola-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.nola-flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Staggered chart bar rise */
+.nola-bar-rise {
+  transform-origin: bottom center;
+  transform: scaleY(0.08);
+  opacity: 0;
+  transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1) var(--nola-delay, 0ms),
+    opacity 420ms ease var(--nola-delay, 0ms);
+}
+
+.nola-bar-rise[data-visible="true"] {
+  transform: scaleY(1);
+  opacity: 1;
+}
+
+/* Crisp GPU-composited hover/focus tooltip */
+.nola-tip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.nola-tip {
+  pointer-events: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 60;
+  white-space: nowrap;
+  border-radius: 9999px;
+  background-color: #0B1A33;
+  color: #ffffff;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 8px 20px rgba(11, 26, 51, 0.22);
+  opacity: 0;
+  transform: translate3d(-50%, 4px, 0) scale(0.96);
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nola-tip-wrap:hover > .nola-tip,
+.nola-tip-wrap:focus-within > .nola-tip {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+.nola-tip.nola-tip-bottom {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform: translate3d(-50%, -4px, 0) scale(0.96);
+}
+
+.nola-tip-wrap:hover > .nola-tip.nola-tip-bottom,
+.nola-tip-wrap:focus-within > .nola-tip.nola-tip-bottom {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
 }
 
 @media (prefers-reduced-motion: reduce) {

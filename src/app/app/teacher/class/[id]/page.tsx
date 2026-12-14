@@ -10,6 +10,7 @@ import {
   BookmarkPlus,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Columns2,
   Copy,
@@ -430,6 +431,7 @@ export default function TeacherClassStudioPage() {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('attendance');
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [saveMaterialOpen, setSaveMaterialOpen] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
   const [generatingVoiceQuiz, setGeneratingVoiceQuiz] = useState(false);
@@ -1146,217 +1148,289 @@ export default function TeacherClassStudioPage() {
     );
   }
 
+  const cleanSessionTitle = (() => {
+    const raw = (sessionTitle || 'Sesi Aktif').trim();
+    const suffixes = [`— ${classRoom.name}`, `- ${classRoom.name}`];
+    for (const suffix of suffixes) {
+      if (raw.endsWith(suffix)) {
+        const trimmed = raw.slice(0, -suffix.length).trim();
+        if (trimmed) return trimmed;
+      }
+    }
+    return raw;
+  })();
+
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-3 py-3 sm:px-5 sm:py-4 space-y-3">
-      {/* Studio Top Bar */}
-      <header className="no-print border-b border-nola-border-strong pb-3 sm:pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Back + Class Name + Code + QR + Connection Pill */}
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <Link
-              href="/app/teacher"
-              aria-label="Kembali ke Hub Guru"
-              className="touch-target inline-flex items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-5 sm:px-6">
+      {/* Studio Top Bar — Warm Tactile NoLa Brand System (3-Tier Hierarchy) */}
+      <header className="no-print -mx-3 border-b border-[#EBE3D9] bg-[#FDF8F2]/90 px-3 py-3 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-md sm:-mx-6 sm:px-6">
+        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-4">
+          {/* Left Zone: Navigation & Class Identity */}
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="nola-tip-wrap">
+              <Link
+                href="/app/teacher"
+                aria-label="Kembali ke Hub Guru"
+                className="group inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#EBE3D9] bg-white text-[#0F172A] shadow-xs transition-all duration-150 hover:border-[#F25C05]/40 hover:text-[#F25C05]"
+              >
+                <ArrowLeft className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
+              </Link>
+              <span className="nola-tip nola-tip-bottom" role="tooltip">
+                Kembali ke Hub Guru
+              </span>
+            </span>
 
             <div className="min-w-0">
-              <h1 className="font-editorial text-xl leading-tight text-nola-ink sm:text-2xl">
+              <h1 className="truncate font-sans text-[18px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
                 {classRoom.name}
               </h1>
-              <p className="truncate text-xs text-[var(--nola-ink-secondary)]">
-                {sessionTitle || 'Sesi Aktif'}
-              </p>
-            </div>
-
-            {/* Copyable Class Code + QR Button */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => void handleCopyCode()}
-                title="Salin kode kelas"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 font-mono text-xs font-extrabold tracking-wider text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
-              >
-                <span>{classRoom.classCode}</span>
-                {copiedCode ? (
-                  <Check className="h-3.5 w-3.5 text-[var(--nola-success)]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] leading-none">
+                <span className="truncate font-medium text-[#64748B]">{cleanSessionTitle}</span>
+                <span aria-hidden="true" className="text-[#CBD5E1]">
+                  ·
+                </span>
+                {connectionStatus === 'connected' && (
+                  <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#0F766E]">
+                    <span
+                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 ring-4 ring-emerald-500/15"
+                      aria-hidden="true"
+                    />
+                    <span>{messages.sync.connected}</span>
+                  </span>
                 )}
-              </button>
+                {(connectionStatus === 'connecting' || connectionStatus === 'reconnecting') && (
+                  <button
+                    type="button"
+                    onClick={reconnectNow}
+                    className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#B45309] transition-colors duration-150 hover:text-[#0F172A]"
+                  >
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    <span>{messages.sync.reconnecting}</span>
+                  </button>
+                )}
+                {connectionStatus === 'offline' && (
+                  <button
+                    type="button"
+                    onClick={reconnectNow}
+                    title={messages.sync.offlineModeNotice}
+                    className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#B91C1C] transition-colors duration-150 hover:underline"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-red-500 ring-4 ring-red-500/15" aria-hidden="true" />
+                    <span>Offline (Papan Lokal)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Zone: 3-Tier NoLa Toolbar */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Tier 1: Class Session (NOLA26 & QR Kelas) */}
+            <div className="flex items-center gap-1.5">
+              <span className="nola-tip-wrap">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCode()}
+                  aria-label="Salin kode kelas"
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[#BFDBFE]/80 bg-[#EFF6FF] px-3 font-mono text-[12.5px] font-semibold tracking-wider text-[#1D4ED8] tabular-nums transition-colors duration-150 hover:bg-[#DBEAFE]"
+                >
+                  <span>{classRoom.classCode}</span>
+                  {copiedCode ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-[#2563EB]/80" aria-hidden="true" />
+                  )}
+                </button>
+                <span className="nola-tip nola-tip-bottom" role="tooltip">
+                  {copiedCode ? 'Disalin' : 'Salin kode kelas'}
+                </span>
+              </span>
 
               <button
                 type="button"
                 onClick={() => setQrModalOpen(true)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+                aria-label="Tampilkan QR Kelas"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#EBE3D9] bg-white px-3.5 text-[13px] font-medium text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-[#F25C05]/40 active:scale-[0.98]"
               >
-                <QrCode className="h-4 w-4 text-[var(--nola-primary)]" />
+                <QrCode className="h-3.5 w-3.5 text-[#F25C05]" aria-hidden="true" />
                 <span>QR Kelas</span>
-                <span className="rounded-full bg-[var(--nola-surface-subtle)] px-1.5 py-0.5 text-[11px]">
+                <span className="rounded-full bg-[#FFF4EB] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-[#EA580C] tabular-nums">
                   {presentCount}
                 </span>
               </button>
             </div>
 
-            {/* Live Sync Connection Status Pill */}
-            <div className="flex items-center gap-1.5">
-              {connectionStatus === 'connected' && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-success-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-success)]">
-                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{messages.sync.connected}</span>
-                </span>
-              )}
-              {(connectionStatus === 'connecting' || connectionStatus === 'reconnecting') && (
-                <button
-                  type="button"
-                  onClick={reconnectNow}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-warning-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-warning)]"
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <span>{messages.sync.reconnecting}</span>
-                </button>
-              )}
-              {connectionStatus === 'offline' && (
-                <button
-                  type="button"
-                  onClick={reconnectNow}
-                  title={messages.sync.offlineModeNotice}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-danger-soft)] px-2.5 py-1 text-xs font-bold text-[var(--nola-danger)]"
-                >
-                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Offline (Papan Lokal)</span>
-                </button>
-              )}
-            </div>
-          </div>
+            <span className="hidden h-4 w-px bg-[#EBE3D9] sm:inline-block" aria-hidden="true" />
 
-          {/* Right: Language, New Session, Undo/Redo, Save Material, PNG/PDF, Drawer Toggle */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Board Language Switcher */}
-            <div
-              className="inline-flex rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-0.5"
-              role="group"
-              aria-label="Bahasa papan tulis & suara"
-            >
-              {(['id', 'en', 'de'] as LanguageCode[]).map((code) => (
+            {/* Tier 2: Editor Controls (Language Pill Track + Borderless Ghost Icons) */}
+            <div className="flex items-center gap-1">
+              <div
+                className="mr-1 inline-flex h-9 items-center rounded-full border border-[#EBE3D9] bg-[#F7F2EB] p-0.5"
+                role="group"
+                aria-label="Bahasa papan tulis & suara"
+              >
+                {(['id', 'en', 'de'] as LanguageCode[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setBoardLang(code)}
+                    className={`h-7 rounded-full px-2.5 text-[11px] uppercase transition-all duration-150 ${
+                      boardLang === code
+                        ? 'bg-[#0F172A] font-semibold text-white shadow-xs'
+                        : 'font-medium text-[#64748B] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+
+              <span className="nola-tip-wrap">
                 <button
-                  key={code}
                   type="button"
-                  onClick={() => setBoardLang(code)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-bold uppercase transition-colors ${
-                    boardLang === code
-                      ? 'bg-[var(--nola-primary)] text-white'
-                      : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                  onClick={handleUndo}
+                  disabled={undoStack.length === 0}
+                  aria-label="Undo perubahan papan"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <Undo2 className="h-4 w-4" />
+                </button>
+                <span className="nola-tip nola-tip-bottom" role="tooltip">
+                  Undo (Ctrl+Z)
+                </span>
+              </span>
+
+              <span className="nola-tip-wrap">
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={redoStack.length === 0}
+                  aria-label="Redo perubahan papan"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <Redo2 className="h-4 w-4" />
+                </button>
+                <span className="nola-tip nola-tip-bottom" role="tooltip">
+                  Redo (Ctrl+Y)
+                </span>
+              </span>
+
+              <span className="nola-tip-wrap">
+                <button
+                  type="button"
+                  onClick={() => void handleStartNewSession()}
+                  disabled={creatingSession}
+                  aria-label="Sesi Baru"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-50"
+                >
+                  {creatingSession ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#F25C05]" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
+                </button>
+                <span className="nola-tip nola-tip-bottom" role="tooltip">
+                  Mulai Sesi Baru
+                </span>
+              </span>
+
+              <div className="relative">
+                <span className="nola-tip-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setExportMenuOpen((o) => !o)}
+                    aria-expanded={exportMenuOpen}
+                    aria-label="Ekspor papan (PNG / PDF)"
+                    className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] ${
+                      exportMenuOpen ? 'bg-[#F3ECE2] text-[#0F172A]' : ''
+                    }`}
+                  >
+                    <Download className="h-4 w-4" />
+                    <ChevronDown className="h-3 w-3 opacity-75" />
+                  </button>
+                  {!exportMenuOpen && (
+                    <span className="nola-tip nola-tip-bottom" role="tooltip">
+                      Ekspor PNG / PDF
+                    </span>
+                  )}
+                </span>
+
+                {exportMenuOpen && (
+                  <div className="nola-dropdown-in absolute right-0 top-full z-50 mt-2 w-40 rounded-xl border border-[#EBE3D9] bg-white p-1 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        try {
+                          exportBoardToPng(elements, sessionTitle || classRoom.name);
+                          showToast('success', 'Papan tulis berhasil diekspor sebagai PNG.');
+                        } catch (err) {
+                          showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PNG.');
+                        }
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#FAF5EE]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#2563EB]" />
+                      <span>Ekspor PNG</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        try {
+                          exportBoardToPdf(elements, sessionTitle || classRoom.name);
+                        } catch (err) {
+                          showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PDF.');
+                        }
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#FAF5EE]"
+                    >
+                      <FileDown className="h-3.5 w-3.5 text-[#F25C05]" />
+                      <span>Ekspor PDF</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <span className="hidden h-4 w-px bg-[#EBE3D9] sm:inline-block" aria-hidden="true" />
+
+            {/* Tier 3: Workspace Toggle & Signature NoLa Tangerine Primary CTA */}
+            <div className="flex items-center gap-2">
+              <span className="nola-tip-wrap">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen((o) => !o)}
+                  aria-label={drawerOpen ? 'Tutup panel kelas' : 'Buka panel kelas'}
+                  className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150 ${
+                    drawerOpen
+                      ? 'border-[#D5CBBF] bg-[#EFE7DC] text-[#0F172A]'
+                      : 'border-[#EBE3D9] bg-[#F7F2EB] text-[#0F172A] hover:bg-[#EFE7DC]'
                   }`}
                 >
-                  {code}
+                  {drawerOpen ? (
+                    <PanelRightClose className="h-4 w-4" />
+                  ) : (
+                    <PanelRightOpen className="h-4 w-4" />
+                  )}
+                  {(editRequests.length > 0 || activeQuiz?.quiz?.isOpen) && (
+                    <span className="absolute right-0.5 top-0.5 inline-flex h-2 w-2 rounded-full bg-[#F25C05] ring-2 ring-[#FDF8F2]" />
+                  )}
                 </button>
-              ))}
-            </div>
+                <span className="nola-tip nola-tip-bottom" role="tooltip">
+                  {drawerOpen ? 'Tutup Panel Kelas' : 'Buka Panel Kelas'}
+                </span>
+              </span>
 
-            {/* Undo / Redo */}
-            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
-            <div className="inline-flex items-center gap-1">
               <button
                 type="button"
-                onClick={handleUndo}
-                disabled={undoStack.length === 0}
-                title="Undo (Ctrl+Z)"
-                aria-label="Undo perubahan papan"
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--nola-border)] bg-white text-[var(--nola-ink)] hover:border-[var(--nola-primary)] disabled:opacity-40"
+                onClick={() => setSaveMaterialOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#F25C05] px-4 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_6px_rgba(242,92,5,0.28)] transition-all duration-150 hover:bg-[#E05200] active:scale-[0.98]"
               >
-                <Undo2 className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={redoStack.length === 0}
-                title="Redo (Ctrl+Y)"
-                aria-label="Redo perubahan papan"
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--nola-border)] bg-white text-[var(--nola-ink)] hover:border-[var(--nola-primary)] disabled:opacity-40"
-              >
-                <Redo2 className="h-4 w-4" />
+                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Simpan Materi</span>
               </button>
             </div>
-
-            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
-            {/* Start New Session */}
-            <button
-              type="button"
-              onClick={() => void handleStartNewSession()}
-              disabled={creatingSession}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)] disabled:opacity-50"
-            >
-              {creatingSession ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Plus className="h-3.5 w-3.5 text-[var(--nola-primary)]" />
-              )}
-              <span>Sesi Baru</span>
-            </button>
-
-            {/* Save Material */}
-            <button
-              type="button"
-              onClick={() => setSaveMaterialOpen(true)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--nola-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--nola-primary-hover)]"
-            >
-              <BookmarkPlus className="h-3.5 w-3.5" />
-              <span>Simpan Materi</span>
-            </button>
-
-            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
-            {/* PNG & PDF Exports */}
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  exportBoardToPng(elements, sessionTitle || classRoom.name);
-                  showToast('success', 'Papan tulis berhasil diekspor sebagai PNG.');
-                } catch (err) {
-                  showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PNG.');
-                }
-              }}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>PNG</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  exportBoardToPdf(elements, sessionTitle || classRoom.name);
-                } catch (err) {
-                  showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PDF.');
-                }
-              }}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
-            >
-              <FileDown className="h-3.5 w-3.5" />
-              <span>PDF</span>
-            </button>
-
-            <span className="hidden h-5 w-px bg-[var(--nola-border)] sm:inline-block" aria-hidden="true" />
-            {/* Drawer Toggle */}
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((o) => !o)}
-              aria-label={drawerOpen ? 'Tutup panel kelas' : 'Buka panel kelas'}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
-            >
-              {drawerOpen ? (
-                <PanelRightClose className="h-4 w-4" />
-              ) : (
-                <PanelRightOpen className="h-4 w-4" />
-              )}
-              <span className="hidden sm:inline">Panel Kelas</span>
-              {(editRequests.length > 0 || activeQuiz?.quiz?.isOpen) && (
-                <span className="ml-0.5 inline-flex h-2 w-2 rounded-full bg-[var(--nola-accent)]" />
-              )}
-            </button>
           </div>
         </div>
       </header>
@@ -1411,68 +1485,84 @@ export default function TeacherClassStudioPage() {
             onFallbackTemplate={handleVoiceFallbackTemplate}
           />
 
-          {/* Manual Element Add Toolbar (always usable offline or if AI fails) */}
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-y border-nola-border py-2">
+          {/* Manual Element Add Toolbar (Icon-only with crisp hover tooltips on 1 single spacious row) */}
+          <div className="no-print flex items-center justify-between gap-3 rounded-2xl border border-[#E7DFD3]/80 bg-white/85 px-4 py-2 shadow-2xs">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-bold text-[var(--nola-ink-secondary)] mr-1">
-                Tambah ke papan
+              <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                Tambah
               </span>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('vocab_card')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <BookOpen className="h-3.5 w-3.5 text-[var(--nola-primary)]" /> Kartu Kosakata
-              </button>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('sentence_analysis')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <SplitSquareHorizontal className="h-3.5 w-3.5 text-[var(--nola-accent)]" /> Bedah Kalimat
-              </button>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('language_compare')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <Columns2 className="h-3.5 w-3.5 text-[var(--nola-danger)]" /> Bandingkan Bahasa
-              </button>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('text')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <FileText className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> Teks
-              </button>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('concept_map')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <Network className="h-3.5 w-3.5 text-[var(--nola-accent)]" /> Peta Konsep
-              </button>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('list')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <List className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> Daftar
-              </button>
-              <button
-                type="button"
-                onClick={() => handleManualAdd('table')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-border-strong)] hover:bg-[var(--nola-surface-subtle)]"
-              >
-                <Table2 className="h-3.5 w-3.5 text-[var(--nola-ink-secondary)]" /> Tabel
-              </button>
+              {[
+                {
+                  type: 'vocab_card' as const,
+                  label: 'Kartu Kosakata',
+                  icon: BookOpen,
+                  iconClass: 'text-[#FF6B1A]',
+                  hoverClass: 'hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB]',
+                },
+                {
+                  type: 'sentence_analysis' as const,
+                  label: 'Bedah Kalimat',
+                  icon: SplitSquareHorizontal,
+                  iconClass: 'text-[#165DFC]',
+                  hoverClass: 'hover:border-[#165DFC]/40 hover:bg-[#EEF4FF]',
+                },
+                {
+                  type: 'language_compare' as const,
+                  label: 'Bandingkan Bahasa',
+                  icon: Columns2,
+                  iconClass: 'text-[#FF6B1A]',
+                  hoverClass: 'hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB]',
+                },
+                {
+                  type: 'text' as const,
+                  label: 'Teks',
+                  icon: FileText,
+                  iconClass: 'text-[#4A5568]',
+                  hoverClass: 'hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6]',
+                },
+                {
+                  type: 'concept_map' as const,
+                  label: 'Peta Konsep',
+                  icon: Network,
+                  iconClass: 'text-[#165DFC]',
+                  hoverClass: 'hover:border-[#165DFC]/40 hover:bg-[#EEF4FF]',
+                },
+                {
+                  type: 'list' as const,
+                  label: 'Daftar',
+                  icon: List,
+                  iconClass: 'text-[#4A5568]',
+                  hoverClass: 'hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6]',
+                },
+                {
+                  type: 'table' as const,
+                  label: 'Tabel',
+                  icon: Table2,
+                  iconClass: 'text-[#4A5568]',
+                  hoverClass: 'hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6]',
+                },
+              ].map(({ type, label, icon: Icon, iconClass, hoverClass }) => (
+                <span key={type} className="nola-tip-wrap">
+                  <button
+                    type="button"
+                    onClick={() => handleManualAdd(type)}
+                    aria-label={`Tambah ${label}`}
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/70 transition ${hoverClass}`}
+                  >
+                    <Icon className={`h-4 w-4 ${iconClass}`} aria-hidden="true" />
+                  </button>
+                  <span className="nola-tip" role="tooltip">
+                    {label}
+                  </span>
+                </span>
+              ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {activeEditorName && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-950">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-950">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Editor Siswa: {activeEditorName}</span>
+                  <span>Editor: {activeEditorName}</span>
                   <button
                     type="button"
                     onClick={() => revokeEditAccess(editLockStudentId ?? undefined)}
@@ -1484,17 +1574,23 @@ export default function TeacherClassStudioPage() {
               )}
 
               {elements.length > 0 && !confirmClear && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(true)}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-[var(--nola-danger)] hover:bg-red-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Bersihkan
-                </button>
+                <span className="nola-tip-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(true)}
+                    aria-label="Bersihkan papan"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-200 bg-red-50/70 text-red-600 transition hover:bg-red-100"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <span className="nola-tip" role="tooltip">
+                    Bersihkan papan
+                  </span>
+                </span>
               )}
               {confirmClear && (
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-xs">
-                  <span className="font-semibold text-[var(--nola-danger)]">Hapus semua?</span>
+                <div className="nola-dropdown-in inline-flex h-9 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3 text-xs">
+                  <span className="font-semibold text-red-700">Hapus semua?</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1503,14 +1599,14 @@ export default function TeacherClassStudioPage() {
                       setConfirmClear(false);
                       showToast('info', 'Papan dibersihkan. Gunakan Undo (Ctrl+Z) untuk mengembalikan.');
                     }}
-                    className="rounded bg-[var(--nola-danger)] px-2 py-0.5 font-bold text-white"
+                    className="rounded-full bg-red-600 px-2.5 py-0.5 font-bold text-white"
                   >
                     Ya
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmClear(false)}
-                    className="rounded bg-white px-2 py-0.5 font-semibold text-[var(--nola-ink)] border border-[var(--nola-border)]"
+                    className="rounded-full border border-[#E7DFD3] bg-white px-2.5 py-0.5 font-semibold text-[#0B1A33]"
                   >
                     Batal
                   </button>

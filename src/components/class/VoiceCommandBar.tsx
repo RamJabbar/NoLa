@@ -10,7 +10,6 @@ import {
   Send,
   ShieldCheck,
   Square,
-  Terminal,
 } from 'lucide-react';
 import { getSpeechLocale } from '@/lib/i18n';
 import { useI18n } from '@/components/I18nProvider';
@@ -74,13 +73,6 @@ export interface VoiceCommandBarProps {
   onQuizRequested: (count: number) => void;
   onFallbackTemplate?: (transcript: string, fallbackEl?: BoardElement) => void;
 }
-
-const EXAMPLE_COMMANDS = [
-  'buat kartu kosakata tema makanan dalam bahasa Jerman',
-  'bedah kalimat: Adik membaca buku di perpustakaan',
-  'bandingkan kalimat ini dalam bahasa Indonesia dan Jerman',
-  'buat kuis 5 soal',
-] as const;
 
 function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
   if (typeof window === 'undefined') return null;
@@ -336,20 +328,14 @@ export function VoiceCommandBar({
     void executeCommand(commandText);
   };
 
-  const handleExampleClick = (example: string) => {
-    if (disabled || processing) return;
-    setCommandText(example);
-    void executeCommand(example);
-  };
-
   return (
     <section
       aria-label={messages.whiteboard.voiceButton}
-      className="nola-card p-3.5 sm:p-4"
+      className="nola-card p-4 sm:p-5"
     >
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/55 p-1.5 transition-colors focus-within:border-[#165DFC]/50 focus-within:bg-white sm:flex-row sm:items-center"
       >
         {/* Voice Mic Button */}
         <button
@@ -357,15 +343,15 @@ export function VoiceCommandBar({
           onClick={isListening ? stopListening : startListening}
           disabled={disabled || processing || !speechSupported}
           aria-pressed={isListening}
-          className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
+          className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-all sm:text-sm ${
             isListening
               ? 'animate-pulse bg-[var(--nola-danger)] text-white shadow-sm'
-              : 'bg-[var(--nola-primary)] text-white hover:bg-[var(--nola-primary-hover)] disabled:opacity-50'
+              : 'bg-[#FF6B1A] text-white shadow-2xs hover:bg-[#EA580C] disabled:opacity-50'
           }`}
         >
           {isListening ? (
             <>
-              <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+              <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               <span>{messages.whiteboard.voiceStop}</span>
             </>
           ) : speechSupported ? (
@@ -390,7 +376,7 @@ export function VoiceCommandBar({
             disabled={disabled || processing}
             aria-label={messages.whiteboard.voiceButton}
             placeholder={messages.whiteboard.voiceHint}
-            className="min-h-11 w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2 text-sm text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)] disabled:bg-[var(--nola-surface-subtle)]"
+            className="h-10 w-full rounded-xl bg-transparent px-3 text-sm text-[#0B1A33] placeholder:text-[#64748B] focus:outline-none disabled:opacity-60"
           />
         </div>
 
@@ -398,12 +384,12 @@ export function VoiceCommandBar({
         <button
           type="submit"
           disabled={disabled || processing || !commandText.trim()}
-          className="nola-btn-secondary shrink-0"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7DFD3] bg-white px-4 text-xs font-bold text-[#0B1A33] shadow-2xs transition hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6] disabled:opacity-45 sm:text-sm"
         >
           {processing ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            <Send className="h-4 w-4" aria-hidden="true" />
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           <span>
             {processing ? messages.whiteboard.voiceProcessing : messages.common.submit}
@@ -430,24 +416,11 @@ export function VoiceCommandBar({
         </div>
       )}
 
-      {/* Quick Example Command Chips */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--nola-ink-muted)]">
-          <Terminal className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
-          {messages.whiteboard.voiceExamplesTitle}:
-        </span>
-        {EXAMPLE_COMMANDS.map((example) => (
-          <button
-            key={example}
-            type="button"
-            disabled={disabled || processing}
-            onClick={() => handleExampleClick(example)}
-            className="rounded-full border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--nola-ink-secondary)] transition-colors hover:border-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface)] hover:text-[var(--nola-ink)] disabled:opacity-50"
-          >
-            “{example}”
-          </button>
-        ))}
-      </div>
+      {/* Subtle Privacy Note */}
+      <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#64748B]/85">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nola-success)]" aria-hidden="true" />
+        <span>{messages.speaking.privacyReminder}</span>
+      </p>
 
       {/* Status / Warning / Error Feedback */}
       {statusNotice && (
@@ -490,12 +463,6 @@ export function VoiceCommandBar({
           </div>
         </div>
       )}
-
-      {/* Privacy reminder */}
-      <p className="mt-2 flex items-center gap-1 text-[0.7rem] text-[var(--nola-ink-muted)]">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nola-success)]" aria-hidden="true" />
-        <span>{messages.speaking.privacyReminder}</span>
-      </p>
     </section>
   );
 }

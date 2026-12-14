@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -11,27 +11,20 @@ import {
   GraduationCap,
   Layers,
   Lock,
-  LogOut,
-  Menu,
   Mic,
   Newspaper,
   QrCode,
+  RotateCw,
   ShieldCheck,
   Sparkles,
   User,
   Users,
   Volume2,
-  WifiOff,
-  X,
 } from 'lucide-react';
-import {
-  notifyAuthChanged,
-  useI18n,
-  type FontScale,
-} from '@/components/I18nProvider';
+import { useI18n } from '@/components/I18nProvider';
 import { ScrollReveal } from '@/components/MotionPrimitives';
+import { Navbar } from '@/components/Navbar';
 import { NolaLogo } from '@/components/NolaLogo';
-import { isSupportedLanguage, SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import type { StudentSessionUser, TeacherSessionUser } from '@/types';
 
 interface AuthMeResponse {
@@ -45,25 +38,39 @@ interface AuthMeResponse {
     | null;
 }
 
-const FONT_SCALE_OPTIONS: Array<{ value: FontScale; label: string; aria: string }> = [
-  { value: 'normal', label: 'A', aria: '100%' },
-  { value: 'large', label: 'A+', aria: '112.5%' },
-  { value: 'xlarge', label: 'A++', aria: '125%' },
-];
-
 export default function HomePage() {
-  const { lang, setLang, messages: m, fontScale, setFontScale, isOnline } = useI18n();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const { lang, messages: m } = useI18n();
   const [quizChoice, setQuizChoice] = useState<string>('Evaporasi');
+  const [flippedLang, setFlippedLang] = useState<Record<string, boolean>>({});
   const [auth, setAuth] = useState<AuthMeResponse>({ teacher: null, student: null });
-  const [loggingOut, setLoggingOut] = useState(false);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [chartVisible, setChartVisible] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const el = chartRef.current;
+    if (!el) return;
+    if (
+      typeof window === 'undefined' ||
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setChartVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setChartVisible(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   // Register Service Worker (same as AppShell)
@@ -105,27 +112,6 @@ export default function HomePage() {
     };
   }, [fetchAuth]);
 
-  const handleLogout = async (role: 'teacher' | 'student' | 'all' = 'all') => {
-    setLoggingOut(true);
-    try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ role }),
-      });
-      setAuth((prev) => ({
-        teacher: role === 'teacher' || role === 'all' ? null : prev.teacher,
-        student: role === 'student' || role === 'all' ? null : prev.student,
-      }));
-      notifyAuthChanged();
-    } catch {
-      // Ignore network errors during offline logout attempt
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
   const copy = {
     id: {
       navHow: 'Cara kerja',
@@ -165,15 +151,6 @@ export default function HomePage() {
     },
   }[lang];
 
-  const appNavLinks = [
-    { href: '#ruang-belajar', label: m.landing.workspace },
-    { href: '/app/teacher', label: m.roles.teacher },
-    { href: '/app/join', label: m.nav.joinClass },
-    { href: '/app/mading', label: m.nav.mading },
-    { href: '/app/speaking', label: m.nav.speaking },
-    { href: '/app/dictionary', label: m.nav.dictionary },
-  ];
-
   const selfStudyLinks = [
     {
       href: '/app/dictionary',
@@ -196,250 +173,9 @@ export default function HomePage() {
   ];
 
   return (
-    <div id="top" className="nola-page-enter min-h-dvh bg-[#FBF6EE] text-[#0B1A33]">
-      {/* 1. NAVBAR (Scroll-aware Pill + Full AppShell/Navbar Functions) */}
-      <header
-        className={`no-print pointer-events-none sticky z-40 px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 ${
-          scrolled ? 'top-2.5' : 'top-4'
-        }`}
-      >
-        <div
-          className={`pointer-events-auto mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-6 ${
-            scrolled
-              ? 'min-h-[60px] border-[#D5CBBF] bg-white/98 py-2 shadow-[0_14px_38px_rgba(11,26,51,0.12)] backdrop-blur-lg'
-              : 'min-h-[66px] border-[#E7DFD3] bg-white/95 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md'
-          }`}
-        >
-          <Link href="#top" className="shrink-0">
-            <NolaLogo />
-          </Link>
-
-          {/* Desktop Navigation: Section links + Direct App links */}
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden min-w-0 items-center gap-3 text-[13px] font-semibold text-[#4A5568] lg:flex xl:gap-5 xl:text-sm"
-          >
-            <a href="#ruang-belajar" className="whitespace-nowrap transition hover:text-[#0B1A33]">
-              {m.landing.workspace}
-            </a>
-            <Link href="/app/teacher" className="whitespace-nowrap transition hover:text-[#0B1A33]">
-              {m.roles.teacher}
-            </Link>
-            <Link href="/app/join" className="whitespace-nowrap transition hover:text-[#0B1A33]">
-              {m.nav.joinClass}
-            </Link>
-            <Link href="/app/mading" className="whitespace-nowrap transition hover:text-[#0B1A33]">
-              {m.nav.mading}
-            </Link>
-            <Link href="/app/speaking" className="whitespace-nowrap transition hover:text-[#0B1A33]">
-              {m.nav.speaking}
-            </Link>
-            <Link href="/app/dictionary" className="whitespace-nowrap transition hover:text-[#0B1A33]">
-              {m.nav.dictionary}
-            </Link>
-          </nav>
-
-          {/* Right Utilities: Offline pill, ID/EN/DE, A/A+/A++, Auth Session Badge, Mobile Menu */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {!isOnline && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800"
-                title={m.common.offline}
-              >
-                <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{m.common.offline}</span>
-              </span>
-            )}
-
-            {/* Language Switcher */}
-            <div
-              role="group"
-              aria-label={m.nav.languageSwitcher}
-              className="hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 sm:inline-flex"
-            >
-              {SUPPORTED_LANGUAGES.map(({ code, nativeLabel }) => {
-                const active = lang === code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={`${m.nav.languageSwitcher}: ${nativeLabel}`}
-                    onClick={() => {
-                      if (isSupportedLanguage(code)) setLang(code);
-                    }}
-                    className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase transition ${
-                      active
-                        ? 'bg-[#0B1A33] text-white shadow-xs'
-                        : 'text-[#5A6577] hover:text-[#0B1A33]'
-                    }`}
-                  >
-                    {code}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Font Size Switcher (A / A+ / A++) */}
-            <div
-              role="group"
-              aria-label={m.whiteboard.fontSizeLabel}
-              className="hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 md:inline-flex"
-            >
-              {FONT_SCALE_OPTIONS.map((opt) => {
-                const selected = fontScale === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setFontScale(opt.value)}
-                    aria-pressed={selected}
-                    aria-label={`${m.whiteboard.fontSizeLabel}: ${opt.aria}`}
-                    title={`${m.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`rounded-full px-2 py-1 text-xs font-bold transition ${
-                      selected
-                        ? 'bg-[#0B1A33] text-white shadow-xs'
-                        : 'text-[#5A6577] hover:text-[#0B1A33]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Active Teacher / Student Session Badge OR Login CTA */}
-            {auth.teacher || auth.student ? (
-              <div className="hidden items-center gap-1.5 sm:flex">
-                {auth.teacher && (
-                  <Link
-                    href="/app/teacher"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3 py-1.5 text-xs font-bold text-[#B94100] transition hover:bg-[#FF6B1A] hover:text-white"
-                    title={`${m.roles.teacher}: ${auth.teacher.name}`}
-                  >
-                    <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-28 truncate">{auth.teacher.name}</span>
-                  </Link>
-                )}
-                {auth.student && (
-                  <Link
-                    href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1.5 text-xs font-bold text-[#165DFC] transition hover:bg-[#165DFC] hover:text-white"
-                    title={`${m.roles.student}: ${auth.student.nickname} (${auth.student.classCode})`}
-                  >
-                    <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-24 truncate">{auth.student.nickname}</span>
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleLogout('all')}
-                  disabled={loggingOut}
-                  aria-label={m.nav.logout}
-                  title={m.nav.logout}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E7DFD3] bg-white text-[#4A5568] transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/app/login"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1A33] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#162D54] sm:text-sm"
-              >
-                {m.nav.login}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
-
-            {/* Mobile Menu Toggle */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-expanded={mobileMenuOpen}
-              aria-label={mobileMenuOpen ? m.common.close : 'Menu'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] lg:hidden"
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Dropdown Drawer */}
-        {mobileMenuOpen && (
-          <div className="nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-6xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl lg:hidden">
-            <nav className="grid grid-cols-2 gap-2 text-sm font-semibold">
-              {appNavLinks.map((item) =>
-                item.href.startsWith('#') ? (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-2.5 text-[#0B1A33]"
-                  >
-                    {item.label}
-                  </a>
-                ) : (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-2.5 text-[#0B1A33]"
-                  >
-                    {item.label}
-                  </Link>
-                )
-              )}
-            </nav>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DFD3] pt-3">
-              <div className="inline-flex items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5">
-                {SUPPORTED_LANGUAGES.map(({ code }) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      if (isSupportedLanguage(code)) setLang(code);
-                    }}
-                    className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${
-                      lang === code ? 'bg-[#0B1A33] text-white' : 'text-[#5A6577]'
-                    }`}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5">
-                {FONT_SCALE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setFontScale(opt.value)}
-                    className={`rounded-full px-2 py-1 text-xs font-bold ${
-                      fontScale === opt.value ? 'bg-[#0B1A33] text-white' : 'text-[#5A6577]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              {(auth.teacher || auth.student) && (
-                <button
-                  type="button"
-                  onClick={() => void handleLogout('all')}
-                  disabled={loggingOut}
-                  className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-600"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  {m.nav.logout}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
+    <div id="top" className="nola-page-enter min-h-dvh text-[#0B1A33]">
+      {/* 1. UNIFIED NAVBAR */}
+      <Navbar />
 
       <main>
         {/* 2. HERO */}
@@ -488,7 +224,7 @@ export default function HomePage() {
 
             {/* Hero Visual */}
             <div className="relative mx-auto w-full max-w-[540px]">
-              <div className="relative rounded-[2rem] bg-[#165DFC] p-6 pb-16 pt-10 text-white shadow-[0_24px_60px_rgba(22,93,252,0.28)]">
+              <div className="relative rounded-[2rem] bg-[#165DFC] p-6 pb-8 pt-10 text-white shadow-[0_24px_60px_rgba(22,93,252,0.28)]">
                 <div className="nola-float absolute -right-4 -top-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-lg">
                   <Sparkles className="h-7 w-7" />
                 </div>
@@ -577,17 +313,22 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Floating Voice Command */}
-              <div className="mx-auto -mt-8 flex w-[92%] items-center gap-3 rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3 shadow-xl">
+              {/* Voice Command Bar (Cleanly positioned below stage, zero overlap) */}
+              <div className="mt-4 flex w-full items-center gap-3.5 rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3.5 shadow-[0_12px_32px_rgba(11,26,51,0.08)]">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF6B1A] text-white shadow-sm">
                   <Mic className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-[#0B1A33]">
+                  <p className="truncate text-xs font-bold text-[#0B1A33] sm:text-sm">
                     &ldquo;Buat kartu kosakata tema makanan, bahasa Jerman&rdquo;
                   </p>
-                  <p className="text-[11px] text-slate-500">Fast-path AI · &lt; 50 ms</p>
+                  <p className="text-[11px] font-medium text-[#64748B]">
+                    Fast-path AI · &lt; 50 ms
+                  </p>
                 </div>
+                <span className="hidden rounded-full bg-[#FFF3EB] px-2.5 py-1 text-[10px] font-bold text-[#FF6B1A] sm:inline-block">
+                  ID / EN / DE
+                </span>
               </div>
             </div>
           </div>
@@ -1119,50 +860,146 @@ export default function HomePage() {
             </div>
 
             <div className="mt-10 grid gap-5 lg:grid-cols-3">
-              <div className="rounded-2xl bg-white p-6 text-[#0B1A33]">
-                <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-[#FF6B1A]">
-                  Bahasa Indonesia
-                </span>
-                <h3 className="mt-3 text-lg font-bold">Struktur SPOK</h3>
-                <p className="mt-1 text-sm text-[#4A5568]">
-                  Bedah kalimat otomatis menandai Subjek, Predikat, Objek, dan Keterangan.
-                </p>
-                <div className="mt-4 rounded-xl bg-[#0B1A33] p-3 text-xs text-white">
-                  <span className="text-blue-300">Adik</span>{' '}
-                  <span className="text-orange-300">membaca</span>{' '}
-                  <span className="text-emerald-300">buku</span> di perpustakaan.
-                </div>
-              </div>
+              {[
+                {
+                  key: 'id',
+                  badge: 'Bahasa Indonesia',
+                  badgeClass: 'bg-[#FFF3EB] text-[#FF6B1A]',
+                  title: 'Struktur SPOK',
+                  desc: 'Bedah kalimat otomatis menandai Subjek, Predikat, Objek, dan Keterangan.',
+                  frontSentence: (
+                    <>
+                      <span className="text-blue-300">Adik</span>{' '}
+                      <span className="text-orange-300">membaca</span>{' '}
+                      <span className="text-emerald-300">buku</span> di perpustakaan.
+                    </>
+                  ),
+                  backTitle: 'Pola Kalimat Aktif (S-P-O-K)',
+                  backTags: ['S · Subjek', 'P · Predikat', 'O · Objek', 'K · Keterangan'],
+                  backTip: 'Cocok untuk latihan membaca nyaring & bedah teks di kelas.',
+                },
+                {
+                  key: 'en',
+                  badge: 'English',
+                  badgeClass: 'bg-[#EEF4FF] text-[#165DFC]',
+                  title: 'SVO & Tenses',
+                  desc: 'Penandaan Subject, Verb, Object beserta contoh kalimat dan pelafalan TTS.',
+                  frontSentence: (
+                    <>
+                      <span className="text-blue-300">She</span>{' '}
+                      <span className="text-orange-300">reads</span>{' '}
+                      <span className="text-emerald-300">a book</span> every morning.
+                    </>
+                  ),
+                  backTitle: 'Subject–Verb–Object & Tenses',
+                  backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
+                  backTip: 'Langsung terhubung ke latihan berbicara tanpa skor aksen.',
+                },
+                {
+                  key: 'de',
+                  badge: 'Deutsch',
+                  badgeClass: 'bg-slate-100 text-[#0B1A33]',
+                  title: 'V2 & Artikel der/die/das',
+                  desc: 'Akurat menjaga umlaut (ä, ö, ü) dan ß serta artikel kata benda Jerman.',
+                  frontSentence: (
+                    <>
+                      <span className="text-blue-300">Heute</span>{' '}
+                      <span className="text-orange-300">lerne</span> ich{' '}
+                      <span className="text-emerald-300">Deutsch</span>.
+                    </>
+                  ),
+                  backTitle: 'Aturan Verb-Zweit (V2) & Artikel',
+                  backTags: ['der (mask.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
+                  backTip: 'Kata kerja terkonjugasi selalu berada di posisi kedua kalimat.',
+                },
+              ].map((card) => {
+                const isFlipped = Boolean(flippedLang[card.key]);
+                return (
+                  <div
+                    key={card.key}
+                    className="nola-flip-scene min-h-[285px] cursor-pointer"
+                    onClick={() =>
+                      setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }))
+                    }
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setFlippedLang((prev) => ({ ...prev, [card.key]: !prev[card.key] }));
+                      }
+                    }}
+                    aria-label={`${card.badge} — ${card.title}`}
+                  >
+                    <div
+                      className="nola-flip-card min-h-[285px]"
+                      data-flipped={isFlipped ? 'true' : 'false'}
+                    >
+                      {/* Front Face */}
+                      <div className="nola-flip-face absolute inset-0 flex flex-col rounded-2xl bg-white p-6 text-[#0B1A33] shadow-lg">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-bold ${card.badgeClass}`}
+                          >
+                            {card.badge}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
+                            <RotateCw className="h-3 w-3" />
+                            Balik
+                          </span>
+                        </div>
+                        <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
+                          {card.desc}
+                        </p>
+                        <div className="mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white">
+                          {card.frontSentence}
+                        </div>
+                      </div>
 
-              <div className="rounded-2xl bg-white p-6 text-[#0B1A33]">
-                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-[#165DFC]">
-                  English
-                </span>
-                <h3 className="mt-3 text-lg font-bold">SVO &amp; Tenses</h3>
-                <p className="mt-1 text-sm text-[#4A5568]">
-                  Penandaan Subject, Verb, Object beserta contoh kalimat dan pelafalan TTS.
-                </p>
-                <div className="mt-4 rounded-xl bg-[#0B1A33] p-3 text-xs text-white">
-                  <span className="text-blue-300">She</span>{' '}
-                  <span className="text-orange-300">reads</span>{' '}
-                  <span className="text-emerald-300">a book</span> every morning.
-                </div>
-              </div>
+                      {/* Back Face (3D Flipped) */}
+                      <div className="nola-flip-face nola-flip-back absolute inset-0 flex flex-col justify-between rounded-2xl border border-white/15 bg-[#12294D] p-6 text-white shadow-xl">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                              {card.badge}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-200">
+                              <RotateCw className="h-3 w-3" />
+                              Kembali
+                            </span>
+                          </div>
+                          <h3 className="mt-3 text-lg font-extrabold text-white">
+                            {card.backTitle}
+                          </h3>
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            {card.backTags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                          <p className="mt-3 text-xs leading-relaxed text-slate-300">
+                            {card.backTip}
+                          </p>
+                        </div>
 
-              <div className="rounded-2xl bg-white p-6 text-[#0B1A33]">
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-[#0B1A33]">
-                  Deutsch
-                </span>
-                <h3 className="mt-3 text-lg font-bold">V2 &amp; Artikel der/die/das</h3>
-                <p className="mt-1 text-sm text-[#4A5568]">
-                  Akurat menjaga umlaut (ä, ö, ü) dan ß serta artikel kata benda Jerman.
-                </p>
-                <div className="mt-4 rounded-xl bg-[#0B1A33] p-3 text-xs text-white">
-                  <span className="text-blue-300">Heute</span>{' '}
-                  <span className="text-orange-300">lerne</span> ich{' '}
-                  <span className="text-emerald-300">Deutsch</span>.
-                </div>
-              </div>
+                        <Link
+                          href="/app/dictionary"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center justify-between rounded-xl bg-[#FF6B1A] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#EA580C]"
+                        >
+                          <span>Lihat di Kamus Offline</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             </div>
           </ScrollReveal>
@@ -1210,42 +1047,52 @@ export default function HomePage() {
               </div>
             </ScrollReveal>
 
-            <ScrollReveal delay={100}>
-              <div className="nola-card p-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <span className="text-sm font-bold text-[#0B1A33]">Ringkasan Kelas 10A</span>
-                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#165DFC]">
-                    24 Siswa Aktif
-                  </span>
-                </div>
-                <div className="mt-4 grid grid-cols-3 gap-3">
-                  <div className="rounded-xl bg-[#FBF6EE] p-3">
-                    <p className="text-[11px] text-slate-500">Rata-rata</p>
-                    <p className="text-xl font-black text-[#0B1A33]">84%</p>
-                  </div>
-                  <div className="rounded-xl bg-[#FBF6EE] p-3">
-                    <p className="text-[11px] text-slate-500">Challenge</p>
-                    <p className="text-xl font-black text-[#165DFC]">12</p>
-                  </div>
-                  <div className="rounded-xl bg-[#FBF6EE] p-3">
-                    <p className="text-[11px] text-slate-500">Latihan</p>
-                    <p className="text-xl font-black text-[#FF6B1A]">148</p>
-                  </div>
-                </div>
-                <div className="mt-5 flex h-28 items-end gap-2 rounded-xl bg-[#F8FAFC] p-4">
-                  {[48, 62, 58, 76, 72, 84, 88].map((h, idx) => (
-                    <div
-                      key={idx}
-                      style={{ height: `${h}%` }}
-                      title={`Minggu ${idx + 1}: ${h}%`}
-                      className={`flex-1 rounded-t-md transition-all duration-300 hover:opacity-85 ${
-                        idx === 6 ? 'bg-[#FF6B1A]' : 'bg-[#165DFC]'
-                      }`}
-                    />
-                  ))}
-                </div>
+            <div ref={chartRef} className="nola-card p-6">
+              <div
+                data-visible={chartVisible ? 'true' : 'false'}
+                className="nola-reveal flex items-center justify-between border-b border-slate-100 pb-4"
+              >
+                <span className="text-sm font-bold text-[#0B1A33]">Ringkasan Kelas 10A</span>
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#165DFC]">
+                  24 Siswa Aktif
+                </span>
               </div>
-            </ScrollReveal>
+              <div className="mt-4 grid grid-cols-3 gap-3">
+                {[
+                  { label: 'Rata-rata', value: '84%', color: 'text-[#0B1A33]', delay: 90 },
+                  { label: 'Challenge', value: '12', color: 'text-[#165DFC]', delay: 170 },
+                  { label: 'Latihan', value: '148', color: 'text-[#FF6B1A]', delay: 250 },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    data-visible={chartVisible ? 'true' : 'false'}
+                    style={{ '--nola-delay': `${stat.delay}ms` } as CSSProperties}
+                    className="nola-reveal rounded-xl bg-[#FBF6EE] p-3.5"
+                  >
+                    <p className="text-[11px] font-medium text-slate-500">{stat.label}</p>
+                    <p className={`text-xl font-black ${stat.color}`}>{stat.value}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-5 flex h-28 items-end gap-2 rounded-xl bg-[#F8FAFC] p-4">
+                {[48, 62, 58, 76, 72, 84, 88].map((h, idx) => (
+                  <div
+                    key={idx}
+                    data-visible={chartVisible ? 'true' : 'false'}
+                    style={
+                      {
+                        height: `${h}%`,
+                        '--nola-delay': `${300 + idx * 75}ms`,
+                      } as CSSProperties
+                    }
+                    title={`Minggu ${idx + 1}: ${h}%`}
+                    className={`nola-bar-rise flex-1 rounded-t-md hover:opacity-85 ${
+                      idx === 6 ? 'bg-[#FF6B1A]' : 'bg-[#165DFC]'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 

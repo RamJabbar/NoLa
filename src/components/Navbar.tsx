@@ -123,7 +123,7 @@ export function Navbar() {
   };
 
   const navLinks = [
-    { href: '/', label: messages.landing.workspace, icon: Home },
+    { href: pathname === '/' ? '#ruang-belajar' : '/#ruang-belajar', label: messages.landing.workspace, icon: Home },
     { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
     { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
     { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
@@ -131,10 +131,18 @@ export function Navbar() {
     { href: '/app/dictionary', label: messages.nav.dictionary, icon: BookOpen },
   ];
 
+  const isLearningSession =
+    Boolean(pathname?.startsWith('/app/teacher/class/')) ||
+    Boolean(pathname?.startsWith('/app/class/'));
+
   const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
+    if (href.includes('#ruang-belajar')) return pathname === '/';
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
+
+  if (isLearningSession) {
+    return null;
+  }
 
   return (
     <>
@@ -147,15 +155,15 @@ export function Navbar() {
       </a>
 
       <header
-        className={`no-print pointer-events-none sticky z-40 px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 ${
-          scrolled ? 'top-2.5' : 'top-4'
+        className={`no-print pointer-events-none sticky z-40 px-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-5 ${
+          scrolled ? 'top-2.5' : 'top-3.5'
         }`}
       >
         <div
-          className={`pointer-events-auto mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full border px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-6 ${
+          className={`pointer-events-auto mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 overflow-hidden rounded-full border px-3.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-5 ${
             scrolled
-              ? 'min-h-[60px] border-[#D5CBBF] bg-white/98 py-2 shadow-[0_14px_38px_rgba(11,26,51,0.12)] backdrop-blur-lg'
-              : 'min-h-[66px] border-[#E7DFD3] bg-white/95 py-2.5 shadow-[0_8px_30px_rgba(11,26,51,0.06)] backdrop-blur-md'
+              ? 'min-h-[56px] border-[#D5CBBF] bg-white/98 py-1.5 shadow-[0_12px_32px_rgba(11,26,51,0.10)] backdrop-blur-lg'
+              : 'min-h-[60px] border-[#E7DFD3] bg-white/95 py-2 shadow-[0_4px_20px_rgba(11,26,51,0.05)] backdrop-blur-md'
           }`}
         >
           {/* Brand Logo (Top-Left) */}
@@ -167,10 +175,10 @@ export function Navbar() {
             <NolaLogo />
           </Link>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation — compact spacing so nothing clips at 1280px+ */}
           <nav
             aria-label="Primary Navigation"
-            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden lg:flex'} min-w-0 shrink overflow-hidden items-center gap-0.5 xl:gap-1`}
+            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden xl:flex'} min-w-0 flex-1 items-center justify-center gap-0.5`}
           >
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = isActive(href);
@@ -179,7 +187,7 @@ export function Navbar() {
                   key={href}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors ${active
+                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-200 ${active
                       ? 'bg-[#0B1A33] text-white shadow-xs'
                       : 'text-[#4A5568] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
                     }`}
@@ -192,7 +200,7 @@ export function Navbar() {
           </nav>
 
           {/* Right Utilities: Language, Font Size, Auth Badge, Mobile Menu Button */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Language Switcher */}
             <div
               role="group"
@@ -208,7 +216,7 @@ export function Navbar() {
                     onClick={() => setLang(item.code as LanguageCode)}
                     aria-pressed={selected}
                     aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
-                    className={`min-h-8 rounded-full px-2.5 py-1 text-xs font-bold uppercase transition-colors ${selected
+                    className={`min-h-7 rounded-full px-2 py-1 text-[11px] font-bold uppercase transition-colors ${selected
                         ? 'bg-[#0B1A33] text-white shadow-xs'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
@@ -235,7 +243,7 @@ export function Navbar() {
                     aria-pressed={selected}
                     aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
                     title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`min-h-8 rounded-full px-2 py-1 text-xs font-bold transition-colors ${selected
+                    className={`min-h-7 rounded-full px-2 py-1 text-[11px] font-bold transition-colors ${selected
                         ? 'bg-[#0B1A33] text-white shadow-xs'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
@@ -246,8 +254,8 @@ export function Navbar() {
               })}
             </div>
 
-            {/* Signed-in Teacher / Student Badge (Desktop) */}
-            {(auth.teacher || auth.student) && (
+            {/* Signed-in Teacher / Student Badge OR Login CTA (Desktop) */}
+            {auth.teacher || auth.student ? (
               <div className="hidden items-center gap-1.5 sm:flex">
                 {auth.teacher && (
                   <Link
@@ -256,7 +264,7 @@ export function Navbar() {
                     title={`${messages.roles.teacher}: ${auth.teacher.name}`}
                   >
                     <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-16 xl:max-w-24 truncate">{auth.teacher.name}</span>
+                    <span className="max-w-24 xl:max-w-32 truncate">{auth.teacher.name}</span>
                   </Link>
                 )}
                 {auth.student && (
@@ -266,7 +274,7 @@ export function Navbar() {
                     title={`${messages.roles.student}: ${auth.student.nickname} (${auth.student.classCode})`}
                   >
                     <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-16 xl:max-w-24 truncate">{auth.student.nickname}</span>
+                    <span className="max-w-20 xl:max-w-28 truncate">{auth.student.nickname}</span>
                   </Link>
                 )}
                 <button
@@ -280,6 +288,13 @@ export function Navbar() {
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
+            ) : (
+              <Link
+                href="/app/login"
+                className="hidden min-h-9 items-center gap-1.5 rounded-full bg-[#0B1A33] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#162D54] sm:inline-flex"
+              >
+                {messages.nav.login}
+              </Link>
             )}
 
             {/* Mobile Hamburger Button */}
@@ -289,7 +304,7 @@ export function Navbar() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
-              className={`touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 ${isXLarge ? '2xl:hidden' : 'lg:hidden'}`}
+              className={`touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -304,7 +319,7 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div
             id="mobile-nav-menu"
-            className={`nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl ${isXLarge ? '2xl:hidden' : 'lg:hidden'}`}
+            className={`nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
               {navLinks.map(({ href, label, icon: Icon }) => {

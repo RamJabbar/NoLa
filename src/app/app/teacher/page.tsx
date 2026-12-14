@@ -17,6 +17,8 @@ import {
   Plus,
   Presentation,
   QrCode,
+  Search,
+  Sparkles,
   Trash2,
   Trophy,
   Users,
@@ -75,6 +77,8 @@ export default function TeacherHubPage() {
 
   // Materials actions state
   const [copiedMatId, setCopiedMatId] = useState<string | null>(null);
+  const [copiedClassId, setCopiedClassId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [busyMatId, setBusyMatId] = useState<string | null>(null);
 
   const loadHub = useCallback(async () => {
@@ -322,16 +326,45 @@ export default function TeacherHubPage() {
     );
   }
 
+  const totalStudents = classes.reduce((sum, c) => sum + c.studentCount, 0);
+  const activeSessionsCount = classes.filter((c) => Boolean(c.activeSessionId)).length;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredClasses = normalizedQuery
+    ? classes.filter(
+        (c) =>
+          c.name.toLowerCase().includes(normalizedQuery) ||
+          c.classCode.toLowerCase().includes(normalizedQuery) ||
+          c.description.toLowerCase().includes(normalizedQuery)
+      )
+    : classes;
+
+  const handleCopyClassCode = async (cls: TeacherClassSummary) => {
+    try {
+      await navigator.clipboard.writeText(cls.classCode);
+      setCopiedClassId(cls.id);
+      setTimeout(() => {
+        setCopiedClassId((prev) => (prev === cls.id ? null : prev));
+      }, 1800);
+    } catch {
+      // Ignore clipboard errors in restricted browsers
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-      {/* Header */}
-      <header className="flex flex-col justify-between gap-4 border-b border-nola-border-strong pb-6 sm:flex-row sm:items-center">
+      {/* Header + Primary CTA */}
+      <header className="flex flex-col justify-between gap-5 border-b border-[#E7DFD3] pb-6 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-editorial text-4xl font-normal text-nola-ink sm:text-5xl">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FF6B1A] shadow-2xs">
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            Portal Pengajar
+          </span>
+          <h1 className="mt-3 font-sans text-3xl font-black tracking-tight text-[#0B1A33] sm:text-4xl">
             {messages.classes.title}
           </h1>
-          <p className="mt-1 text-sm text-[var(--nola-ink-secondary)]">
-            {teacher.name}
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#4A5568]">
+            <GraduationCap className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
+            <span>{teacher.name}</span>
           </p>
         </div>
 
@@ -342,12 +375,67 @@ export default function TeacherHubPage() {
             setCreateError(null);
             setCreateOpen(true);
           }}
-          className="nola-btn-primary shrink-0"
+          className="nola-btn-primary shrink-0 !px-6 !py-3"
         >
-          <Plus className="h-5 w-5" aria-hidden="true" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{messages.classes.createClass}</span>
         </button>
       </header>
+
+      {/* Summary KPI Strip + Quick Search */}
+      {classes.length > 0 && (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3 shadow-2xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Total Kelas
+              </p>
+              <p className="mt-0.5 text-2xl font-black text-[#0B1A33] tabular-nums">
+                {classes.length}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3 shadow-2xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Sesi Aktif
+              </p>
+              <p className="mt-0.5 text-2xl font-black text-emerald-700 tabular-nums">
+                {activeSessionsCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3 shadow-2xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Total Siswa
+              </p>
+              <p className="mt-0.5 text-2xl font-black text-[#165DFC] tabular-nums">
+                {totalStudents}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E7DFD3] bg-white px-4 py-3 shadow-2xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Materi
+              </p>
+              <p className="mt-0.5 text-2xl font-black text-[#FF6B1A] tabular-nums">
+                {materials.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="relative w-full lg:w-72">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari kelas atau kode..."
+              aria-label="Cari kelas atau kode"
+              className="h-11 w-full rounded-full border border-[#E7DFD3] bg-white pl-10 pr-4 text-sm text-[#0B1A33] placeholder:text-[#64748B] shadow-2xs focus:border-[#165DFC] focus:outline-none"
+            />
+          </div>
+        </div>
+      )}
 
       {error && (
         <div
@@ -366,7 +454,7 @@ export default function TeacherHubPage() {
         </h2>
 
         {classes.length === 0 ? (
-          <div className="nola-card p-8 text-center">
+          <div className="nola-card p-10 text-center">
             <p className="text-sm text-[var(--nola-ink-secondary)]">
               {messages.common.noData}
             </p>
@@ -379,109 +467,163 @@ export default function TeacherHubPage() {
               <span>{messages.classes.createClass}</span>
             </button>
           </div>
+        ) : filteredClasses.length === 0 ? (
+          <div className="nola-card p-8 text-center">
+            <p className="text-sm text-[#4A5568]">
+              Tidak ada kelas yang cocok dengan pencarian “{searchQuery}”.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="nola-btn-secondary mt-3 !text-xs"
+            >
+              Reset pencarian
+            </button>
+          </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {classes.map((cls) => (
-              <article
-                key={cls.id}
-                className="nola-card flex flex-col justify-between p-5"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-editorial text-2xl leading-tight text-nola-ink [overflow-wrap:anywhere]">
-                        {cls.name}
-                      </h3>
-                      {cls.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-[var(--nola-ink-secondary)]">
-                          {cls.description}
-                        </p>
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {filteredClasses.map((cls) => {
+              const isCodeCopied = copiedClassId === cls.id;
+              return (
+                <article
+                  key={cls.id}
+                  className="nola-card-interactive relative flex flex-col justify-between overflow-hidden p-6"
+                >
+                  {/* Subtle top accent bar */}
+                  <div
+                    className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FF6B1A] via-[#FF6B1A]/70 to-[#165DFC]"
+                    aria-hidden="true"
+                  />
+
+                  <div>
+                    {/* Top Metadata Row: Status + Lang + Quick-Copy Code */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {cls.activeSessionId ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
+                            <span className="relative flex h-2 w-2">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                            </span>
+                            {messages.classes.activeSession}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-[#F7F1E6] px-2.5 py-1 text-[11px] font-semibold text-[#64748B]">
+                            Siap Dimulai
+                          </span>
+                        )}
+
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4FF] px-2.5 py-1 text-[11px] font-bold uppercase text-[#165DFC]">
+                          <Globe className="h-3 w-3" aria-hidden="true" />
+                          {cls.language}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyClassCode(cls)}
+                        title="Salin kode kelas"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3 py-1 font-mono text-xs font-extrabold tracking-wider text-[#B94100] transition hover:bg-[#FF6B1A] hover:text-white"
+                      >
+                        <span>{cls.classCode}</span>
+                        {isCodeCopied ? (
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-75" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Class Title & Description */}
+                    <h3 className="mt-4 font-sans text-xl font-extrabold leading-snug tracking-tight text-[#0B1A33] [overflow-wrap:anywhere]">
+                      {cls.name}
+                    </h3>
+                    {cls.description && (
+                      <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#4A5568]">
+                        {cls.description}
+                      </p>
+                    )}
+
+                    {/* Student Count & Active Session Title */}
+                    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#64748B]">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF6EE] px-2.5 py-1 text-[#0B1A33] tabular-nums">
+                        <Users className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
+                        {t('classes.studentsCount', { count: cls.studentCount })}
+                      </span>
+                      {cls.activeSessionTitle && (
+                        <span className="truncate text-[#64748B]">
+                          · {cls.activeSessionTitle}
+                        </span>
                       )}
                     </div>
-                    <span className="shrink-0 rounded-lg border border-[var(--nola-primary)]/30 bg-[var(--nola-primary-soft)] px-2.5 py-1 font-mono text-xs font-extrabold tracking-wider text-[var(--nola-primary-ink)]">
-                      {cls.classCode}
-                    </span>
                   </div>
 
-                  {/* Class details */}
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                    <span className="inline-flex items-center gap-1 text-nola-ink-secondary uppercase">
-                      <Globe className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
-                      {cls.language}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-nola-ink-secondary tabular-nums">
-                      <Users className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
-                      {t('classes.studentsCount', { count: cls.studentCount })}
-                    </span>
-                    {cls.activeSessionId && (
-                      <span className="text-nola-success">{messages.classes.activeSession}</span>
-                    )}
-                  </div>
-                </div>
+                  {/* Class Actions */}
+                  <div className="mt-6 space-y-2.5 border-t border-[#E7DFD3] pt-4">
+                    <div className="flex gap-2">
+                      <Link
+                        href={`/app/teacher/class/${encodeURIComponent(cls.id)}`}
+                        className="nola-btn-primary flex-1 !text-xs sm:!text-sm"
+                      >
+                        <Presentation className="h-4 w-4" aria-hidden="true" />
+                        <span>{messages.classes.openWhiteboard}</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQrClass({
+                            name: cls.name,
+                            code: cls.classCode,
+                            studentCount: cls.studentCount,
+                          })
+                        }
+                        aria-label={`${messages.classes.showQr}: ${cls.name}`}
+                        className="nola-btn-secondary shrink-0 !px-3.5 !text-xs"
+                      >
+                        <QrCode className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
+                        <span>QR</span>
+                      </button>
+                    </div>
 
-                {/* Class Actions */}
-                <div className="mt-5 space-y-2 border-t border-[var(--nola-border)] pt-4">
-                  <div className="flex gap-2">
-                    <Link
-                      href={`/app/teacher/class/${encodeURIComponent(cls.id)}`}
-                      className="nola-btn-primary flex-1 text-xs sm:text-sm"
-                    >
-                      <Presentation className="h-4 w-4" aria-hidden="true" />
-                      <span>{messages.classes.openWhiteboard}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setQrClass({
-                          name: cls.name,
-                          code: cls.classCode,
-                          studentCount: cls.studentCount,
-                        })
-                      }
-                      aria-label={`${messages.classes.showQr}: ${cls.name}`}
-                      className="nola-btn-secondary shrink-0 px-3 text-xs"
-                    >
-                      <QrCode className="h-4 w-4" aria-hidden="true" />
-                      <span>QR</span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Link
+                        href={`/app/teacher/dashboard?classId=${encodeURIComponent(cls.id)}`}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/80 px-3 text-xs font-bold text-[#4A5568] transition hover:border-[#165DFC]/40 hover:bg-[#EEF4FF] hover:text-[#165DFC]"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{messages.nav.dashboard}</span>
+                      </Link>
+                      <Link
+                        href={`/app/teacher/challenges?classId=${encodeURIComponent(cls.id)}`}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/80 px-3 text-xs font-bold text-[#4A5568] transition hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB] hover:text-[#B94100]"
+                      >
+                        <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{messages.nav.challenges}</span>
+                      </Link>
+                    </div>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <Link
-                      href={`/app/teacher/dashboard?classId=${encodeURIComponent(cls.id)}`}
-                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--nola-ink-secondary)] transition-colors hover:border-[var(--nola-primary)] hover:text-[var(--nola-primary-ink)]"
-                    >
-                      <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{messages.nav.dashboard}</span>
-                    </Link>
-                    <Link
-                      href={`/app/teacher/challenges?classId=${encodeURIComponent(cls.id)}`}
-                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--nola-ink-secondary)] transition-colors hover:border-[var(--nola-primary)] hover:text-[var(--nola-primary-ink)]"
-                    >
-                      <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{messages.nav.challenges}</span>
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
 
       {/* Saved Materials List */}
-      <section aria-labelledby="saved-materials-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-[var(--nola-primary)]" aria-hidden="true" />
+      <section aria-labelledby="saved-materials-heading" className="space-y-4 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DFD3] pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FFF3EB] text-[#FF6B1A]">
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+            </span>
             <h2
               id="saved-materials-heading"
-              className="font-editorial text-xl font-normal text-[var(--nola-ink)]"
+              className="font-sans text-xl font-extrabold tracking-tight text-[#0B1A33]"
             >
               {messages.materials.title}
             </h2>
           </div>
-          <span className="rounded-full bg-[var(--nola-surface-subtle)] px-3 py-1 text-xs font-bold text-[var(--nola-ink-secondary)] tabular-nums">
+          <span className="rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-xs font-extrabold text-[#0B1A33] tabular-nums shadow-2xs">
             {materials.length}
           </span>
         </div>
@@ -497,18 +639,18 @@ export default function TeacherHubPage() {
               return (
                 <article
                   key={mat.id}
-                  className="nola-card flex flex-col justify-between p-4 sm:p-5"
+                  className="nola-card-interactive flex flex-col justify-between p-5"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-base font-extrabold text-[var(--nola-ink)]">
+                      <h3 className="text-base font-extrabold text-[#0B1A33]">
                         {mat.title}
                       </h3>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[0.7rem] font-bold ${
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           mat.isPublished
-                            ? 'bg-[var(--nola-success-soft)] text-[var(--nola-success)]'
-                            : 'bg-[var(--nola-surface-subtle)] text-[var(--nola-ink-muted)]'
+                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'
+                            : 'bg-[#F7F1E6] text-[#64748B]'
                         }`}
                       >
                         {mat.isPublished
@@ -518,25 +660,25 @@ export default function TeacherHubPage() {
                     </div>
 
                     {mat.summary && (
-                      <p className="mt-1 line-clamp-2 text-xs text-[var(--nola-ink-secondary)]">
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#4A5568]">
                         {mat.summary}
                       </p>
                     )}
 
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--nola-ink-muted)]">
-                      <span className="rounded bg-[var(--nola-surface-subtle)] px-2 py-0.5 font-bold uppercase text-[var(--nola-ink-secondary)]">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+                      <span className="rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#165DFC]">
                         {mat.language}
                       </span>
-                        <span className="tabular-nums">
+                      <span className="tabular-nums">
                         {new Date(mat.createdAt).toLocaleDateString()}
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--nola-border)] pt-3">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E7DFD3] pt-3.5">
                     <Link
                       href={`/app/materials/${encodeURIComponent(mat.shareToken)}`}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--nola-primary-soft)] px-3 py-1.5 text-xs font-bold text-[var(--nola-primary-ink)] hover:bg-[var(--nola-primary)] hover:text-white"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FFF3EB] px-3.5 text-xs font-bold text-[#B94100] transition hover:bg-[#FF6B1A] hover:text-white"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{messages.materials.openMaterial}</span>
@@ -545,7 +687,7 @@ export default function TeacherHubPage() {
                     <button
                       type="button"
                       onClick={() => void handleCopyShareLink(mat)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nola-ink)] hover:border-[var(--nola-primary)]"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-3.5 text-xs font-bold text-[#0B1A33] transition hover:border-[#165DFC]/40 hover:bg-[#EEF4FF] hover:text-[#165DFC]"
                     >
                       {copiedMatId === mat.id ? (
                         <>
@@ -564,7 +706,7 @@ export default function TeacherHubPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleTogglePublishMaterial(mat)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--nola-ink-secondary)] hover:border-[var(--nola-primary)] hover:text-[var(--nola-ink)] disabled:opacity-50"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-3.5 text-xs font-bold text-[#4A5568] transition hover:border-[#0B1A33]/30 hover:text-[#0B1A33] disabled:opacity-50"
                     >
                       <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -579,7 +721,7 @@ export default function TeacherHubPage() {
                       disabled={isBusy}
                       onClick={() => void handleDeleteMaterial(mat)}
                       aria-label={`${messages.common.delete}: ${mat.title}`}
-                      className="ml-auto inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] disabled:opacity-50"
+                      className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
