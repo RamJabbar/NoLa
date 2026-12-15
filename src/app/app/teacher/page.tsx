@@ -552,7 +552,8 @@ export default function TeacherHubPage() {
                       </span>
                       {cls.activeSessionTitle && (
                         <span className="truncate text-[#64748B]">
-                          · {cls.activeSessionTitle}
+                          <span className="hidden sm:inline" aria-hidden="true">· </span>
+                          {cls.activeSessionTitle}
                         </span>
                       )}
                     </div>

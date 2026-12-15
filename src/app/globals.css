@@ -68,6 +68,7 @@
     font-family: var(--nola-font-sans);
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   body {
@@ -75,6 +76,7 @@
     color: var(--nola-ink);
     font-family: var(--nola-font-sans);
     font-size: 1rem;
+    overflow-x: clip;
     line-height: 1.6;
     min-height: 100dvh;
     text-rendering: optimizeLegibility;

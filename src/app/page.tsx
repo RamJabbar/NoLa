@@ -968,7 +968,7 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  <div className="mt-3.5 grid grid-cols-2 gap-2.5 rounded-xl bg-[#F8FAFC] p-3.5">
+                  <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl bg-[#F8FAFC] p-3 sm:gap-2.5 sm:p-3.5">
                     {(
                       [
                         { id: 'evap', label: 'Evaporation', dot: 'bg-[#165DFC]' },
@@ -981,14 +981,14 @@ export default function HomePage() {
                           key={node.id}
                           type="button"
                           onClick={() => setActiveNode(node.id)}
-                          className={`flex items-center rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 ${
+                          className={`flex items-center rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-tight transition-all duration-200 sm:px-3 sm:text-xs ${
                             active
                               ? 'border-[#165DFC] bg-blue-50 text-[#165DFC] shadow-xs -translate-y-0.5'
                               : 'border-slate-200 bg-white text-[#0B1A33] hover:-translate-y-0.5 hover:border-slate-300'
                           }`}
                         >
                           <span className={`mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${node.dot}`} />
-                          <span className="truncate">{node.label}</span>
+                          <span className="break-words">{node.label}</span>
                         </button>
                       );
                     })}
@@ -1005,24 +1005,24 @@ export default function HomePage() {
                       Water Cycle
                     </button>
 
-                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-[#165DFC] transition-all duration-200">
-                      <span className="rounded bg-[#165DFC] px-1 py-0.5 text-[9px] text-white">
+                    <div className="inline-flex min-w-0 items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-[10px] font-bold leading-tight text-[#165DFC] transition-all duration-200 sm:gap-1.5 sm:px-2.5 sm:text-[11px]">
+                      <span className="shrink-0 rounded bg-[#165DFC] px-1 py-0.5 text-[9px] text-white">
                         DE
                       </span>
-                      <span className="truncate">{HERO_NODES[activeNode].de}</span>
+                      <span className="min-w-0 break-all sm:break-words">{HERO_NODES[activeNode].de}</span>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setActiveNode('precip')}
-                      className={`flex items-center rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 ${
+                      className={`flex items-center rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-tight transition-all duration-200 sm:px-3 sm:text-xs ${
                         activeNode === 'precip'
                           ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-xs -translate-y-0.5'
                           : 'border-slate-200 bg-white text-[#0B1A33] hover:-translate-y-0.5 hover:border-slate-300'
                       }`}
                     >
                       <span className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                      <span className="truncate">Precipitation</span>
+                      <span className="break-words">Precipitation</span>
                     </button>
                   </div>
                 </div>

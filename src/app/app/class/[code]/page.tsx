@@ -308,16 +308,16 @@ export default function StudentLiveClassPage() {
                 {displayClassName}
               </h1>
 
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-medium text-[#64748B]">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#64748B]">
                 {(sessionMeta?.title || sessionTitle) && (
                   <span>{sessionMeta?.title || sessionTitle}</span>
                 )}
-                {(sessionMeta?.title || sessionTitle) && <span aria-hidden="true">·</span>}
+                {(sessionMeta?.title || sessionTitle) && <span className="hidden sm:inline" aria-hidden="true">·</span>}
                 <span className="inline-flex items-center gap-1">
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('sync.viewersCount', { count: Math.max(presentCount, 1) })}
                 </span>
-                <span aria-hidden="true">·</span>
+                <span className="hidden sm:inline" aria-hidden="true">·</span>
                 {connectionStatus === 'connected' && (
                   <span className="inline-flex items-center gap-1.5 text-emerald-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
@@ -586,7 +586,7 @@ export default function StudentLiveClassPage() {
           aria-label={messages.whiteboard.title}
           className={
             isBoardFullscreen
-              ? 'fixed inset-0 z-40 flex h-dvh w-screen flex-col gap-2.5 bg-[#FBF6EE] p-2.5 sm:p-4'
+              ? 'fixed inset-0 z-40 flex h-dvh w-full flex-col gap-2.5 bg-[#FBF6EE] p-2.5 sm:p-4'
               : 'space-y-2'
           }
         >
@@ -612,13 +612,13 @@ export default function StudentLiveClassPage() {
                       {student.classCode}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-[#64748B]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-medium text-[#64748B]">
                     {(sessionMeta?.title || sessionTitle) && (
                       <span className="truncate max-w-[200px] sm:max-w-xs">
                         {sessionMeta?.title || sessionTitle}
                       </span>
                     )}
-                    {(sessionMeta?.title || sessionTitle) && <span aria-hidden="true">·</span>}
+                    {(sessionMeta?.title || sessionTitle) && <span className="hidden sm:inline" aria-hidden="true">·</span>}
                     {connectionStatus === 'connected' ? (
                       <span className="inline-flex items-center gap-1.5 text-emerald-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />

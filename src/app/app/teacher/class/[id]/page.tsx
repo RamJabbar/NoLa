@@ -1182,7 +1182,7 @@ export default function TeacherClassStudioPage() {
   })();
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-5 sm:px-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 overflow-x-clip px-3 pb-5 sm:px-6">
       {/* Studio Top Bar — Warm Tactile NoLa Brand System (3-Tier Hierarchy) */}
       <header className="no-print -mx-3 border-b border-[#EBE3D9] bg-[#FDF8F2]/90 px-3 py-3 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-md sm:-mx-6 sm:px-6">
         <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-4">
@@ -1663,7 +1663,7 @@ export default function TeacherClassStudioPage() {
             <div
               role="tablist"
               aria-label="Menu panel kelas"
-              className="grid grid-cols-3 border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-1.5 gap-1"
+              className="grid grid-cols-3 gap-1 border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-1.5"
             >
               <button
                 type="button"
@@ -1672,15 +1672,17 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'attendance'}
                 aria-controls="drawer-panel-attendance"
                 onClick={() => setDrawerTab('attendance')}
-                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
                   drawerTab === 'attendance'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <Users className="h-4 w-4 shrink-0" />
-                <span className="truncate">Presensi</span>
-                <span className="rounded-full bg-[var(--nola-primary-soft)] px-1.5 text-[11px] text-[var(--nola-primary-ink)]">
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                  <span>Presensi</span>
+                </span>
+                <span className="rounded-full bg-[var(--nola-primary-soft)] px-1.5 text-[10px] text-[var(--nola-primary-ink)] sm:text-[11px]">
                   {presentCount}
                 </span>
               </button>
@@ -1692,14 +1694,14 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'quiz'}
                 aria-controls="drawer-panel-quiz"
                 onClick={() => setDrawerTab('quiz')}
-                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
                   drawerTab === 'quiz'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <ClipboardList className="h-4 w-4 shrink-0" />
-                <span className="truncate">Kuis</span>
+                <ClipboardList className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span>Kuis</span>
                 {activeQuiz?.quiz?.isOpen && (
                   <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 )}
@@ -1712,16 +1714,16 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'access'}
                 aria-controls="drawer-panel-access"
                 onClick={() => setDrawerTab('access')}
-                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
                   drawerTab === 'access'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span className="truncate">Akses Edit</span>
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span>Akses Edit</span>
                 {editRequests.length > 0 && (
-                  <span className="rounded-full bg-[var(--nola-accent)] px-1.5 text-[11px] text-white">
+                  <span className="rounded-full bg-[var(--nola-accent)] px-1.5 text-[10px] text-white sm:text-[11px]">
                     {editRequests.length}
                   </span>
                 )}

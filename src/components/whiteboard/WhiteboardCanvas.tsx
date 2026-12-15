@@ -887,6 +887,8 @@ export function WhiteboardCanvas({
     setPan({ x: 0, y: 0 });
   }, []);
 
+  const hasAutoFittedMobileRef = useRef(false);
+
   const handleFitToContent = useCallback(() => {
     const container = containerRef.current;
     if (!container || elements.length === 0) {
@@ -918,6 +920,17 @@ export function WhiteboardCanvas({
     setZoom(fitZoom);
     setPan({ x: panX, y: panY });
   }, [elements, handleResetView]);
+
+  // Auto-fit canvas cards cleanly on narrow mobile viewports on initial content load
+  useEffect(() => {
+    if (hasAutoFittedMobileRef.current || elements.length === 0) return;
+    const container = containerRef.current;
+    if (!container) return;
+    if (container.getBoundingClientRect().width < 560) {
+      hasAutoFittedMobileRef.current = true;
+      handleFitToContent();
+    }
+  }, [elements.length, handleFitToContent]);
 
   const handleDeleteElement = useCallback(
     (id: string) => {
