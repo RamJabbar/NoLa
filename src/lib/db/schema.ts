@@ -257,6 +257,13 @@ CREATE TABLE IF NOT EXISTS custom_dictionary_entries (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS password_reset_codes (
+  email TEXT PRIMARY KEY COLLATE NOCASE,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  requested_at INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_custom_dict_lang_word ON custom_dictionary_entries(language, word COLLATE NOCASE);
 `;
 

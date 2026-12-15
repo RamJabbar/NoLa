@@ -70,7 +70,7 @@ export function createDb(
 
   initializeSchema(db);
 
-  const shouldSeed = options?.seed ?? process.env.NOLA_SKIP_SEED !== '1';
+  const shouldSeed = options?.seed ?? (process.env.NODE_ENV !== 'production' && process.env.NOLA_SKIP_SEED !== '1');
   if (shouldSeed) {
     seedDemoData(db);
   }

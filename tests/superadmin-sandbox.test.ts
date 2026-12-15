@@ -105,59 +105,18 @@ describe('Superadmin, Admin RBAC & AI Agent JS Sandbox', () => {
     expect(teacherAttempt.status).toBe(401);
   });
 
-  it('executes AI agent tool-calling JS sandbox to create Admins X, Y, Z & 100 Students rapidly', async () => {
-    // 1. Natural language command: Create Admins X, Y, Z with password 12836183
-    const adminAgentRes = await agentPost(
-      makeReq(
-        'http://localhost:3000/api/admin/agent',
-        'POST',
-        {
-          mode: 'run',
-          prompt: 'Buatkan akun admin dengan nama X, Y, Z dan masing masing passwordnya 12836183',
-        },
-        superadminToken
-      )
-    );
-    expect(adminAgentRes.status).toBe(200);
-    const adminReport = (await adminAgentRes.json()) as {
-      report: { summary: { created: number; errors: number } };
-    };
-    expect(adminReport.report.summary.created).toBe(3);
-    expect(adminReport.report.summary.errors).toBe(0);
-
-    // Verify Admin X can immediately log in via management portal
-    const xLogin = await loginPost(
-      makeReq('http://localhost:3000/api/auth/login', 'POST', {
-        role: 'management',
-        email: 'x@admin.nola.edu',
-        password: '12836183',
-      })
-    );
-    expect(xLogin.status).toBe(200);
-    const xJson = (await xLogin.json()) as { id: string; token: string; isSuperAdmin: boolean };
-    expect(xJson.isSuperAdmin).toBe(false);
-    regularAdminToken = xJson.token;
-    createdAdminId = xJson.id;
-
-    // 2. Massive batch: 100 Student accounts via JS sandbox
-    const studentBatchRes = await agentPost(
-      makeReq(
-        'http://localhost:3000/api/admin/agent',
-        'POST',
-        {
-          mode: 'run',
-          prompt: 'Buatkan 100 akun siswa kelas 10A dari NIS 20268001 password siswa2026',
-        },
-        superadminToken
-      )
-    );
-    expect(studentBatchRes.status).toBe(200);
-    const studentReport = (await studentBatchRes.json()) as {
-      report: { summary: { created: number; errors: number }; durationMs: number };
-    };
-    expect(studentReport.report.summary.created).toBe(100);
-    expect(studentReport.report.summary.errors).toBe(0);
-    expect(studentReport.report.durationMs).toBeLessThan(3000);
+  it('allows planning while blocking execution and creates admin through management API', async () => {
+    const plan = await agentPost(makeReq('http://localhost/api/admin/agent', 'POST', { mode: 'plan', prompt: 'Buatkan akun admin dengan nama X dan passwordnya 12836183' }, superadminToken));
+    expect(plan.status).toBe(200);
+    const blocked = await agentPost(makeReq('http://localhost/api/admin/agent', 'POST', { mode: 'run', prompt: 'Buatkan akun admin dengan nama X dan passwordnya 12836183' }, superadminToken));
+    expect(blocked.status).toBe(503);
+    const created = await managePost(makeReq('http://localhost/api/admin/manage', 'POST', {type:'account', role:'admin', nama:'X', email:'x@admin.nola.edu', password:'12836183'}, superadminToken));
+    expect(created.status).toBe(201);
+    const login = await loginPost(makeReq('http://localhost/api/auth/login', 'POST', {role:'management', email:'x@admin.nola.edu', password:'12836183'}));
+    expect(login.status).toBe(200);
+    const data = await login.json() as {token:string; id:string};
+    regularAdminToken = data.token;
+    createdAdminId = data.id;
   });
 
   it('enforces Admin restrictions: Admin can create teacher/student/class but NOT admin or superadmin', async () => {
@@ -190,7 +149,7 @@ describe('Superadmin, Admin RBAC & AI Agent JS Sandbox', () => {
         regularAdminToken
       )
     );
-    expect(forbidSandbox.status).toBe(403);
+    expect(forbidSandbox.status).toBe(503);
 
     // Admin CAN create Teacher, Student, and Class
     const okTeacher = await managePost(
@@ -262,12 +221,12 @@ describe('Superadmin, Admin RBAC & AI Agent JS Sandbox', () => {
         'POST',
         {
           mode: 'execute',
-          script: `const fs = require('fs'); process.exit(1);`,
+          script: `log.constructor('return process')().exit(1);`,
         },
         superadminToken
       )
     );
-    expect(evilRes.status).toBe(400);
+    expect(evilRes.status).toBe(503);
 
     const overview = await manageGet(
       makeReq('http://localhost:3000/api/admin/manage', 'GET', undefined, superadminToken)

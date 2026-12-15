@@ -68,6 +68,10 @@ Aplikasi **berjalan penuh tanpa API key** menggunakan fast-path lokal. Jika ingi
 - `OPENAI_API_KEY` atau `GEMINI_API_KEY` — hanya dibaca di server (tidak pernah dikirim ke browser)
 - `NOLA_AUTH_SECRET` — kunci penandatanganan sesi cookie HMAC-SHA256 (opsional untuk lokal)
 - `PORT` — port server (default `3000`)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` — konfigurasi SMTP untuk pengiriman OTP reset password. Gunakan TLS; port 465 menggunakan TLS langsung, port lain menggunakan STARTTLS. Reset membutuhkan `NOLA_AUTH_SECRET` minimal 16 karakter.
+
+OTP berlaku 10 menit, hanya sekali pakai, dan dibatasi lima percobaan. Database harus persisten dan dibagikan antar instance agar OTP bekerja konsisten. Seed demo otomatis dimatikan di produksi. Data dan kredensial demo yang sudah telanjur tersimpan perlu ditangani secara terpisah. Eksekusi skrip manajemen sementara dinonaktifkan karena celah isolasi; mode perencanaan tetap tersedia.
+
 
 ---
 

@@ -1,117 +1,77 @@
-import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import nodemailer from 'nodemailer';
 import { z } from 'zod';
-import {
-  MIN_PASSWORD_LENGTH,
-  hashPassword,
-  signPasswordResetToken,
-  verifyPasswordResetToken,
-} from '@/lib/auth';
+import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { checkAiRateLimit, getClientIdentifier } from '@/lib/security';
 import { jsonError } from '@/app/api/_lib/helpers';
 
-const resetRequestSchema = z.object({
-  action: z.literal('request'),
-  email: z.string().trim().email('Format email tidak valid'),
-});
+const schema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('request'), email: z.string().trim().email().max(254) }),
+  z.object({ action: z.literal('confirm'), email: z.string().trim().email().max(254),
+    token: z.string().regex(/^\d{6}$/), password: z.string().min(MIN_PASSWORD_LENGTH).max(128) }),
+]);
 
-const resetConfirmSchema = z.object({
-  action: z.literal('confirm'),
-  email: z.string().trim().email('Format email tidak valid'),
-  token: z.string().trim().min(10, 'Token reset tidak valid'),
-  password: z
-    .string()
-    .min(MIN_PASSWORD_LENGTH, `Password baru minimal ${MIN_PASSWORD_LENGTH} karakter`)
-    .max(128),
-});
+function digest(email: string, code: string, secret: string) {
+  return crypto.createHmac('sha256', secret).update(email + ':' + code).digest('hex');
+}
 
-export async function POST(request: Request): Promise<NextResponse> {
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return jsonError('Body permintaan harus berupa JSON yang valid.', 400);
-  }
+export async function POST(request: Request) {
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return jsonError('Data reset tidak valid.', 400);
+  const secret = process.env.NOLA_AUTH_SECRET?.trim();
+  if (!secret || secret.length < 16) return jsonError('Reset password belum dikonfigurasi.', 503);
+  const { SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = process.env;
+  const port = Number(process.env.SMTP_PORT || '587');
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD || !SMTP_FROM || !Number.isInteger(port) || port < 1 || port > 65535)
+    return jsonError('Layanan email belum dikonfigurasi.', 503);
+  const rate = checkAiRateLimit('password-reset:' + getClientIdentifier(request));
+  if (!rate.allowed) return jsonError('Terlalu banyak permintaan. Coba lagi nanti.', 429);
 
   const db = getDb();
-  const actionObj = raw as { action?: string } | null;
-
-  if (actionObj?.action === 'confirm') {
-    const parsed = resetConfirmSchema.safeParse(raw);
-    if (!parsed.success) {
-      return jsonError(parsed.error.issues[0]?.message ?? 'Data reset tidak valid.', 400);
-    }
-
-    const email = parsed.data.email.toLowerCase();
-    const teacher = db
-      .prepare('SELECT id, email, password_hash FROM teachers WHERE email = ? COLLATE NOCASE')
-      .get(email) as { id: string; email: string; password_hash: string } | undefined;
-
-    if (teacher) {
-      const claims = verifyPasswordResetToken(parsed.data.token, teacher.password_hash);
-      if (!claims || claims.sub !== teacher.id || claims.email !== email) {
-        return jsonError('Token reset password tidak valid atau sudah kedaluwarsa.', 400);
-      }
-      db.prepare('UPDATE teachers SET password_hash = ?, updated_at = ? WHERE id = ?').run(
-        hashPassword(parsed.data.password),
-        new Date().toISOString(),
-        teacher.id
-      );
-      return NextResponse.json({ ok: true, isGuru: true }, { status: 200 });
-    }
-
-    const student = db
-      .prepare('SELECT id, email, password_hash FROM student_accounts WHERE email = ? COLLATE NOCASE')
-      .get(email) as { id: string; email: string; password_hash: string } | undefined;
-
-    if (student) {
-      const claims = verifyPasswordResetToken(parsed.data.token, student.password_hash);
-      if (!claims || claims.sub !== student.id || claims.email !== email) {
-        return jsonError('Token reset password tidak valid atau sudah kedaluwarsa.', 400);
-      }
-      db.prepare('UPDATE student_accounts SET password_hash = ?, updated_at = ? WHERE id = ?').run(
-        hashPassword(parsed.data.password),
-        new Date().toISOString(),
-        student.id
-      );
-      return NextResponse.json({ ok: true, isGuru: false }, { status: 200 });
-    }
-
-    return jsonError('Akun dengan email tersebut tidak ditemukan.', 404);
-  }
-
-  const parsed = resetRequestSchema.safeParse(raw);
-  if (!parsed.success) {
-    return jsonError(parsed.error.issues[0]?.message ?? 'Email tidak valid.', 400);
-  }
-
   const email = parsed.data.email.toLowerCase();
-  const teacher = db
-    .prepare('SELECT id, email, password_hash FROM teachers WHERE email = ? COLLATE NOCASE')
-    .get(email) as { id: string; email: string; password_hash: string } | undefined;
-
-  if (teacher) {
-    const resetToken = signPasswordResetToken({
-      id: teacher.id,
-      role: 'teacher',
-      email: teacher.email,
-      passwordHash: teacher.password_hash,
-    });
-    return NextResponse.json({ ok: true, resetToken, expiresIn: 900 }, { status: 200 });
+  const now = Date.now();
+  const account = db.prepare('SELECT id FROM teachers WHERE email = ? COLLATE NOCASE').get(email) as { id: string } | undefined;
+  const student = account ? undefined : db.prepare('SELECT id FROM student_accounts WHERE email = ? COLLATE NOCASE').get(email) as { id: string } | undefined;
+  if (parsed.data.action === 'request') {
+    const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+    const stored = db.transaction(() => {
+      const old = db.prepare('SELECT requested_at FROM password_reset_codes WHERE email = ?').get(email) as { requested_at: number } | undefined;
+      if (old && now - old.requested_at < 60000) return false;
+      db.prepare('INSERT INTO password_reset_codes (email, code_hash, expires_at, attempts, requested_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash, expires_at=excluded.expires_at, attempts=0, requested_at=excluded.requested_at')
+        .run(email, digest(email, code, secret), now + 600000, now);
+      return true;
+    })();
+    if (stored && (account || student)) {
+      try {
+        const transport = nodemailer.createTransport({ host: SMTP_HOST, port, secure: port === 465,
+          requireTLS: port !== 465, auth: { user: SMTP_USER, pass: SMTP_PASSWORD }, connectionTimeout: 10000 });
+        await transport.sendMail({ from: SMTP_FROM, to: email, subject: 'Kode reset password NoLa',
+          text: `Kode reset password NoLa: ${code}\nBerlaku selama 10 menit. Abaikan jika Anda tidak meminta reset.` });
+      } catch {
+        db.prepare('DELETE FROM password_reset_codes WHERE email = ? AND code_hash = ?').run(email, digest(email, code, secret));
+        return jsonError('Email tidak dapat dikirim. Coba lagi nanti.', 503);
+      }
+    }
+    return Response.json({ ok: true, message: 'Jika email terdaftar, kode akan dikirim.' }, { headers: { 'Cache-Control': 'no-store' } });
   }
-
-  const student = db
-    .prepare('SELECT id, email, password_hash FROM student_accounts WHERE email = ? COLLATE NOCASE')
-    .get(email) as { id: string; email: string; password_hash: string } | undefined;
-
-  if (student && student.email) {
-    const resetToken = signPasswordResetToken({
-      id: student.id,
-      role: 'student',
-      email: student.email,
-      passwordHash: student.password_hash,
-    });
-    return NextResponse.json({ ok: true, resetToken, expiresIn: 900 }, { status: 200 });
-  }
-
-  return jsonError('Tidak ada akun terdaftar dengan email tersebut.', 404);
+  const token = parsed.data.token;
+  const password = parsed.data.password;
+  const valid = db.transaction(() => {
+    const row = db.prepare('SELECT code_hash, expires_at, attempts FROM password_reset_codes WHERE email = ?').get(email) as { code_hash: string; expires_at: number; attempts: number } | undefined;
+    if (!row || row.expires_at <= now || row.attempts >= 5 || (!account && !student)) return false;
+    const a = Buffer.from(row.code_hash, 'hex');
+    const b = Buffer.from(digest(email, token, secret), 'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      db.prepare('UPDATE password_reset_codes SET attempts = attempts + 1 WHERE email = ?').run(email);
+      return false;
+    }
+    const hash = hashPassword(password);
+    if (account) db.prepare('UPDATE teachers SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, new Date().toISOString(), account.id);
+    else db.prepare('UPDATE student_accounts SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, new Date().toISOString(), student!.id);
+    db.prepare('DELETE FROM password_reset_codes WHERE email = ?').run(email);
+    return true;
+  })();
+  if (!valid) return jsonError('Kode tidak valid atau sudah kedaluwarsa.', 400);
+  return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
 }
