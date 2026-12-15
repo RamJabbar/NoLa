@@ -39,7 +39,7 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNode, setActiveNode] = useState<'water' | 'evap' | 'cond' | 'precip'>('water');
   const [boardTab, setBoardTab] = useState<'vocab' | 'sentence' | 'compare'>('vocab');
-  const [quizChoice, setQuizChoice] = useState<string>('Evaporasi');
+  const [quizChoice, setQuizChoice] = useState<number>(0);
   const [flippedLang, setFlippedLang] = useState<Record<string, boolean>>({});
   const chartRef = useRef<HTMLDivElement>(null);
   const sectionNavRef = useRef<HTMLDivElement>(null);
@@ -238,6 +238,141 @@ export default function HomePage() {
       seeHow: 'Lihat cara kerja',
       microNote: 'Tanpa instal · Masuk lewat QR · Suara tidak direkam',
       openAppCta: 'Buka Aplikasi',
+      heroHint: 'Klik node atau kuis untuk simulasi',
+      heroMockClass: 'Kelas 8B · Bahasa Inggris',
+      heroLiveTrans: 'Terjemahan Langsung',
+      heroSyncNote: 'Tersinkronisasi otomatis ke perangkat siswa < 1 detik.',
+      quizHeader: 'KUIS · 2/5',
+      quizQuestion: 'Proses air berubah menjadi uap disebut…',
+      quizOptions: ['Evaporasi', 'Kondensasi', 'Presipitasi'],
+      quizRight: 'Tepat! +100 poin ✓',
+      quizTry: 'Coba pilih Evaporasi',
+      ticker: [
+        'Buat kartu kosakata tema makanan',
+        'Bedah kalimat: Adik membaca buku',
+        'Terjemahkan ke Bahasa Jerman',
+        'Buat kuis dari papan sekarang',
+      ],
+      stats: [
+        { val: '3', title: 'Bahasa aktif', sub: 'Indonesia, Inggris, Jerman', color: 'text-[#165DFC]' },
+        { val: '<1', title: 'detik sinkronisasi', sub: 'Real-time ke layar siswa', color: 'text-[#FF6B1A]' },
+        { val: '0', title: 'instalasi', sub: 'Langsung di browser & HP', color: 'text-[#165DFC]' },
+        { val: '0', title: 'rekaman disimpan', sub: 'Audio diproses di perangkat', color: 'text-[#FF6B1A]' },
+      ],
+      s01Tag: '01 · CARA KERJA',
+      s01TitleLead: 'Dari satu kalimat',
+      s01TitleItalic: 'jadi satu kelas penuh.',
+      s01Steps: [
+        { title: '1. Ucapkan', desc: 'Guru menekan mikrofon atau mengetik perintah singkat di papan tulis.' },
+        { title: '2. Susun', desc: 'AI membentuk kartu kosakata, bedah kalimat berwarna, atau perbandingan bahasa.' },
+        { title: '3. Bagikan', desc: 'Siswa scan QR atau masukkan kode kelas tanpa perlu membuat akun email.' },
+        { title: '4. Evaluasi', desc: 'Jalankan kuis live, latihan bicara, dan pantau progres siswa secara langsung.' },
+      ],
+      s02Tag: '02 · PAPAN LIVE',
+      s02TitleLead: 'Satu papan.',
+      s02TitleItalic: 'Semua terhubung.',
+      s02Desc: 'Papan guru tersinkronisasi real-time ke seluruh perangkat siswa. Edit, terjemahkan, atau jadikan kuis hanya dengan satu klik.',
+      s02Class: 'Kelas 10A · Bahasa Jerman & Inggris',
+      s02Tabs: { vocab: 'Kartu Kosakata', sentence: 'Bedah Kalimat', compare: 'Perbandingan' },
+      s02Tts: 'TTS Aktif',
+      s02SentenceNote: 'Pola SPOK otomatis ditandai warna sesuai peran tata bahasa.',
+      s02CompareId: 'Saya belajar bahasa setiap hari.',
+      s02PanelTitle: 'Panel Kelas Live',
+      s02PanelRows: [
+        { label: 'Presensi Hadir', value: '24 / 25', color: 'text-[#165DFC]' },
+        { label: 'Kuis Berjalan', value: '86% benar', color: 'text-[#FF6B1A]' },
+        { label: 'Izin Edit Siswa', value: 'Terkendali', color: 'text-emerald-700' },
+      ],
+      s03Tag: '03 · FITUR',
+      s03TitleLead: 'Semua yang dibutuhkan',
+      s03TitleItalic: 'kelas bahasa.',
+      s03VoiceHead: 'Perintah suara & edit instan',
+      s03SyncHead: 'Pilih siswa & bagi kelompok adil',
+      s03QuizTag: 'Kuis Papan Live',
+      s03QuizHead: 'Kuis instan dari isi papan',
+      s03QuizDesc: 'Pilihan ganda & isian rumpang, anti-duplikat jawaban, dan ringkasan persentase benar.',
+      s03MadingHead: 'Arsip materi baca-saja',
+      s03MadingDesc: 'Guru mempublikasikan materi terbaik ke mading digital agar siswa dapat mengulang kapan saja.',
+      s03SpeakingHead: 'Koreksi per kata tanpa skor aksen',
+      s03SpeakingDesc: 'Umpan balik jujur (benar, salah, terlewat) untuk ID, EN, dan DE tanpa menyimpan rekaman audio.',
+      s04Tag: '04 · DUA MODE',
+      s04TitleLead: 'Di dalam kelas.',
+      s04TitleItalic: 'Di luar kelas.',
+      s04LiveBadge: 'MODE KELAS (LIVE)',
+      s04LiveHead: 'Sinkronisasi papan & interaksi langsung',
+      s04LiveItems: [
+        'Papan suara real-time & izin edit terkendali (1 siswa)',
+        'Presensi QR tanpa email & roda putar',
+        'Kuis live & terjemahan langsung di papan',
+      ],
+      s04SelfBadge: 'MODE MANDIRI',
+      s04SelfHead: 'Belajar mandiri dengan challenge & kamus',
+      s04SelfItems: [
+        'Challenge pilihan ganda, isian rumpang, dan soal berbicara',
+        m.landing.featureDictionaryDesc,
+        'Poin & level pribadi siswa yang aman',
+      ],
+      s05Tag: '05 · TIGA BAHASA',
+      s05TitleLead: 'Tiga bahasa.',
+      s05TitleItalic: 'Satu papan.',
+      s05Flip: 'Balik',
+      s05Back: 'Kembali',
+      s05FooterPill: 'Tersedia langsung di aplikasi NoLa',
+      s05Cards: {
+        id: {
+          title: 'Struktur SPOK',
+          desc: 'Bedah kalimat otomatis menandai Subjek, Predikat, Objek, dan Keterangan.',
+          backTitle: 'Pola Kalimat Aktif (S-P-O-K)',
+          backTags: ['S · Subjek', 'P · Predikat', 'O · Objek', 'K · Keterangan'],
+          backTip: 'Cocok untuk latihan membaca nyaring & bedah teks di kelas.',
+        },
+        en: {
+          title: 'SVO & Tenses',
+          desc: 'Penandaan Subject, Verb, Object beserta contoh kalimat dan pelafalan TTS.',
+          backTitle: 'Subject–Verb–Object & Tenses',
+          backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
+          backTip: 'Langsung terhubung ke latihan berbicara tanpa skor aksen.',
+        },
+        de: {
+          title: 'V2 & Artikel der/die/das',
+          desc: 'Akurat menjaga umlaut (ä, ö, ü) dan ß serta artikel kata benda Jerman.',
+          backTitle: 'Aturan Verb-Zweit (V2) & Artikel',
+          backTags: ['der (mask.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
+          backTip: 'Kata kerja terkonjugasi selalu berada di posisi kedua kalimat.',
+        },
+      },
+      s06Tag: '06 · PROGRES',
+      s06TitleLead: 'Progres yang',
+      s06TitleItalic: 'terlihat.',
+      s06Desc: 'Dasbor guru merangkum rata-rata skor kelas, keaktifan siswa, serta kata-kata yang paling sering salah saat latihan berbicara.',
+      s06Bullets: [
+        'Grafik skor rata-rata per kelas',
+        'Daftar kata yang perlu dilatih ulang',
+        'Poin & level pribadi siswa (leaderboard opsional)',
+      ],
+      s06CardTitle: 'Ringkasan Kelas 10A',
+      s06ActiveStudents: '24 Siswa Aktif',
+      s06Stats: [
+        { label: 'Rata-rata', value: '84%', color: 'text-[#0B1A33]', delay: 90 },
+        { label: 'Challenge', value: '12', color: 'text-[#165DFC]', delay: 170 },
+        { label: 'Latihan', value: '148', color: 'text-[#FF6B1A]', delay: 250 },
+      ],
+      s06WeekPrefix: 'Minggu',
+      s07Tag: '07 · INKLUSIF & PRIVAT',
+      s07TitleLead: 'Dibuat untuk',
+      s07TitleItalic: 'kelas nyata.',
+      s07Cards: [
+        { title: 'Tanpa Email Siswa', desc: 'Siswa cukup memasukkan nama panggilan dan kode kelas.' },
+        { title: 'Audio Tidak Disimpan', desc: 'Pengenalan suara berjalan di browser tanpa unggah rekaman.' },
+        { title: m.nav.dictionary, desc: m.landing.featureDictionaryDesc },
+        { title: 'Fallback Teks', desc: 'Tetap bisa digunakan lewat ketik manual jika mikrofon tidak tersedia.' },
+      ],
+      s08TitleLead: 'Mulai kelas pertamamu',
+      s08TitleItalic: 'hari ini.',
+      s08Desc: 'Masuk ke ruang belajar NoLa untuk mencoba papan tulis suara, kelas live, atau belajar mandiri.',
+      footerTagline: 'Papan tulis pintar berbasis AI untuk pembelajaran Bahasa Indonesia, Inggris, dan Jerman.',
+      footerSections: 'Bagian',
+      footerAppInfo: 'Aplikasi & Info',
     },
     en: {
       navHow: 'How it works',
@@ -250,6 +385,141 @@ export default function HomePage() {
       seeHow: 'See how it works',
       microNote: 'No install · Join via QR · Voice is never recorded',
       openAppCta: 'Open App',
+      heroHint: 'Click any node or quiz to simulate',
+      heroMockClass: 'Class 8B · English',
+      heroLiveTrans: 'Live Translation',
+      heroSyncNote: 'Auto-synced to student devices in < 1 second.',
+      quizHeader: 'QUIZ · 2/5',
+      quizQuestion: 'The process where water turns into vapor is called…',
+      quizOptions: ['Evaporation', 'Condensation', 'Precipitation'],
+      quizRight: 'Correct! +100 pts ✓',
+      quizTry: 'Try selecting Evaporation',
+      ticker: [
+        'Create a food vocabulary card set',
+        'Break down sentence: Adik membaca buku',
+        'Translate into German',
+        'Generate a quiz from the board now',
+      ],
+      stats: [
+        { val: '3', title: 'Active languages', sub: 'Indonesian, English, German', color: 'text-[#165DFC]' },
+        { val: '<1', title: 'sec sync', sub: 'Real-time to student screens', color: 'text-[#FF6B1A]' },
+        { val: '0', title: 'installations', sub: 'Directly in browser & mobile', color: 'text-[#165DFC]' },
+        { val: '0', title: 'recordings saved', sub: 'Audio processed on-device', color: 'text-[#FF6B1A]' },
+      ],
+      s01Tag: '01 · HOW IT WORKS',
+      s01TitleLead: 'From one spoken line',
+      s01TitleItalic: 'to a full classroom.',
+      s01Steps: [
+        { title: '1. Speak', desc: 'Teachers press the mic or type a short command on the whiteboard.' },
+        { title: '2. Structure', desc: 'AI builds vocabulary cards, color-coded grammar breakdowns, or comparisons.' },
+        { title: '3. Share', desc: 'Students scan a QR code or enter a class code—no email signup needed.' },
+        { title: '4. Evaluate', desc: 'Run live quizzes, speaking drills, and track class progress in real time.' },
+      ],
+      s02Tag: '02 · LIVE BOARD',
+      s02TitleLead: 'One board.',
+      s02TitleItalic: 'Everyone connected.',
+      s02Desc: 'The teacher board syncs live to every student device. Edit, translate, or turn into a quiz in one click.',
+      s02Class: 'Class 10A · German & English',
+      s02Tabs: { vocab: 'Vocabulary Card', sentence: 'Sentence Breakdown', compare: 'Comparison' },
+      s02Tts: 'TTS Active',
+      s02SentenceNote: 'Sentence roles are automatically color-coded by grammatical function.',
+      s02CompareId: 'I study languages every day.',
+      s02PanelTitle: 'Live Class Panel',
+      s02PanelRows: [
+        { label: 'Attendance', value: '24 / 25', color: 'text-[#165DFC]' },
+        { label: 'Active Quiz', value: '86% correct', color: 'text-[#FF6B1A]' },
+        { label: 'Student Edit Access', value: 'Controlled', color: 'text-emerald-700' },
+      ],
+      s03Tag: '03 · FEATURES',
+      s03TitleLead: 'Everything a language',
+      s03TitleItalic: 'class needs.',
+      s03VoiceHead: 'Voice commands & instant edits',
+      s03SyncHead: 'Pick students & split fair groups',
+      s03QuizTag: 'Live Board Quiz',
+      s03QuizHead: 'Instant quizzes from the board',
+      s03QuizDesc: 'Multiple choice & fill-in-the-blank, anti-duplicate answers, and accuracy summaries.',
+      s03MadingHead: 'Read-only material archive',
+      s03MadingDesc: 'Teachers publish top lessons to the digital wall so students can review anytime.',
+      s03SpeakingHead: 'Word-level feedback without accent scores',
+      s03SpeakingDesc: 'Honest feedback (correct, wrong, missed) for ID, EN, and DE without storing audio.',
+      s04Tag: '04 · TWO MODES',
+      s04TitleLead: 'In the classroom.',
+      s04TitleItalic: 'Outside the classroom.',
+      s04LiveBadge: 'CLASSROOM MODE (LIVE)',
+      s04LiveHead: 'Live board sync & real-time interaction',
+      s04LiveItems: [
+        'Real-time voice board & controlled edit permission (1 student)',
+        'Email-free QR attendance & spinner wheel',
+        'Live quizzes & instant on-board translation',
+      ],
+      s04SelfBadge: 'SELF-STUDY MODE',
+      s04SelfHead: 'Self-paced learning with challenges & dictionary',
+      s04SelfItems: [
+        'Multiple choice, cloze, and speaking practice challenges',
+        m.landing.featureDictionaryDesc,
+        'Private student points & level progression',
+      ],
+      s05Tag: '05 · THREE LANGUAGES',
+      s05TitleLead: 'Three languages.',
+      s05TitleItalic: 'One board.',
+      s05Flip: 'Flip',
+      s05Back: 'Back',
+      s05FooterPill: 'Available directly in the NoLa app',
+      s05Cards: {
+        id: {
+          title: 'SPOK Structure',
+          desc: 'Automatic breakdown highlighting Subject, Predicate, Object, and Adverbial.',
+          backTitle: 'Active Sentence Pattern (S-P-O-K)',
+          backTags: ['S · Subject', 'P · Predicate', 'O · Object', 'K · Adverbial'],
+          backTip: 'Ideal for read-aloud practice & classroom text analysis.',
+        },
+        en: {
+          title: 'SVO & Tenses',
+          desc: 'Clear Subject, Verb, Object tagging with example sentences and TTS audio.',
+          backTitle: 'Subject–Verb–Object & Tenses',
+          backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
+          backTip: 'Connects straight to speaking drills with zero accent bias.',
+        },
+        de: {
+          title: 'V2 & der/die/das Articles',
+          desc: 'Preserves umlauts (ä, ö, ü) and ß along with accurate German noun articles.',
+          backTitle: 'Verb-Zweit (V2) Rule & Articles',
+          backTags: ['der (masc.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
+          backTip: 'Conjugated verbs stay anchored in the second sentence position.',
+        },
+      },
+      s06Tag: '06 · PROGRESS',
+      s06TitleLead: 'Progress you can',
+      s06TitleItalic: 'actually see.',
+      s06Desc: 'The teacher dashboard summarizes class averages, student engagement, and words missed most often during speaking practice.',
+      s06Bullets: [
+        'Average score trend charts per class',
+        'List of words that need extra speaking practice',
+        'Personal student points & levels (optional leaderboard)',
+      ],
+      s06CardTitle: 'Class 10A Summary',
+      s06ActiveStudents: '24 Active Students',
+      s06Stats: [
+        { label: 'Average', value: '84%', color: 'text-[#0B1A33]', delay: 90 },
+        { label: 'Challenges', value: '12', color: 'text-[#165DFC]', delay: 170 },
+        { label: 'Drills', value: '148', color: 'text-[#FF6B1A]', delay: 250 },
+      ],
+      s06WeekPrefix: 'Week',
+      s07Tag: '07 · INCLUSIVE & PRIVATE',
+      s07TitleLead: 'Built for',
+      s07TitleItalic: 'real classrooms.',
+      s07Cards: [
+        { title: 'No Student Emails', desc: 'Students only enter a nickname and class code to join.' },
+        { title: 'Audio Never Stored', desc: 'Speech recognition runs in the browser without uploading recordings.' },
+        { title: m.nav.dictionary, desc: m.landing.featureDictionaryDesc },
+        { title: 'Text Fallback', desc: 'Works seamlessly via manual typing whenever a mic is unavailable.' },
+      ],
+      s08TitleLead: 'Launch your first class',
+      s08TitleItalic: 'today.',
+      s08Desc: 'Enter the NoLa workspace to try the voice whiteboard, live classroom mode, or self-study challenges.',
+      footerTagline: 'AI-powered smart whiteboard for learning Indonesian, English, and German.',
+      footerSections: 'Sections',
+      footerAppInfo: 'App & Info',
     },
     de: {
       navHow: 'So geht’s',
@@ -262,6 +532,141 @@ export default function HomePage() {
       seeHow: 'So funktioniert’s',
       microNote: 'Keine Installation · Per QR beitreten · Keine Audioaufnahme',
       openAppCta: 'App öffnen',
+      heroHint: 'Knoten oder Quiz zum Testen anklicken',
+      heroMockClass: 'Klasse 8B · Englisch',
+      heroLiveTrans: 'Live-Übersetzung',
+      heroSyncNote: 'Automatisch in < 1 Sekunde auf Schülergeräten.',
+      quizHeader: 'QUIZ · 2/5',
+      quizQuestion: 'Der Vorgang, bei dem Wasser zu Dampf wird, heißt…',
+      quizOptions: ['Verdunstung', 'Kondensation', 'Niederschlag'],
+      quizRight: 'Richtig! +100 Punkte ✓',
+      quizTry: 'Wähle Verdunstung',
+      ticker: [
+        'Erstelle Vokabelkarten zum Thema Essen',
+        'Satzanalyse: Adik membaca buku',
+        'Ins Deutsche übersetzen',
+        'Jetzt ein Quiz aus der Tafel erstellen',
+      ],
+      stats: [
+        { val: '3', title: 'Aktive Sprachen', sub: 'Indonesisch, Englisch, Deutsch', color: 'text-[#165DFC]' },
+        { val: '<1', title: 'Sek. Synchronisation', sub: 'Echtzeit auf Schülergeräten', color: 'text-[#FF6B1A]' },
+        { val: '0', title: 'Installation', sub: 'Direkt im Browser & Mobilgerät', color: 'text-[#165DFC]' },
+        { val: '0', title: 'Aufnahmen gespeichert', sub: 'Audio lokal im Browser verarbeitet', color: 'text-[#FF6B1A]' },
+      ],
+      s01Tag: '01 · SO GEHT’S',
+      s01TitleLead: 'Von einem Satz',
+      s01TitleItalic: 'zur ganzen Klasse.',
+      s01Steps: [
+        { title: '1. Sprechen', desc: 'Lehrkräfte drücken aufs Mikrofon oder tippen einen kurzen Befehl an die Tafel.' },
+        { title: '2. Strukturieren', desc: 'KI erstellt Vokabelkarten, farbige Satzanalysen oder Sprachvergleiche.' },
+        { title: '3. Teilen', desc: 'Schüler scannen den QR-Code oder geben den Klassencode ohne E-Mail ein.' },
+        { title: '4. Auswerten', desc: 'Live-Quizze und Sprechübungen starten und den Lernstand direkt verfolgen.' },
+      ],
+      s02Tag: '02 · LIVE-TAFEL',
+      s02TitleLead: 'Eine Tafel.',
+      s02TitleItalic: 'Alle verbunden.',
+      s02Desc: 'Die Lehrertafel synchronisiert sich live mit allen Schülergeräten. Bearbeiten, übersetzen oder mit einem Klick ein Quiz erstellen.',
+      s02Class: 'Klasse 10A · Deutsch & Englisch',
+      s02Tabs: { vocab: 'Vokabelkarte', sentence: 'Satzanalyse', compare: 'Vergleich' },
+      s02Tts: 'TTS Aktiv',
+      s02SentenceNote: 'Satzglieder werden automatisch nach ihrer grammatischen Rolle farblich markiert.',
+      s02CompareId: 'Ich lerne jeden Tag Sprachen.',
+      s02PanelTitle: 'Live-Klassenpanel',
+      s02PanelRows: [
+        { label: 'Anwesenheit', value: '24 / 25', color: 'text-[#165DFC]' },
+        { label: 'Laufendes Quiz', value: '86% richtig', color: 'text-[#FF6B1A]' },
+        { label: 'Bearbeitungsrecht', value: 'Kontrolliert', color: 'text-emerald-700' },
+      ],
+      s03Tag: '03 · FUNKTIONEN',
+      s03TitleLead: 'Alles, was der',
+      s03TitleItalic: 'Sprachunterricht braucht.',
+      s03VoiceHead: 'Sprachbefehle & Sofortbearbeitung',
+      s03SyncHead: 'Schüler wählen & faire Gruppen bilden',
+      s03QuizTag: 'Live-Tafel-Quiz',
+      s03QuizHead: 'Sofort-Quiz direkt aus der Tafel',
+      s03QuizDesc: 'Multiple-Choice & Lückentexte ohne doppelte Antworten sowie direkte Trefferquoten.',
+      s03MadingHead: 'Schreibgeschütztes Materialarchiv',
+      s03MadingDesc: 'Lehrkräfte veröffentlichen Lernmaterialien an der digitalen Pinnwand zum jederzeitigen Wiederholen.',
+      s03SpeakingHead: 'Wortgenaues Feedback ohne Akzent-Score',
+      s03SpeakingDesc: 'Ehrliche Rückmeldung (richtig, falsch, ausgelassen) für ID, EN und DE ohne Audio-Upload.',
+      s04Tag: '04 · ZWEI MODI',
+      s04TitleLead: 'Im Klassenzimmer.',
+      s04TitleItalic: 'Zu Hause.',
+      s04LiveBadge: 'KLASSENMODUS (LIVE)',
+      s04LiveHead: 'Live-Tafelsync & direkte Interaktion',
+      s04LiveItems: [
+        'Echtzeit-Sprachtafel & kontrolliertes Schreibrecht (1 Schüler)',
+        'QR-Anwesenheit ohne E-Mail & Glücksrad',
+        'Live-Quizze & direkte Übersetzung auf der Tafel',
+      ],
+      s04SelfBadge: 'SELBSTLERNMODUS',
+      s04SelfHead: 'Selbstständig lernen mit Challenges & Wörterbuch',
+      s04SelfItems: [
+        'Multiple-Choice-, Lückentext- und Sprech-Challenges',
+        m.landing.featureDictionaryDesc,
+        'Geschützte Punkte & persönliche Level für Lernende',
+      ],
+      s05Tag: '05 · DREI SPRACHEN',
+      s05TitleLead: 'Drei Sprachen.',
+      s05TitleItalic: 'Eine Tafel.',
+      s05Flip: 'Drehen',
+      s05Back: 'Zurück',
+      s05FooterPill: 'Direkt in der NoLa-App verfügbar',
+      s05Cards: {
+        id: {
+          title: 'SPOK-Struktur',
+          desc: 'Automatische Analyse markiert Subjekt, Prädikat, Objekt und Adverbiale.',
+          backTitle: 'Aktives Satzmuster (S-P-O-K)',
+          backTags: ['S · Subjekt', 'P · Prädikat', 'O · Objekt', 'K · Adverbiale'],
+          backTip: 'Ideal für lautes Lesen und Textanalyse im Unterricht.',
+        },
+        en: {
+          title: 'SVO & Zeitformen',
+          desc: 'Markierung von Subject, Verb und Object mit Beispielsätzen und TTS-Ausgabe.',
+          backTitle: 'Subject–Verb–Object & Tenses',
+          backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
+          backTip: 'Direkt mit der Sprechübung ohne Akzentbewertung verknüpft.',
+        },
+        de: {
+          title: 'V2 & Artikel der/die/das',
+          desc: 'Bewahrt präzise Umlaute (ä, ö, ü) und ß sowie deutsche Artikel.',
+          backTitle: 'Verb-Zweit-Regel (V2) & Artikel',
+          backTags: ['der (mask.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
+          backTip: 'Das konjugierte Verb steht immer an zweiter Satzposition.',
+        },
+      },
+      s06Tag: '06 · FORTSCHRITT',
+      s06TitleLead: 'Fortschritt, der',
+      s06TitleItalic: 'sichtbar wird.',
+      s06Desc: 'Das Lehrer-Dashboard fasst Klassendurchschnitte, Aktivität sowie Wörter zusammen, die beim Sprechen am häufigsten geübt werden müssen.',
+      s06Bullets: [
+        'Durchschnittliche Punktekurven pro Klasse',
+        'Wortliste für gezieltes Wiederholungstraining',
+        'Persönliche Punkte & Level (Bestenliste optional)',
+      ],
+      s06CardTitle: 'Übersicht Klasse 10A',
+      s06ActiveStudents: '24 Aktive Schüler',
+      s06Stats: [
+        { label: 'Schnitt', value: '84%', color: 'text-[#0B1A33]', delay: 90 },
+        { label: 'Challenges', value: '12', color: 'text-[#165DFC]', delay: 170 },
+        { label: 'Übungen', value: '148', color: 'text-[#FF6B1A]', delay: 250 },
+      ],
+      s06WeekPrefix: 'Woche',
+      s07Tag: '07 · INKLUSIV & PRIVAT',
+      s07TitleLead: 'Gemacht für',
+      s07TitleItalic: 'echte Klassen.',
+      s07Cards: [
+        { title: 'Ohne Schüler-E-Mail', desc: 'Lernende geben einfach Spitznamen und Klassencode ein.' },
+        { title: 'Kein Audio gespeichert', desc: 'Spracherkennung läuft lokal im Browser ohne Audio-Upload.' },
+        { title: m.nav.dictionary, desc: m.landing.featureDictionaryDesc },
+        { title: 'Text-Fallback', desc: 'Funktioniert nahtlos per Tastatureingabe, falls kein Mikrofon verfügbar ist.' },
+      ],
+      s08TitleLead: 'Starte deine erste Klasse',
+      s08TitleItalic: 'noch heute.',
+      s08Desc: 'Öffne den NoLa-Lernbereich für Sprachtafel, Live-Unterricht oder eigenständiges Üben.',
+      footerTagline: 'KI-gestützte intelligente Tafel zum Lernen von Indonesisch, Englisch und Deutsch.',
+      footerSections: 'Bereiche',
+      footerAppInfo: 'App & Info',
     },
   }[lang];
 
@@ -528,7 +933,7 @@ export default function HomePage() {
                 <div className="relative z-10 mb-3 flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-blue-50 backdrop-blur-xs">
                     <Sparkles className="h-3.5 w-3.5 text-[#FFD1B3]" />
-                    Klik node atau kuis untuk simulasi
+                    {copy.heroHint}
                   </span>
                   <span className="nola-float flex h-10 w-10 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-md">
                     <Sparkles className="h-5 w-5" />
@@ -544,7 +949,7 @@ export default function HomePage() {
                       <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
                     </div>
                     <span className="text-xs font-semibold text-slate-500">
-                      Kelas 8B · Bahasa Inggris
+                      {copy.heroMockClass}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
                       <span className="relative flex h-2 w-2">
@@ -620,7 +1025,7 @@ export default function HomePage() {
                     <div>
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-100">
                         <Mic className="h-3.5 w-3.5 text-[#FFD1B3]" />
-                        Terjemahan Langsung
+                        {copy.heroLiveTrans}
                       </span>
                       <p className="mt-2 text-base font-extrabold leading-snug text-white">
                         {HERO_NODES[activeNode].en}
@@ -630,28 +1035,28 @@ export default function HomePage() {
                       </p>
                     </div>
                     <p className="mt-3 text-[11px] leading-relaxed text-blue-100/90">
-                      Tersinkronisasi otomatis ke perangkat siswa &lt; 1 detik.
+                      {copy.heroSyncNote}
                     </p>
                   </div>
 
                   <div className="rounded-2xl border-4 border-[#0B1A33] bg-white p-3.5 text-[#0B1A33] shadow-2xl transition-transform duration-300 hover:-translate-y-1">
                     <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
-                      <span>KUIS · 2/5</span>
+                      <span>{copy.quizHeader}</span>
                       <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[#FF6B1A]">
                         0:18
                       </span>
                     </div>
                     <p className="mt-2 text-xs font-bold leading-snug">
-                      Proses air berubah menjadi uap disebut…
+                      {copy.quizQuestion}
                     </p>
                     <div className="mt-2.5 space-y-1.5 text-[11px] font-semibold">
-                      {['Evaporasi', 'Kondensasi', 'Presipitasi'].map((option) => {
-                        const selected = quizChoice === option;
+                      {copy.quizOptions.map((option, optionIdx) => {
+                        const selected = quizChoice === optionIdx;
                         return (
                           <button
                             key={option}
                             type="button"
-                            onClick={() => setQuizChoice(option)}
+                            onClick={() => setQuizChoice(optionIdx)}
                             className={`w-full rounded-lg border px-2.5 py-1.5 text-left transition-all duration-150 ${
                               selected
                                 ? 'border-[#165DFC] bg-blue-50 text-[#165DFC] shadow-2xs'
@@ -665,10 +1070,10 @@ export default function HomePage() {
                     </div>
                     <div
                       className={`mt-3 rounded-full py-1.5 text-center text-[11px] font-bold text-white transition-colors ${
-                        quizChoice === 'Evaporasi' ? 'bg-emerald-600' : 'bg-[#FF6B1A]'
+                        quizChoice === 0 ? 'bg-emerald-600' : 'bg-[#FF6B1A]'
                       }`}
                     >
-                      {quizChoice === 'Evaporasi' ? 'Tepat! +100 poin ✓' : 'Coba pilih Evaporasi'}
+                      {quizChoice === 0 ? copy.quizRight : copy.quizTry}
                     </div>
                   </div>
                 </div>
@@ -682,22 +1087,12 @@ export default function HomePage() {
           <div className="nola-ticker-track items-center gap-10 text-xs font-semibold sm:text-sm">
             {[0, 1].map((dup) => (
               <div key={dup} className="flex shrink-0 items-center gap-10 pr-10">
-                <span className="inline-flex items-center gap-2 text-slate-200">
-                  <Mic className="h-4 w-4 text-[#FF6B1A]" />
-                  &ldquo;Buat kartu kosakata tema makanan&rdquo;
-                </span>
-                <span className="inline-flex items-center gap-2 text-slate-200">
-                  <Mic className="h-4 w-4 text-[#165DFC]" />
-                  &ldquo;Bedah kalimat: Adik membaca buku&rdquo;
-                </span>
-                <span className="inline-flex items-center gap-2 text-slate-200">
-                  <Mic className="h-4 w-4 text-[#FF6B1A]" />
-                  &ldquo;Terjemahkan ke Bahasa Jerman&rdquo;
-                </span>
-                <span className="inline-flex items-center gap-2 text-slate-200">
-                  <Mic className="h-4 w-4 text-[#165DFC]" />
-                  &ldquo;Buat kuis dari papan sekarang&rdquo;
-                </span>
+                {copy.ticker.map((item, idx) => (
+                  <span key={`${dup}-${idx}`} className="inline-flex items-center gap-2 text-slate-200">
+                    <Mic className={`h-4 w-4 ${idx % 2 === 0 ? 'text-[#FF6B1A]' : 'text-[#165DFC]'}`} />
+                    &ldquo;{item}&rdquo;
+                  </span>
+                ))}
               </div>
             ))}
           </div>
@@ -707,26 +1102,13 @@ export default function HomePage() {
         <section className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
           <ScrollReveal>
             <div className="nola-card grid grid-cols-2 divide-y divide-[#E7DFD3]/70 bg-white/95 p-6 backdrop-blur-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0 sm:p-8">
-              <div className="px-2 py-2 sm:px-5 sm:py-0">
-                <p className="font-sans text-4xl font-black text-[#165DFC] sm:text-5xl">3</p>
-                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">Bahasa aktif</p>
-                <p className="text-xs text-[#64748B]">Indonesia, Inggris, Jerman</p>
-              </div>
-              <div className="px-2 py-2 sm:px-5 sm:py-0">
-                <p className="font-sans text-4xl font-black text-[#FF6B1A] sm:text-5xl">&lt;1</p>
-                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">detik sinkronisasi</p>
-                <p className="text-xs text-[#64748B]">Real-time ke layar siswa</p>
-              </div>
-              <div className="px-2 py-2 sm:px-5 sm:py-0">
-                <p className="font-sans text-4xl font-black text-[#165DFC] sm:text-5xl">0</p>
-                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">instalasi</p>
-                <p className="text-xs text-[#64748B]">Langsung di browser &amp; HP</p>
-              </div>
-              <div className="px-2 py-2 sm:px-5 sm:py-0">
-                <p className="font-sans text-4xl font-black text-[#FF6B1A] sm:text-5xl">0</p>
-                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">rekaman disimpan</p>
-                <p className="text-xs text-[#64748B]">Audio diproses di perangkat</p>
-              </div>
+              {copy.stats.map((st) => (
+                <div key={st.title} className="px-2 py-2 sm:px-5 sm:py-0">
+                  <p className={`font-sans text-4xl font-black sm:text-5xl ${st.color}`}>{st.val}</p>
+                  <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">{st.title}</p>
+                  <p className="text-xs text-[#64748B]">{st.sub}</p>
+                </div>
+              ))}
             </div>
           </ScrollReveal>
         </section>
@@ -735,12 +1117,12 @@ export default function HomePage() {
         <section id="cara-kerja" className="mx-auto max-w-6xl px-4 py-12 sm:px-8 lg:py-16">
           <ScrollReveal>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
-              01 · CARA KERJA
+              {copy.s01Tag}
             </p>
             <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-              Dari satu kalimat{' '}
+              {copy.s01TitleLead}{' '}
               <span className="font-serif font-normal italic text-[#0B1A33]">
-                jadi satu kelas penuh.
+                {copy.s01TitleItalic}
               </span>
             </h2>
           </ScrollReveal>
@@ -749,32 +1131,32 @@ export default function HomePage() {
             {[
               {
                 icon: Mic,
-                title: '1. Ucapkan',
-                desc: 'Guru menekan mikrofon atau mengetik perintah singkat di papan tulis.',
+                title: copy.s01Steps[0].title,
+                desc: copy.s01Steps[0].desc,
                 iconColor: 'text-[#FF6B1A]',
                 bgHover: 'group-hover:bg-[#FFF3EB]',
                 delay: 0,
               },
               {
                 icon: Sparkles,
-                title: '2. Susun',
-                desc: 'AI membentuk kartu kosakata, bedah kalimat berwarna, atau perbandingan bahasa.',
+                title: copy.s01Steps[1].title,
+                desc: copy.s01Steps[1].desc,
                 iconColor: 'text-[#165DFC]',
                 bgHover: 'group-hover:bg-[#EEF4FF]',
                 delay: 80,
               },
               {
                 icon: QrCode,
-                title: '3. Bagikan',
-                desc: 'Siswa scan QR atau masukkan kode kelas tanpa perlu membuat akun email.',
+                title: copy.s01Steps[2].title,
+                desc: copy.s01Steps[2].desc,
                 iconColor: 'text-[#0B1A33]',
                 bgHover: 'group-hover:bg-[#EEF4FF]',
                 delay: 160,
               },
               {
                 icon: Award,
-                title: '4. Evaluasi',
-                desc: 'Jalankan kuis live, latihan bicara, dan pantau progres siswa secara langsung.',
+                title: copy.s01Steps[3].title,
+                desc: copy.s01Steps[3].desc,
                 iconColor: 'text-[#FF6B1A]',
                 bgHover: 'group-hover:bg-[#FFF3EB]',
                 delay: 240,
@@ -818,22 +1200,21 @@ export default function HomePage() {
           <ScrollReveal>
             <div className="rounded-[2.25rem] bg-[#165DFC] px-6 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.22)] sm:px-12 sm:py-16">
               <p className="text-xs font-bold uppercase tracking-widest text-blue-200">
-                02 · PAPAN LIVE
+                {copy.s02Tag}
               </p>
               <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                Satu papan.{' '}
-                <span className="font-serif font-normal italic">Semua terhubung.</span>
+                {copy.s02TitleLead}{' '}
+                <span className="font-serif font-normal italic">{copy.s02TitleItalic}</span>
               </h2>
               <p className="mt-3 max-w-2xl text-sm text-blue-100 sm:text-base">
-                Papan guru tersinkronisasi real-time ke seluruh perangkat siswa. Edit, terjemahkan,
-                atau jadikan kuis hanya dengan satu klik.
+                {copy.s02Desc}
               </p>
 
               <div className="mt-8 rounded-2xl bg-white p-4 text-[#0B1A33] shadow-2xl sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <NolaLogo />
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                    <span>Kelas 10A · Bahasa Jerman &amp; Inggris</span>
+                    <span>{copy.s02Class}</span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       LIVE
@@ -848,9 +1229,9 @@ export default function HomePage() {
                       <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5">
                         {(
                           [
-                            { id: 'vocab', label: 'Kartu Kosakata' },
-                            { id: 'sentence', label: 'Bedah Kalimat' },
-                            { id: 'compare', label: 'Perbandingan' },
+                            { id: 'vocab', label: copy.s02Tabs.vocab },
+                            { id: 'sentence', label: copy.s02Tabs.sentence },
+                            { id: 'compare', label: copy.s02Tabs.compare },
                           ] as const
                         ).map((tab) => (
                           <button
@@ -868,7 +1249,7 @@ export default function HomePage() {
                         ))}
                       </div>
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-                        <Volume2 className="h-3.5 w-3.5" /> TTS Aktif
+                        <Volume2 className="h-3.5 w-3.5" /> {copy.s02Tts}
                       </span>
                     </div>
 
@@ -912,7 +1293,7 @@ export default function HomePage() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-500">
-                          Pola SPOK otomatis ditandai warna sesuai peran tata bahasa.
+                          {copy.s02SentenceNote}
                         </p>
                       </div>
                     )}
@@ -920,9 +1301,9 @@ export default function HomePage() {
                     {boardTab === 'compare' && (
                       <div key="compare" className="nola-page-enter grid gap-2.5 sm:grid-cols-2">
                         <div className="rounded-xl border border-slate-200 bg-white p-3">
-                          <span className="text-[10px] font-bold uppercase text-[#FF6B1A]">ID</span>
+                          <span className="text-[10px] font-bold uppercase text-[#FF6B1A]">{lang.toUpperCase()}</span>
                           <p className="mt-1 text-sm font-bold text-[#0B1A33]">
-                            Saya belajar bahasa setiap hari.
+                            {copy.s02CompareId}
                           </p>
                         </div>
                         <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
@@ -937,21 +1318,15 @@ export default function HomePage() {
 
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Panel Kelas Live
+                      {copy.s02PanelTitle}
                     </p>
                     <div className="mt-3 space-y-2.5 text-sm">
-                      <div className="flex items-center justify-between rounded-lg bg-[#FBF6EE] px-3 py-2">
-                        <span className="font-semibold">Presensi Hadir</span>
-                        <span className="font-bold text-[#165DFC]">24 / 25</span>
-                      </div>
-                      <div className="flex items-center justify-between rounded-lg bg-[#FBF6EE] px-3 py-2">
-                        <span className="font-semibold">Kuis Berjalan</span>
-                        <span className="font-bold text-[#FF6B1A]">86% benar</span>
-                      </div>
-                      <div className="flex items-center justify-between rounded-lg bg-[#FBF6EE] px-3 py-2">
-                        <span className="font-semibold">Izin Edit Siswa</span>
-                        <span className="font-bold text-emerald-700">Terkendali</span>
-                      </div>
+                      {copy.s02PanelRows.map((row) => (
+                        <div key={row.label} className="flex items-center justify-between rounded-lg bg-[#FBF6EE] px-3 py-2">
+                          <span className="font-semibold">{row.label}</span>
+                          <span className={`font-bold ${row.color}`}>{row.value}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -964,11 +1339,11 @@ export default function HomePage() {
         <section id="fitur" className="mx-auto max-w-6xl px-4 py-14 sm:px-8 lg:py-20">
           <ScrollReveal>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
-              03 · FITUR
+              {copy.s03Tag}
             </p>
             <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-              Semua yang dibutuhkan{' '}
-              <span className="font-serif font-normal italic">kelas bahasa.</span>
+              {copy.s03TitleLead}{' '}
+              <span className="font-serif font-normal italic">{copy.s03TitleItalic}</span>
             </h2>
           </ScrollReveal>
 
@@ -989,7 +1364,7 @@ export default function HomePage() {
                     <Mic className="h-4 w-4" /> {m.landing.featureWhiteboardTitle}
                   </span>
                   <h3 className="mt-2 text-xl font-bold">
-                    Perintah suara &amp; edit instan
+                    {copy.s03VoiceHead}
                   </h3>
                   <p className="mt-1.5 text-sm text-[#4A5568]">
                     {m.landing.featureWhiteboardDesc}
@@ -1014,7 +1389,7 @@ export default function HomePage() {
                     <Users className="h-4 w-4" /> {m.landing.featureSyncTitle}
                   </span>
                   <h3 className="mt-2 text-xl font-bold">
-                    Pilih siswa &amp; bagi kelompok adil
+                    {copy.s03SyncHead}
                   </h3>
                   <p className="mt-1.5 text-sm text-blue-100">
                     {m.landing.featureSyncDesc}
@@ -1036,14 +1411,13 @@ export default function HomePage() {
                     className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
                   />
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-orange-100">
-                    <Layers className="h-4 w-4" /> Kuis Papan Live
+                    <Layers className="h-4 w-4" /> {copy.s03QuizTag}
                   </span>
                   <h3 className="mt-2 text-xl font-bold">
-                    Kuis instan dari isi papan
+                    {copy.s03QuizHead}
                   </h3>
                   <p className="mt-1.5 text-sm text-orange-50">
-                    Pilihan ganda &amp; isian rumpang, anti-duplikat jawaban, dan ringkasan
-                    persentase benar.
+                    {copy.s03QuizDesc}
                   </p>
                 </div>
               </div>
@@ -1064,10 +1438,9 @@ export default function HomePage() {
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-slate-300">
                     <BookOpen className="h-4 w-4" /> {m.nav.mading}
                   </span>
-                  <h3 className="mt-2 text-xl font-bold">Arsip materi baca-saja</h3>
+                  <h3 className="mt-2 text-xl font-bold">{copy.s03MadingHead}</h3>
                   <p className="mt-1.5 text-sm text-slate-300">
-                    Guru mempublikasikan materi terbaik ke mading digital agar siswa dapat
-                    mengulang kapan saja.
+                    {copy.s03MadingDesc}
                   </p>
                 </div>
               </div>
@@ -1089,11 +1462,10 @@ export default function HomePage() {
                     <Volume2 className="h-4 w-4" /> {m.nav.speaking}
                   </span>
                   <h3 className="mt-2 text-xl font-bold">
-                    Koreksi per kata tanpa skor aksen
+                    {copy.s03SpeakingHead}
                   </h3>
                   <p className="mt-1.5 text-sm text-[#4A5568]">
-                    Umpan balik jujur (benar, salah, terlewat) untuk ID, EN, dan DE tanpa
-                    menyimpan rekaman audio.
+                    {copy.s03SpeakingDesc}
                   </p>
                 </div>
               </div>
@@ -1105,11 +1477,11 @@ export default function HomePage() {
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
           <ScrollReveal>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
-              04 · DUA MODE
+              {copy.s04Tag}
             </p>
             <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-              Di dalam kelas.{' '}
-              <span className="font-serif font-normal italic">Di luar kelas.</span>
+              {copy.s04TitleLead}{' '}
+              <span className="font-serif font-normal italic">{copy.s04TitleItalic}</span>
             </h2>
           </ScrollReveal>
 
@@ -1129,24 +1501,18 @@ export default function HomePage() {
                     />
                     <div>
                       <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
-                        MODE KELAS (LIVE)
+                        {copy.s04LiveBadge}
                       </span>
                       <h3 className="mt-4 text-2xl font-extrabold">
-                        Sinkronisasi papan &amp; interaksi langsung
+                        {copy.s04LiveHead}
                       </h3>
                       <ul className="mt-4 space-y-2.5 text-sm text-blue-100">
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                          Papan suara real-time &amp; izin edit terkendali (1 siswa)
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                          Presensi QR tanpa email &amp; roda putar
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                          Kuis live &amp; terjemahan langsung di papan
-                        </li>
+                        {copy.s04LiveItems.map((item) => (
+                          <li key={item} className="flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                            {item}
+                          </li>
+                        ))}
                       </ul>
                     </div>
                   </div>
@@ -1169,24 +1535,18 @@ export default function HomePage() {
                     />
                     <div>
                       <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
-                        MODE MANDIRI
+                        {copy.s04SelfBadge}
                       </span>
                       <h3 className="mt-4 text-2xl font-extrabold">
-                        Belajar mandiri dengan challenge &amp; kamus
+                        {copy.s04SelfHead}
                       </h3>
                       <ul className="mt-4 space-y-2.5 text-sm text-orange-50">
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                          Challenge pilihan ganda, isian rumpang, dan soal berbicara
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                          {m.landing.featureDictionaryDesc}
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
-                          Poin &amp; level pribadi siswa yang aman
-                        </li>
+                        {copy.s04SelfItems.map((item) => (
+                          <li key={item} className="flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+                            {item}
+                          </li>
+                        ))}
                       </ul>
                     </div>
                   </div>
@@ -1203,11 +1563,11 @@ export default function HomePage() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-[#FF6B1A]">
-                    05 · TIGA BAHASA
+                    {copy.s05Tag}
                   </p>
                   <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                    Tiga bahasa.{' '}
-                    <span className="font-serif font-normal italic">Satu papan.</span>
+                    {copy.s05TitleLead}{' '}
+                    <span className="font-serif font-normal italic">{copy.s05TitleItalic}</span>
                   </h2>
                 </div>
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-slate-200">
@@ -1222,8 +1582,8 @@ export default function HomePage() {
                     key: 'id',
                     badge: 'Bahasa Indonesia',
                     badgeClass: 'bg-[#FFF3EB] text-[#FF6B1A]',
-                    title: 'Struktur SPOK',
-                    desc: 'Bedah kalimat otomatis menandai Subjek, Predikat, Objek, dan Keterangan.',
+                    title: copy.s05Cards.id.title,
+                    desc: copy.s05Cards.id.desc,
                     frontSentence: (
                       <>
                         <span className="text-blue-300">Adik</span>{' '}
@@ -1231,16 +1591,16 @@ export default function HomePage() {
                         <span className="text-emerald-300">buku</span> di perpustakaan.
                       </>
                     ),
-                    backTitle: 'Pola Kalimat Aktif (S-P-O-K)',
-                    backTags: ['S · Subjek', 'P · Predikat', 'O · Objek', 'K · Keterangan'],
-                    backTip: 'Cocok untuk latihan membaca nyaring & bedah teks di kelas.',
+                    backTitle: copy.s05Cards.id.backTitle,
+                    backTags: copy.s05Cards.id.backTags,
+                    backTip: copy.s05Cards.id.backTip,
                   },
                   {
                     key: 'en',
                     badge: 'English',
                     badgeClass: 'bg-[#EEF4FF] text-[#165DFC]',
-                    title: 'SVO & Tenses',
-                    desc: 'Penandaan Subject, Verb, Object beserta contoh kalimat dan pelafalan TTS.',
+                    title: copy.s05Cards.en.title,
+                    desc: copy.s05Cards.en.desc,
                     frontSentence: (
                       <>
                         <span className="text-blue-300">She</span>{' '}
@@ -1248,16 +1608,16 @@ export default function HomePage() {
                         <span className="text-emerald-300">a book</span> every morning.
                       </>
                     ),
-                    backTitle: 'Subject–Verb–Object & Tenses',
-                    backTags: ['S · Subject', 'V · Verb', 'O · Object', 'TTS · en-US'],
-                    backTip: 'Langsung terhubung ke latihan berbicara tanpa skor aksen.',
+                    backTitle: copy.s05Cards.en.backTitle,
+                    backTags: copy.s05Cards.en.backTags,
+                    backTip: copy.s05Cards.en.backTip,
                   },
                   {
                     key: 'de',
                     badge: 'Deutsch',
                     badgeClass: 'bg-slate-100 text-[#0B1A33]',
-                    title: 'V2 & Artikel der/die/das',
-                    desc: 'Akurat menjaga umlaut (ä, ö, ü) dan ß serta artikel kata benda Jerman.',
+                    title: copy.s05Cards.de.title,
+                    desc: copy.s05Cards.de.desc,
                     frontSentence: (
                       <>
                         <span className="text-blue-300">Heute</span>{' '}
@@ -1265,9 +1625,9 @@ export default function HomePage() {
                         <span className="text-emerald-300">Deutsch</span>.
                       </>
                     ),
-                    backTitle: 'Aturan Verb-Zweit (V2) & Artikel',
-                    backTags: ['der (mask.)', 'die (fem.)', 'das (neut.)', 'ä · ö · ü · ß'],
-                    backTip: 'Kata kerja terkonjugasi selalu berada di posisi kedua kalimat.',
+                    backTitle: copy.s05Cards.de.backTitle,
+                    backTags: copy.s05Cards.de.backTags,
+                    backTip: copy.s05Cards.de.backTip,
                   },
                 ].map((card) => {
                   const isFlipped = Boolean(flippedLang[card.key]);
@@ -1308,7 +1668,7 @@ export default function HomePage() {
                               </span>
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
                                 <RotateCw className="h-3 w-3" />
-                                Balik
+                                {copy.s05Flip}
                               </span>
                             </div>
                             <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
@@ -1332,7 +1692,7 @@ export default function HomePage() {
                                 </span>
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-200">
                                   <RotateCw className="h-3 w-3" />
-                                  Kembali
+                                  {copy.s05Back}
                                 </span>
                               </div>
                               <h3 className="mt-3 text-lg font-extrabold text-white">
@@ -1354,7 +1714,7 @@ export default function HomePage() {
                             </div>
 
                             <div className="nola-depth-md rounded-xl bg-white/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100">
-                              Tersedia langsung di aplikasi NoLa
+                              {copy.s05FooterPill}
                             </div>
                           </div>
                         </div>
@@ -1373,29 +1733,22 @@ export default function HomePage() {
             <ScrollReveal>
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
-                  06 · PROGRES
+                  {copy.s06Tag}
                 </p>
                 <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                  Progres yang{' '}
-                  <span className="font-serif font-normal italic">terlihat.</span>
+                  {copy.s06TitleLead}{' '}
+                  <span className="font-serif font-normal italic">{copy.s06TitleItalic}</span>
                 </h2>
                 <p className="mt-4 text-base leading-relaxed text-[#4A5568]">
-                  Dasbor guru merangkum rata-rata skor kelas, keaktifan siswa, serta kata-kata yang
-                  paling sering salah saat latihan berbicara.
+                  {copy.s06Desc}
                 </p>
                 <div className="mt-6 space-y-2.5 text-sm font-semibold text-[#0B1A33]">
-                  <p className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
-                    Grafik skor rata-rata per kelas
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
-                    Daftar kata yang perlu dilatih ulang
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
-                    Poin &amp; level pribadi siswa (leaderboard opsional)
-                  </p>
+                  {copy.s06Bullets.map((bullet) => (
+                    <p key={bullet} className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
+                      {bullet}
+                    </p>
+                  ))}
                 </div>
               </div>
             </ScrollReveal>
@@ -1405,17 +1758,13 @@ export default function HomePage() {
                 data-visible={chartVisible ? 'true' : 'false'}
                 className="nola-reveal flex items-center justify-between border-b border-slate-100 pb-4"
               >
-                <span className="text-sm font-bold text-[#0B1A33]">Ringkasan Kelas 10A</span>
+                <span className="text-sm font-bold text-[#0B1A33]">{copy.s06CardTitle}</span>
                 <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#165DFC]">
-                  24 Siswa Aktif
+                  {copy.s06ActiveStudents}
                 </span>
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3">
-                {[
-                  { label: 'Rata-rata', value: '84%', color: 'text-[#0B1A33]', delay: 90 },
-                  { label: 'Challenge', value: '12', color: 'text-[#165DFC]', delay: 170 },
-                  { label: 'Latihan', value: '148', color: 'text-[#FF6B1A]', delay: 250 },
-                ].map((stat) => (
+                {copy.s06Stats.map((stat) => (
                   <div
                     key={stat.label}
                     data-visible={chartVisible ? 'true' : 'false'}
@@ -1444,7 +1793,7 @@ export default function HomePage() {
                           '--nola-delay': `${300 + idx * 75}ms`,
                         } as CSSProperties
                       }
-                      title={`Minggu ${idx + 1}: ${h}%`}
+                      title={`${copy.s06WeekPrefix} ${idx + 1}: ${h}%`}
                       className={`nola-bar-rise w-full rounded-t-md transition-opacity group-hover:opacity-85 ${
                         idx === 6 ? 'bg-[#FF6B1A]' : 'bg-[#165DFC]'
                       }`}
@@ -1460,44 +1809,20 @@ export default function HomePage() {
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
           <ScrollReveal>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
-              07 · INKLUSIF &amp; PRIVAT
+              {copy.s07Tag}
             </p>
             <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-              Dibuat untuk{' '}
-              <span className="font-serif font-normal italic">kelas nyata.</span>
+              {copy.s07TitleLead}{' '}
+              <span className="font-serif font-normal italic">{copy.s07TitleItalic}</span>
             </h2>
           </ScrollReveal>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              {
-                icon: ShieldCheck,
-                color: 'text-[#165DFC]',
-                title: 'Tanpa Email Siswa',
-                desc: 'Siswa cukup memasukkan nama panggilan dan kode kelas.',
-                delay: 0,
-              },
-              {
-                icon: Lock,
-                color: 'text-[#FF6B1A]',
-                title: 'Audio Tidak Disimpan',
-                desc: 'Pengenalan suara berjalan di browser tanpa unggah rekaman.',
-                delay: 70,
-              },
-              {
-                icon: BookOpen,
-                color: 'text-[#165DFC]',
-                title: m.nav.dictionary,
-                desc: m.landing.featureDictionaryDesc,
-                delay: 140,
-              },
-              {
-                icon: Mic,
-                color: 'text-[#FF6B1A]',
-                title: 'Fallback Teks',
-                desc: 'Tetap bisa digunakan lewat ketik manual jika mikrofon tidak tersedia.',
-                delay: 210,
-              },
+              { icon: ShieldCheck, color: 'text-[#165DFC]', ...copy.s07Cards[0], delay: 0 },
+              { icon: Lock, color: 'text-[#FF6B1A]', ...copy.s07Cards[1], delay: 70 },
+              { icon: BookOpen, color: 'text-[#165DFC]', ...copy.s07Cards[2], delay: 140 },
+              { icon: Mic, color: 'text-[#FF6B1A]', ...copy.s07Cards[3], delay: 210 },
             ].map(({ icon: Icon, color, title, desc, delay }) => (
               <ScrollReveal key={title} delay={delay}>
                 <div className="nola-card-interactive h-full p-5 sm:p-6">
@@ -1518,12 +1843,11 @@ export default function HomePage() {
             <div className="flex flex-col items-center justify-between gap-8 rounded-[2.25rem] bg-[#165DFC] px-8 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.25)] lg:flex-row lg:px-14">
               <div className="max-w-xl">
                 <h2 className="font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                  Mulai kelas pertamamu{' '}
-                  <span className="font-serif font-normal italic">hari ini.</span>
+                  {copy.s08TitleLead}{' '}
+                  <span className="font-serif font-normal italic">{copy.s08TitleItalic}</span>
                 </h2>
                 <p className="mt-3 text-sm text-blue-100 sm:text-base">
-                  Masuk ke ruang belajar NoLa untuk mencoba papan tulis suara, kelas live, atau
-                  belajar mandiri.
+                  {copy.s08Desc}
                 </p>
                 <div className="mt-7">
                   <Link
@@ -1554,15 +1878,14 @@ export default function HomePage() {
             <div className="max-w-sm">
               <NolaLogo light />
               <p className="mt-4 text-xs leading-relaxed text-slate-400">
-                Papan tulis pintar berbasis AI untuk pembelajaran Bahasa Indonesia, Inggris, dan
-                Jerman.
+                {copy.footerTagline}
               </p>
             </div>
 
             <div className="flex flex-wrap gap-8 text-sm text-slate-200">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Bagian
+                  {copy.footerSections}
                 </p>
                 <ul className="mt-3 space-y-2">
                   {sectionLinks.map((item) => (
@@ -1581,7 +1904,7 @@ export default function HomePage() {
 
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Aplikasi &amp; Info
+                  {copy.footerAppInfo}
                 </p>
                 <ul className="mt-3 space-y-2">
                   <li>
