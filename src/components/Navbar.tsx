@@ -48,7 +48,14 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { lang, setLang, messages, fontScale, setFontScale, isOnline } = useI18n();
-  const isXLarge = fontScale === 'xlarge';
+  const navLinkSizeClass =
+    fontScale === 'xlarge'
+      ? 'px-2 py-1 text-[12px] min-h-7'
+      : fontScale === 'large'
+        ? 'px-2.5 py-1 text-[12.5px] min-h-8'
+        : 'px-2.5 py-1.5 text-xs min-h-8';
+  const utilityPillTextClass =
+    fontScale === 'xlarge' || fontScale === 'large' ? 'text-[11px] min-h-7' : 'text-[11px] min-h-7';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -185,10 +192,10 @@ export function Navbar() {
             <NolaLogo />
           </Link>
 
-          {/* Desktop Navigation — sliding pill indicator */}
+          {/* Desktop Navigation — sliding pill indicator (always visible on xl+ regardless of fontScale) */}
           <nav
             aria-label="Primary Navigation"
-            className={`${isXLarge ? 'hidden 2xl:flex' : 'hidden xl:flex'} min-w-0 flex-1 items-center justify-center`}
+            className="hidden min-w-0 flex-1 items-center justify-center xl:flex"
           >
             <div ref={navContainerRef} className="relative flex items-center gap-0.5">
               <span
@@ -209,7 +216,7 @@ export function Navbar() {
                     href={href}
                     data-slide-key={href}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors duration-200 ${active
+                    className={`relative z-10 inline-flex items-center gap-1.5 rounded-full font-semibold transition-colors duration-200 ${navLinkSizeClass} ${active
                         ? 'text-white'
                         : 'text-[#4A5568] hover:text-[#0B1A33]'
                       }`}
@@ -251,7 +258,7 @@ export function Navbar() {
                     onClick={() => setLang(item.code as LanguageCode)}
                     aria-pressed={selected}
                     aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
-                    className={`relative z-10 min-h-7 rounded-full px-2 py-1 text-[11px] font-bold uppercase transition-colors duration-200 ${selected
+                    className={`relative z-10 rounded-full px-2 py-1 font-bold uppercase transition-colors duration-200 ${utilityPillTextClass} ${selected
                         ? 'text-white'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
@@ -290,7 +297,7 @@ export function Navbar() {
                     aria-pressed={selected}
                     aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
                     title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`relative z-10 min-h-7 rounded-full px-2 py-1 text-[11px] font-bold transition-colors duration-200 ${selected
+                    className={`relative z-10 rounded-full px-2 py-1 font-bold transition-colors duration-200 ${utilityPillTextClass} ${selected
                         ? 'text-white'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
@@ -338,7 +345,7 @@ export function Navbar() {
             ) : (
               <Link
                 href="/app/login"
-                className="hidden min-h-9 items-center gap-1.5 rounded-full bg-[#0B1A33] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#162D54] sm:inline-flex"
+                className="hidden min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B1A33] px-3.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-[#162D54] sm:inline-flex"
               >
                 {messages.nav.login}
               </Link>
@@ -351,7 +358,7 @@ export function Navbar() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
-              className={`touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
+              className="touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 xl:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -366,7 +373,7 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div
             id="mobile-nav-menu"
-            className={`nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl ${isXLarge ? '2xl:hidden' : 'xl:hidden'}`}
+            className="nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl xl:hidden"
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
               {navLinks.map(({ href, label, icon: Icon }) => {

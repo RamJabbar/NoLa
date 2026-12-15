@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { I18nProvider } from '@/components/I18nProvider';
+import { NolaBackdrop } from '@/components/NolaBackdrop';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -62,7 +63,8 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-dvh bg-[var(--nola-bg)] text-[var(--nola-ink)] antialiased selection:bg-[var(--nola-primary-soft)] selection:text-[var(--nola-primary-ink)]">
+      <body className="isolate min-h-dvh bg-[var(--nola-bg)] text-[var(--nola-ink)] antialiased selection:bg-[var(--nola-primary-soft)] selection:text-[var(--nola-primary-ink)]">
+        <NolaBackdrop />
         <I18nProvider>{children}</I18nProvider>
       </body>
     </html>

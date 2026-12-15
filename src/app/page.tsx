@@ -101,9 +101,9 @@ export default function HomePage() {
     const y = e.clientY - rect.top;
     const nx = Math.max(-1, Math.min(1, (x / rect.width) * 2 - 1));
     const ny = Math.max(-1, Math.min(1, (y / rect.height) * 2 - 1));
-    const power = Number(el.dataset.tiltPower || '11');
+    const power = Number(el.dataset.tiltPower || '6');
     el.style.setProperty('--rx', `${(-ny * power).toFixed(2)}deg`);
-    el.style.setProperty('--ry', `${(nx * power * 1.18).toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${(nx * power * 1.15).toFixed(2)}deg`);
     el.style.setProperty('--px', `${(nx * 10).toFixed(2)}px`);
     el.style.setProperty('--py', `${(ny * 10).toFixed(2)}px`);
     el.style.setProperty('--mx', `${((x / rect.width) * 100).toFixed(1)}%`);
@@ -704,27 +704,27 @@ export default function HomePage() {
         </section>
 
         {/* 4. STATS */}
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-8">
+        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
           <ScrollReveal>
-            <div className="grid grid-cols-2 gap-8 border-b border-[#E7DFD3] pb-12 sm:grid-cols-4">
-              <div>
+            <div className="nola-card grid grid-cols-2 divide-y divide-[#E7DFD3]/70 bg-white/95 p-6 backdrop-blur-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0 sm:p-8">
+              <div className="px-2 py-2 sm:px-5 sm:py-0">
                 <p className="font-sans text-4xl font-black text-[#165DFC] sm:text-5xl">3</p>
-                <p className="mt-1 text-sm font-bold text-[#0B1A33]">Bahasa aktif</p>
+                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">Bahasa aktif</p>
                 <p className="text-xs text-[#64748B]">Indonesia, Inggris, Jerman</p>
               </div>
-              <div>
+              <div className="px-2 py-2 sm:px-5 sm:py-0">
                 <p className="font-sans text-4xl font-black text-[#FF6B1A] sm:text-5xl">&lt;1</p>
-                <p className="mt-1 text-sm font-bold text-[#0B1A33]">detik sinkronisasi</p>
+                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">detik sinkronisasi</p>
                 <p className="text-xs text-[#64748B]">Real-time ke layar siswa</p>
               </div>
-              <div>
+              <div className="px-2 py-2 sm:px-5 sm:py-0">
                 <p className="font-sans text-4xl font-black text-[#165DFC] sm:text-5xl">0</p>
-                <p className="mt-1 text-sm font-bold text-[#0B1A33]">instalasi</p>
+                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">instalasi</p>
                 <p className="text-xs text-[#64748B]">Langsung di browser &amp; HP</p>
               </div>
-              <div>
+              <div className="px-2 py-2 sm:px-5 sm:py-0">
                 <p className="font-sans text-4xl font-black text-[#FF6B1A] sm:text-5xl">0</p>
-                <p className="mt-1 text-sm font-bold text-[#0B1A33]">rekaman disimpan</p>
+                <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">rekaman disimpan</p>
                 <p className="text-xs text-[#64748B]">Audio diproses di perangkat</p>
               </div>
             </div>
@@ -793,16 +793,16 @@ export default function HomePage() {
                         className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-[var(--nola-radius-lg)]"
                       />
                       <div
-                        className={`nola-depth-lg flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors ${bgHover}`}
+                        className={`nola-depth-sm flex h-24 items-center justify-center rounded-xl bg-[#FBF6EE] transition-colors ${bgHover}`}
                       >
                         <Icon
                           className={`h-9 w-9 ${iconColor} transition-transform duration-200 group-hover:scale-110`}
                         />
                       </div>
-                      <h3 className="nola-depth-md mt-5 text-lg font-bold text-[#0B1A33]">
+                      <h3 className="mt-5 text-lg font-bold text-[#0B1A33]">
                         {title}
                       </h3>
-                      <p className="nola-depth-sm mt-1.5 text-sm leading-relaxed text-[#4A5568]">
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#4A5568]">
                         {desc}
                       </p>
                     </div>
@@ -985,13 +985,13 @@ export default function HomePage() {
                     aria-hidden="true"
                     className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-[var(--nola-radius-lg)]"
                   />
-                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#165DFC]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#165DFC]">
                     <Mic className="h-4 w-4" /> {m.landing.featureWhiteboardTitle}
                   </span>
-                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                  <h3 className="mt-2 text-xl font-bold">
                     Perintah suara &amp; edit instan
                   </h3>
-                  <p className="nola-depth-sm mt-1.5 text-sm text-[#4A5568]">
+                  <p className="mt-1.5 text-sm text-[#4A5568]">
                     {m.landing.featureWhiteboardDesc}
                   </p>
                 </div>
@@ -1000,23 +1000,23 @@ export default function HomePage() {
 
             <div
               className="nola-tilt-scene h-full lg:col-span-3"
-              data-tilt-power="8"
+              data-tilt-power="5"
               onPointerMove={handleCardPointerMove}
               onPointerLeave={handleCardPointerLeave}
             >
               <div className="nola-tilt-layer">
-                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl bg-[#165DFC] p-6 text-white shadow-md">
+                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl border border-white/15 bg-[#165DFC] p-6 text-white shadow-md sm:p-7">
                   <div
                     aria-hidden="true"
                     className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
                   />
-                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-blue-200">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-blue-200">
                     <Users className="h-4 w-4" /> {m.landing.featureSyncTitle}
                   </span>
-                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                  <h3 className="mt-2 text-xl font-bold">
                     Pilih siswa &amp; bagi kelompok adil
                   </h3>
-                  <p className="nola-depth-sm mt-1.5 text-sm text-blue-100">
+                  <p className="mt-1.5 text-sm text-blue-100">
                     {m.landing.featureSyncDesc}
                   </p>
                 </div>
@@ -1025,22 +1025,23 @@ export default function HomePage() {
 
             <div
               className="nola-tilt-scene h-full lg:col-span-2"
+              data-tilt-power="6"
               onPointerMove={handleCardPointerMove}
               onPointerLeave={handleCardPointerLeave}
             >
               <div className="nola-tilt-layer">
-                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl bg-[#FF6B1A] p-6 text-white shadow-md">
+                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl border border-white/15 bg-[#FF6B1A] p-6 text-white shadow-md sm:p-7">
                   <div
                     aria-hidden="true"
                     className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
                   />
-                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-orange-100">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-orange-100">
                     <Layers className="h-4 w-4" /> Kuis Papan Live
                   </span>
-                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                  <h3 className="mt-2 text-xl font-bold">
                     Kuis instan dari isi papan
                   </h3>
-                  <p className="nola-depth-sm mt-1.5 text-sm text-orange-50">
+                  <p className="mt-1.5 text-sm text-orange-50">
                     Pilihan ganda &amp; isian rumpang, anti-duplikat jawaban, dan ringkasan
                     persentase benar.
                   </p>
@@ -1050,20 +1051,21 @@ export default function HomePage() {
 
             <div
               className="nola-tilt-scene h-full lg:col-span-2"
+              data-tilt-power="6"
               onPointerMove={handleCardPointerMove}
               onPointerLeave={handleCardPointerLeave}
             >
               <div className="nola-tilt-layer">
-                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl bg-[#0B1A33] p-6 text-white shadow-md">
+                <div className="nola-tilt-surface flex h-full flex-col rounded-3xl border border-white/10 bg-[#0B1A33] p-6 text-white shadow-md sm:p-7">
                   <div
                     aria-hidden="true"
                     className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
                   />
-                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-slate-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-slate-300">
                     <BookOpen className="h-4 w-4" /> {m.nav.mading}
                   </span>
-                  <h3 className="nola-depth-md mt-2 text-xl font-bold">Arsip materi baca-saja</h3>
-                  <p className="nola-depth-sm mt-1.5 text-sm text-slate-300">
+                  <h3 className="mt-2 text-xl font-bold">Arsip materi baca-saja</h3>
+                  <p className="mt-1.5 text-sm text-slate-300">
                     Guru mempublikasikan materi terbaik ke mading digital agar siswa dapat
                     mengulang kapan saja.
                   </p>
@@ -1073,22 +1075,23 @@ export default function HomePage() {
 
             <div
               className="nola-tilt-scene h-full lg:col-span-2"
+              data-tilt-power="6"
               onPointerMove={handleCardPointerMove}
               onPointerLeave={handleCardPointerLeave}
             >
               <div className="nola-tilt-layer">
-                <div className="nola-tilt-surface nola-card flex h-full flex-col p-6 hover:border-[#165DFC]/45">
+                <div className="nola-tilt-surface nola-card flex h-full flex-col p-6 hover:border-[#165DFC]/45 sm:p-7">
                   <div
                     aria-hidden="true"
                     className="nola-tilt-glare pointer-events-none absolute inset-0 rounded-[var(--nola-radius-lg)]"
                   />
-                  <span className="nola-depth-sm inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#FF6B1A]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[#FF6B1A]">
                     <Volume2 className="h-4 w-4" /> {m.nav.speaking}
                   </span>
-                  <h3 className="nola-depth-md mt-2 text-xl font-bold">
+                  <h3 className="mt-2 text-xl font-bold">
                     Koreksi per kata tanpa skor aksen
                   </h3>
-                  <p className="nola-depth-sm mt-1.5 text-sm text-[#4A5568]">
+                  <p className="mt-1.5 text-sm text-[#4A5568]">
                     Umpan balik jujur (benar, salah, terlewat) untuk ID, EN, dan DE tanpa
                     menyimpan rekaman audio.
                   </p>
@@ -1114,24 +1117,24 @@ export default function HomePage() {
             <ScrollReveal delay={0} className="h-full">
               <div
                 className="nola-tilt-scene h-full"
-                data-tilt-power="7"
+                data-tilt-power="4.5"
                 onPointerMove={handleCardPointerMove}
                 onPointerLeave={handleCardPointerLeave}
               >
                 <div className="nola-tilt-layer">
-                  <div className="nola-tilt-surface flex h-full flex-col justify-between rounded-3xl bg-[#165DFC] p-8 text-white shadow-lg">
+                  <div className="nola-tilt-surface flex h-full flex-col justify-between rounded-3xl border border-white/15 bg-[#165DFC] p-8 text-white shadow-lg">
                     <div
                       aria-hidden="true"
                       className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
                     />
                     <div>
-                      <span className="nola-depth-lg inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+                      <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
                         MODE KELAS (LIVE)
                       </span>
-                      <h3 className="nola-depth-md mt-4 text-2xl font-extrabold">
+                      <h3 className="mt-4 text-2xl font-extrabold">
                         Sinkronisasi papan &amp; interaksi langsung
                       </h3>
-                      <ul className="nola-depth-sm mt-4 space-y-2.5 text-sm text-blue-100">
+                      <ul className="mt-4 space-y-2.5 text-sm text-blue-100">
                         <li className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
                           Papan suara real-time &amp; izin edit terkendali (1 siswa)
@@ -1154,24 +1157,24 @@ export default function HomePage() {
             <ScrollReveal delay={100} className="h-full">
               <div
                 className="nola-tilt-scene h-full"
-                data-tilt-power="7"
+                data-tilt-power="4.5"
                 onPointerMove={handleCardPointerMove}
                 onPointerLeave={handleCardPointerLeave}
               >
                 <div className="nola-tilt-layer">
-                  <div className="nola-tilt-surface flex h-full flex-col justify-between rounded-3xl bg-[#FF6B1A] p-8 text-white shadow-lg">
+                  <div className="nola-tilt-surface flex h-full flex-col justify-between rounded-3xl border border-white/15 bg-[#FF6B1A] p-8 text-white shadow-lg">
                     <div
                       aria-hidden="true"
                       className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-3xl"
                     />
                     <div>
-                      <span className="nola-depth-lg inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+                      <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
                         MODE MANDIRI
                       </span>
-                      <h3 className="nola-depth-md mt-4 text-2xl font-extrabold">
+                      <h3 className="mt-4 text-2xl font-extrabold">
                         Belajar mandiri dengan challenge &amp; kamus
                       </h3>
-                      <ul className="nola-depth-sm mt-4 space-y-2.5 text-sm text-orange-50">
+                      <ul className="mt-4 space-y-2.5 text-sm text-orange-50">
                         <li className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
                           Challenge pilihan ganda, isian rumpang, dan soal berbicara
@@ -1308,11 +1311,11 @@ export default function HomePage() {
                                 Balik
                               </span>
                             </div>
-                            <h3 className="nola-depth-md mt-3 text-lg font-extrabold">{card.title}</h3>
-                            <p className="nola-depth-sm mt-1.5 mb-5 text-sm leading-relaxed text-[#4A5568]">
+                            <h3 className="mt-3 text-lg font-extrabold">{card.title}</h3>
+                            <p className="mt-1.5 mb-5 text-sm leading-relaxed text-[#4A5568]">
                               {card.desc}
                             </p>
-                            <div className="nola-depth-lg mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white shadow-[0_12px_24px_rgba(11,26,51,0.24)]">
+                            <div className="nola-depth-md mt-auto rounded-xl bg-[#0B1A33] p-3.5 text-xs font-medium text-white shadow-[0_10px_20px_rgba(11,26,51,0.2)]">
                               {card.frontSentence}
                             </div>
                           </div>
@@ -1322,7 +1325,7 @@ export default function HomePage() {
                               aria-hidden="true"
                               className="nola-tilt-glare-dark pointer-events-none absolute inset-0 rounded-2xl"
                             />
-                            <div className="nola-depth-sm">
+                            <div>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
                                   {card.badge}
@@ -1332,7 +1335,7 @@ export default function HomePage() {
                                   Kembali
                                 </span>
                               </div>
-                              <h3 className="nola-depth-md mt-3 text-lg font-extrabold text-white">
+                              <h3 className="mt-3 text-lg font-extrabold text-white">
                                 {card.backTitle}
                               </h3>
                               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -1350,7 +1353,7 @@ export default function HomePage() {
                               </p>
                             </div>
 
-                            <div className="nola-depth-lg rounded-xl bg-white/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100">
+                            <div className="nola-depth-md rounded-xl bg-white/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100">
                               Tersedia langsung di aplikasi NoLa
                             </div>
                           </div>
@@ -1497,10 +1500,12 @@ export default function HomePage() {
               },
             ].map(({ icon: Icon, color, title, desc, delay }) => (
               <ScrollReveal key={title} delay={delay}>
-                <div className="nola-card-interactive h-full !bg-[#F7F1E6] p-5">
-                  <Icon className={`h-6 w-6 ${color}`} />
-                  <h3 className="mt-3 text-base font-bold">{title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">{desc}</p>
+                <div className="nola-card-interactive h-full p-5 sm:p-6">
+                  <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FBF6EE]">
+                    <Icon className={`h-5 w-5 ${color}`} />
+                  </div>
+                  <h3 className="mt-3.5 text-base font-bold text-[#0B1A33]">{title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#4A5568]">{desc}</p>
                 </div>
               </ScrollReveal>
             ))}

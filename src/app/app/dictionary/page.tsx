@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
   BookMarked,
@@ -13,6 +13,7 @@ import {
 import bundledDictionaryRaw from '@/data/dictionary.json';
 import { getSpeechLocale } from '@/lib/i18n';
 import { useI18n } from '@/components/I18nProvider';
+import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import type { DictionaryEntry, LanguageCode } from '@/types';
 
 interface DisplayDictionaryEntry extends DictionaryEntry {
@@ -329,24 +330,27 @@ export default function DictionaryPage() {
     setNewWord((prev) => prev + char);
   };
 
+  const langTabsRef = useRef<HTMLDivElement | null>(null);
+  const langPill = useSlidingIndicator(langTabsRef, filterLang, [lang]);
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Header */}
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E7DFD3] pb-6">
         <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
+          <div className="mb-2.5 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-900">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
               <span>{t('dictionary.offlineBadge')}</span>
             </span>
-            <span className="rounded-full bg-[var(--nola-surface-subtle)] px-3 py-1 text-xs font-semibold text-[var(--nola-ink-secondary)]">
+            <span className="rounded-full border border-[#E7DFD3] bg-[#F7F1E6] px-3 py-1 text-xs font-bold text-[#0B1A33] tabular-nums">
               {allEntries.length} {t('dictionary.wordLabel')}
             </span>
           </div>
-          <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-sans text-3xl font-extrabold tracking-tight text-[#0B1A33] sm:text-4xl">
             {t('dictionary.title')}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--nola-ink-secondary)] sm:text-base">
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--nola-ink-secondary)] sm:text-base">
             {t('dictionary.subtitle')}
           </p>
         </div>
@@ -358,7 +362,7 @@ export default function DictionaryPage() {
               setAddOpen(true);
               setModalError(null);
             }}
-            className="touch-target inline-flex items-center gap-2 rounded-xl bg-[var(--nola-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--nola-primary-hover)]"
+            className="nola-btn-primary"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t('dictionary.addCustomWord')}</span>
@@ -370,7 +374,7 @@ export default function DictionaryPage() {
       {savedToast && (
         <div
           role="status"
-          className="mb-5 flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-950"
+          className="nola-dropdown-in mb-5 flex items-center justify-between gap-2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950"
         >
           <span className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
@@ -380,6 +384,7 @@ export default function DictionaryPage() {
             type="button"
             onClick={() => setSavedToast(null)}
             aria-label={t('common.close')}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-100"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -387,10 +392,10 @@ export default function DictionaryPage() {
       )}
 
       {/* Search Bar & Language Filters */}
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="nola-card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
+            className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
             aria-hidden="true"
           />
           <input
@@ -399,15 +404,26 @@ export default function DictionaryPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('dictionary.searchPlaceholder')}
             aria-label={t('dictionary.searchPlaceholder')}
-            className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] py-2 pr-4 pl-10 text-sm text-[var(--nola-ink)]"
+            className="touch-target w-full rounded-full border-2 border-[#E7DFD3] bg-[#FBF6EE]/80 py-2 pr-4 pl-10 text-sm text-[var(--nola-ink)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
           />
         </div>
 
         <div
+          ref={langTabsRef}
           role="group"
           aria-label={t('dictionary.filterLanguage')}
-          className="flex flex-wrap gap-1.5"
+          className="relative inline-flex flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
         >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+            style={{
+              width: langPill.width,
+              transform: `translate3d(${langPill.left}px, 0, 0)`,
+              opacity: langPill.ready ? 1 : 0,
+              transition: langPill.transition,
+            }}
+          />
           {(
             [
               { value: 'all', label: t('dictionary.allLanguages') },
@@ -415,33 +431,35 @@ export default function DictionaryPage() {
               { value: 'en', label: 'EN' },
               { value: 'de', label: 'DE' },
             ] as const
-          ).map((pill) => (
-            <button
-              key={pill.value}
-              type="button"
-              onClick={() => setFilterLang(pill.value)}
-              className={`touch-target rounded-xl border px-3.5 py-1.5 text-sm font-semibold transition ${
-                filterLang === pill.value
-                  ? 'border-[var(--nola-primary)] bg-[var(--nola-primary)] text-white'
-                  : 'border-[var(--nola-border)] bg-[var(--nola-bg)] text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)]'
-              }`}
-            >
-              {pill.label}
-            </button>
-          ))}
+          ).map((pill) => {
+            const active = filterLang === pill.value;
+            return (
+              <button
+                key={pill.value}
+                type="button"
+                data-slide-key={pill.value}
+                onClick={() => setFilterLang(pill.value)}
+                className={`relative z-10 min-h-9 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                  active ? 'text-white' : 'text-[#4A5568] hover:text-[#0B1A33]'
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Results Count + License Attribution Link */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--nola-ink-muted)]">
-        <p className="font-medium">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--nola-ink-muted)]">
+        <p className="font-bold text-[#0B1A33] tabular-nums">
           {filteredEntries.length} / {allEntries.length}
         </p>
         <p>
           {t('dictionary.sourceLabel')}:{' '}
           <Link
             href="/app/credits"
-            className="font-semibold text-[var(--nola-primary)] underline underline-offset-2"
+            className="font-bold text-[#165DFC] underline underline-offset-2 hover:text-[#FF6B1A]"
           >
             NoLa CC0 · Langle / Wiktionary CC BY-SA 4.0
           </Link>
@@ -457,17 +475,16 @@ export default function DictionaryPage() {
       )}
       {/* Dictionary Cards Grid */}
       {filteredEntries.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-10 text-center">
-          <BookMarked
-            className="mx-auto mb-3 h-10 w-10 text-[var(--nola-ink-muted)]"
-            aria-hidden="true"
-          />
-          <p className="text-base font-semibold text-[var(--nola-ink)]">
+        <div className="nola-card p-12 text-center">
+          <div className="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F7F1E6] text-[#64748B]">
+            <BookMarked className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <p className="text-base font-bold text-[#0B1A33]">
             {t('dictionary.noResults')}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {filteredEntries.slice(0, visibleCount).map((entry) => {
             const defText =
               entry.definition[lang] ||
@@ -481,7 +498,7 @@ export default function DictionaryPage() {
             return (
               <article
                 key={entry.id}
-                className="flex flex-col justify-between rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-5 shadow-sm transition hover:border-[var(--nola-primary)]/50"
+                className="nola-card-interactive group flex flex-col justify-between p-5 sm:p-6"
               >
                 <div>
                   {/* Word Header */}
@@ -489,14 +506,14 @@ export default function DictionaryPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       {entry.article && (
                         <span
-                          className={`rounded-lg border px-2 py-0.5 text-xs font-bold ${ARTICLE_STYLES[entry.article]}`}
+                          className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${ARTICLE_STYLES[entry.article]}`}
                         >
                           {entry.article}
                         </span>
                       )}
                       <h2
                         lang={entry.language}
-                        className="text-xl font-bold text-[var(--nola-ink)]"
+                        className="text-xl font-extrabold text-[#0B1A33] transition-colors group-hover:text-[#165DFC]"
                       >
                         {entry.word}
                       </h2>
@@ -507,10 +524,10 @@ export default function DictionaryPage() {
                         type="button"
                         onClick={() => handleSpeakWord(entry)}
                         aria-label={`${t('speaking.listenExample')}: ${entry.word}`}
-                        className={`touch-target inline-flex shrink-0 items-center justify-center rounded-xl border p-2 transition ${
+                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition ${
                           speakingId === entry.id
-                            ? 'border-[var(--nola-primary)] bg-[var(--nola-primary-soft)] text-[var(--nola-primary-ink)]'
-                            : 'border-[var(--nola-border)] bg-[var(--nola-bg)] text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)]'
+                            ? 'border-[#FF6B1A] bg-[#FFF3EB] text-[#FF6B1A] shadow-[0_3px_0_rgba(255,107,26,0.22)]'
+                            : 'border-[#E7DFD3] bg-white text-[#4A5568] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC]'
                         }`}
                       >
                         <Volume2 className="h-4 w-4" aria-hidden="true" />
@@ -519,17 +536,17 @@ export default function DictionaryPage() {
                   </div>
 
                   {/* Badges */}
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${LANG_BADGE_STYLES[entry.language]}`}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${LANG_BADGE_STYLES[entry.language]}`}
                     >
                       {entry.language}
                     </span>
-                    <span className="rounded-full bg-[var(--nola-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--nola-ink-secondary)]">
+                    <span className="rounded-full bg-[#F7F1E6] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A5568]">
                       {entry.partOfSpeech}
                     </span>
                     {entry.isCustom && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-900">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
                         <BookMarked className="h-3 w-3" aria-hidden="true" />
                         {t('dictionary.customWordBadge')}
                       </span>
@@ -537,22 +554,22 @@ export default function DictionaryPage() {
                   </div>
 
                   {/* Trilingual Translations */}
-                  <dl className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--nola-bg)] p-2.5 text-xs">
+                  <dl className="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl border border-[#E7DFD3]/80 bg-[#FBF6EE]/90 p-3 text-xs">
                     <div>
-                      <dt className="font-bold text-[var(--nola-ink-muted)]">ID</dt>
-                      <dd className="mt-0.5 font-medium text-[var(--nola-ink)]">
+                      <dt className="font-extrabold text-[#64748B]">ID</dt>
+                      <dd className="mt-0.5 font-bold text-[#0B1A33]">
                         {entry.translations.id || '—'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-bold text-[var(--nola-ink-muted)]">EN</dt>
-                      <dd className="mt-0.5 font-medium text-[var(--nola-ink)]">
+                      <dt className="font-extrabold text-[#64748B]">EN</dt>
+                      <dd className="mt-0.5 font-bold text-[#0B1A33]">
                         {entry.translations.en || '—'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-bold text-[var(--nola-ink-muted)]">DE</dt>
-                      <dd lang="de" className="mt-0.5 font-medium text-[var(--nola-ink)]">
+                      <dt className="font-extrabold text-[#64748B]">DE</dt>
+                      <dd lang="de" className="mt-0.5 font-bold text-[#0B1A33]">
                         {entry.translations.de || entry.machineTranslation || '—'}
                       </dd>
                     </div>
@@ -617,9 +634,11 @@ export default function DictionaryPage() {
       )}
 
       {visibleCount < filteredEntries.length && (
-        <button type="button" className="nola-btn-secondary mt-6" onClick={() => setVisibleCount((count) => count + 60)}>
-          {lang === 'de' ? 'Mehr anzeigen' : lang === 'en' ? 'Show more' : 'Tampilkan lebih banyak'}
-        </button>
+        <div className="mt-8 flex justify-center">
+          <button type="button" className="nola-btn-secondary" onClick={() => setVisibleCount((count) => count + 60)}>
+            {lang === 'de' ? 'Mehr anzeigen' : lang === 'en' ? 'Show more' : 'Tampilkan lebih banyak'}
+          </button>
+        </div>
       )}
 
       {/* Teacher Modal: Add Custom Vocabulary Word */}
@@ -628,13 +647,13 @@ export default function DictionaryPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-custom-word-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-6 shadow-xl">
+          <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2
                 id="add-custom-word-title"
-                className="text-lg font-bold text-[var(--nola-ink)]"
+                className="text-lg font-extrabold text-[var(--nola-ink)]"
               >
                 {t('dictionary.addCustomWord')}
               </h2>
@@ -642,9 +661,9 @@ export default function DictionaryPage() {
                 type="button"
                 onClick={() => setAddOpen(false)}
                 aria-label={t('common.close')}
-                className="rounded-lg p-1.5 text-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface-subtle)]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33]"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -711,7 +730,7 @@ export default function DictionaryPage() {
                           key={ch}
                           type="button"
                           onClick={() => insertGermanChar(ch)}
-                          className="rounded border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2 py-0.5 text-xs font-bold text-[var(--nola-ink)] hover:bg-blue-100"
+                          className="rounded-full border border-[#E7DFD3] bg-[#F7F1E6] px-2.5 py-0.5 text-xs font-bold text-[#0B1A33] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC]"
                         >
                           {ch}
                         </button>
@@ -802,18 +821,18 @@ export default function DictionaryPage() {
                 </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setAddOpen(false)}
-                  className="touch-target rounded-xl border border-[var(--nola-border)] px-4 py-2 text-sm font-semibold text-[var(--nola-ink-secondary)]"
+                  className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingWord}
-                  className="touch-target rounded-xl bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--nola-primary-hover)] disabled:opacity-50"
+                  className="nola-btn-primary !min-h-10 !px-5 !text-sm"
                 >
                   {savingWord ? t('common.loading') : t('common.save')}
                 </button>

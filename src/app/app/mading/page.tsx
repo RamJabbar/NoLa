@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
+import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import type { LanguageCode } from '@/types';
 
 interface MadingEntryCard {
@@ -275,48 +276,52 @@ export default function MadingPage() {
     }
   };
 
+  const langTabsRef = useRef<HTMLDivElement | null>(null);
+  const langPill = useSlidingIndicator(langTabsRef, filterLang, [lang]);
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Header */}
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E7DFD3] pb-6">
         <div>
-          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--nola-accent-soft)] px-3 py-1 text-xs font-bold text-orange-950">
+          <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#165DFC]/25 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC]">
             <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('nav.mading')}</span>
           </span>
-          <h1 className="font-editorial text-2xl font-normal tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="font-sans text-3xl font-extrabold tracking-tight text-[#0B1A33] sm:text-4xl">
             {t('mading.title')}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--nola-ink-secondary)] sm:text-base">
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--nola-ink-secondary)] sm:text-base">
             {t('mading.subtitle')}
           </p>
         </div>
 
-        {teacher && (
-          <button
-            type="button"
-            onClick={openPublishModal}
-            className="touch-target inline-flex items-center gap-2 rounded-xl bg-[var(--nola-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--nola-primary-hover)]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t('mading.publishFromMaterial')}</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {!teacher && (
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white/95 px-4 py-2 text-xs font-semibold text-[#4A5568] shadow-2xs">
+              <BookOpen className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+              <span>{t('mading.readOnlyStudentNotice')}</span>
+            </span>
+          )}
+
+          {teacher && (
+            <button
+              type="button"
+              onClick={openPublishModal}
+              className="nola-btn-primary"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t('mading.publishFromMaterial')}</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Read-Only Notice for Students / Public */}
-      {!teacher && (
-        <div className="mb-5 flex items-center gap-2 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-4 py-2.5 text-xs font-medium text-[var(--nola-ink-secondary)]">
-          <BookOpen className="h-4 w-4 shrink-0 text-[var(--nola-primary)]" aria-hidden="true" />
-          <span>{t('mading.readOnlyStudentNotice')}</span>
-        </div>
-      )}
-
       {/* Search & Language Filters */}
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="nola-card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
+            className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
             aria-hidden="true"
           />
           <input
@@ -325,15 +330,26 @@ export default function MadingPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('mading.searchPlaceholder')}
             aria-label={t('mading.searchPlaceholder')}
-            className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] py-2 pr-4 pl-10 text-sm text-[var(--nola-ink)]"
+            className="touch-target w-full rounded-full border-2 border-[#E7DFD3] bg-[#FBF6EE]/80 py-2 pr-4 pl-10 text-sm text-[var(--nola-ink)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
           />
         </div>
 
         <div
+          ref={langTabsRef}
           role="group"
           aria-label={t('mading.filterLanguage')}
-          className="flex flex-wrap gap-1.5"
+          className="relative inline-flex flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
         >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+            style={{
+              width: langPill.width,
+              transform: `translate3d(${langPill.left}px, 0, 0)`,
+              opacity: langPill.ready ? 1 : 0,
+              transition: langPill.transition,
+            }}
+          />
           {(
             [
               { value: 'all', label: t('common.all') },
@@ -341,20 +357,22 @@ export default function MadingPage() {
               { value: 'en', label: 'EN' },
               { value: 'de', label: 'DE' },
             ] as const
-          ).map((pill) => (
-            <button
-              key={pill.value}
-              type="button"
-              onClick={() => setFilterLang(pill.value)}
-              className={`touch-target rounded-xl border px-3.5 py-1.5 text-sm font-semibold transition ${
-                filterLang === pill.value
-                  ? 'border-[var(--nola-primary)] bg-[var(--nola-primary)] text-white'
-                  : 'border-[var(--nola-border)] bg-[var(--nola-bg)] text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)]'
-              }`}
-            >
-              {pill.label}
-            </button>
-          ))}
+          ).map((pill) => {
+            const active = filterLang === pill.value;
+            return (
+              <button
+                key={pill.value}
+                type="button"
+                data-slide-key={pill.value}
+                onClick={() => setFilterLang(pill.value)}
+                className={`relative z-10 min-h-9 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                  active ? 'text-white' : 'text-[#4A5568] hover:text-[#0B1A33]'
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -362,16 +380,16 @@ export default function MadingPage() {
       {error && (
         <div
           role="alert"
-          className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="mb-6 flex items-center justify-between gap-3 rounded-2xl border-2 border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2 font-medium">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             {error}
           </span>
           <button
             type="button"
             onClick={() => void loadEntries()}
-            className="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white"
+            className="rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-700"
           >
             {t('common.retry')}
           </button>
@@ -380,21 +398,20 @@ export default function MadingPage() {
 
       {/* Mading Cards Grid (strictly NO comments, NO student uploads) */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-52 animate-pulse rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-5"
+              className="nola-card h-56 animate-pulse p-6"
             />
           ))}
         </div>
       ) : entries.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-10 text-center">
-          <Newspaper
-            className="mx-auto mb-3 h-10 w-10 text-[var(--nola-ink-muted)]"
-            aria-hidden="true"
-          />
-          <p className="text-base font-semibold text-[var(--nola-ink)]">
+        <div className="nola-card p-12 text-center">
+          <div className="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F7F1E6] text-[#64748B]">
+            <Newspaper className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <p className="text-base font-bold text-[#0B1A33]">
             {searchQuery.trim()
               ? t('mading.emptySearch')
               : t('mading.noEntries')}
@@ -409,22 +426,22 @@ export default function MadingPage() {
             return (
               <article
                 key={entry.id}
-                className="flex flex-col justify-between rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-5 shadow-sm transition hover:border-[var(--nola-primary)]/60"
+                className="nola-card-interactive group flex flex-col justify-between p-5 sm:p-6"
               >
                 <div>
-                  <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="mb-3.5 flex items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${LANG_BADGE_CLASS[entry.language]}`}
+                      className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-extrabold ${LANG_BADGE_CLASS[entry.language]}`}
                     >
                       {LANG_CODE_LABEL[entry.language]}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-[var(--nola-ink-muted)]">
-                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF6EE] px-2.5 py-0.5 text-xs font-semibold text-[#64748B]">
+                      <Calendar className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
                       {formatDate(entry.publishedAt)}
                     </span>
                   </div>
 
-                  <h2 className="text-lg font-bold leading-snug text-[var(--nola-ink)]">
+                  <h2 className="text-lg font-extrabold leading-snug text-[#0B1A33] transition-colors group-hover:text-[#165DFC]">
                     {entry.title}
                   </h2>
 
@@ -432,40 +449,40 @@ export default function MadingPage() {
                     {entry.summary || entry.className}
                   </p>
 
-                  <div className="mt-4 space-y-1 border-t border-[var(--nola-border)] pt-3 text-xs text-[var(--nola-ink-muted)]">
-                    <p className="font-semibold text-[var(--nola-ink-secondary)]">
+                  <div className="mt-4 space-y-1 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/85 p-3 text-xs text-[var(--nola-ink-muted)]">
+                    <p className="font-bold text-[#0B1A33]">
                       {entry.className}
                     </p>
-                    <p className="inline-flex items-center gap-1">
-                      <User className="h-3.5 w-3.5" aria-hidden="true" />
+                    <p className="inline-flex items-center gap-1.5 font-medium">
+                      <User className="h-3.5 w-3.5 text-[#165DFC]" aria-hidden="true" />
                       <span>{entry.teacherName}</span>
                     </p>
                   </div>
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DFD3]/70 pt-4">
                   {entry.shareToken ? (
                     <Link
                       href={`/app/materials/${entry.shareToken}`}
-                      className="touch-target inline-flex items-center gap-1.5 rounded-xl bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--nola-primary-hover)]"
+                      className="nola-btn-primary !min-h-10 !px-5 !text-xs sm:!text-sm"
                     >
                       <span>{t('materials.openMaterial')}</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   ) : (
-                    <span className="text-xs text-[var(--nola-ink-muted)]">
+                    <span className="text-xs font-medium text-[var(--nola-ink-muted)]">
                       {t('materials.readOnlyBanner')}
                     </span>
                   )}
 
                   {canManage && (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => openEditModal(entry)}
                         aria-label={t('mading.editEntry')}
-                        className="touch-target inline-flex items-center justify-center rounded-lg border border-[var(--nola-border)] bg-[var(--nola-bg)] p-2 text-[var(--nola-ink-secondary)] hover:bg-[var(--nola-surface-subtle)]"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E7DFD3] bg-white text-[#4A5568] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC]"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -473,7 +490,7 @@ export default function MadingPage() {
                         type="button"
                         onClick={() => void handleDeleteEntry(entry)}
                         aria-label={t('mading.deleteEntry')}
-                        className="touch-target inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 p-2 text-red-700 hover:bg-red-100"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-red-200 bg-red-50 text-red-700 hover:border-red-500 hover:bg-red-100"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -492,13 +509,13 @@ export default function MadingPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="publish-mading-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-6 shadow-xl">
+          <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2
                 id="publish-mading-title"
-                className="text-lg font-bold text-[var(--nola-ink)]"
+                className="text-lg font-extrabold text-[var(--nola-ink)]"
               >
                 {t('mading.publishFromMaterial')}
               </h2>
@@ -506,9 +523,9 @@ export default function MadingPage() {
                 type="button"
                 onClick={() => setPublishOpen(false)}
                 aria-label={t('common.close')}
-                className="rounded-lg p-1.5 text-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface-subtle)]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33]"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -523,7 +540,7 @@ export default function MadingPage() {
                 </p>
                 <Link
                   href="/app/teacher"
-                  className="inline-block rounded-xl bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white"
+                  className="nola-btn-primary"
                 >
                   {t('classes.openWhiteboard')}
                 </Link>
@@ -533,7 +550,7 @@ export default function MadingPage() {
                 <div>
                   <label
                     htmlFor="mading-source-mat"
-                    className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                    className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                   >
                     {t('materials.title')}
                   </label>
@@ -541,7 +558,7 @@ export default function MadingPage() {
                     id="mading-source-mat"
                     value={selectedMaterialId}
                     onChange={(e) => handleMaterialSelect(e.target.value)}
-                    className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                    className="touch-target w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                   >
                     {materials.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -554,7 +571,7 @@ export default function MadingPage() {
                 <div>
                   <label
                     htmlFor="mading-pub-title"
-                    className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                    className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                   >
                     {t('materials.materialTitleLabel')}
                   </label>
@@ -564,14 +581,14 @@ export default function MadingPage() {
                     required
                     value={pubTitle}
                     onChange={(e) => setPubTitle(e.target.value)}
-                    className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                    className="touch-target w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="mading-pub-summary"
-                    className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                    className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                   >
                     {t('materials.materialSummaryLabel')}
                   </label>
@@ -580,14 +597,14 @@ export default function MadingPage() {
                     rows={3}
                     value={pubSummary}
                     onChange={(e) => setPubSummary(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                    className="w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="mading-pub-lang"
-                    className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                    className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                   >
                     {t('common.language')}
                   </label>
@@ -595,7 +612,7 @@ export default function MadingPage() {
                     id="mading-pub-lang"
                     value={pubLang}
                     onChange={(e) => setPubLang(e.target.value as LanguageCode)}
-                    className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                    className="touch-target w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                   >
                     <option value="id">{t('common.indonesian')}</option>
                     <option value="en">{t('common.english')}</option>
@@ -609,18 +626,18 @@ export default function MadingPage() {
                   </p>
                 )}
 
-                <div className="flex justify-end gap-2 pt-2">
+                <div className="flex justify-end gap-2.5 pt-2">
                   <button
                     type="button"
                     onClick={() => setPublishOpen(false)}
-                    className="touch-target rounded-xl border border-[var(--nola-border)] px-4 py-2 text-sm font-semibold text-[var(--nola-ink-secondary)]"
+                    className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="touch-target rounded-xl bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--nola-primary-hover)] disabled:opacity-50"
+                    className="nola-btn-primary !min-h-10 !px-5 !text-sm"
                   >
                     {submitting ? t('common.loading') : t('materials.publishToMading')}
                   </button>
@@ -637,13 +654,13 @@ export default function MadingPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-mading-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-6 shadow-xl">
+          <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2
                 id="edit-mading-title"
-                className="text-lg font-bold text-[var(--nola-ink)]"
+                className="text-lg font-extrabold text-[var(--nola-ink)]"
               >
                 {t('mading.editEntry')}
               </h2>
@@ -651,9 +668,9 @@ export default function MadingPage() {
                 type="button"
                 onClick={() => setEditingEntry(null)}
                 aria-label={t('common.close')}
-                className="rounded-lg p-1.5 text-[var(--nola-ink-muted)] hover:bg-[var(--nola-surface-subtle)]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33]"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -661,7 +678,7 @@ export default function MadingPage() {
               <div>
                 <label
                   htmlFor="edit-mading-input-title"
-                  className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                  className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                 >
                   {t('materials.materialTitleLabel')}
                 </label>
@@ -671,14 +688,14 @@ export default function MadingPage() {
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                  className="touch-target w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="edit-mading-input-summary"
-                  className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                  className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                 >
                   {t('materials.materialSummaryLabel')}
                 </label>
@@ -687,14 +704,14 @@ export default function MadingPage() {
                   rows={3}
                   value={editSummary}
                   onChange={(e) => setEditSummary(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                  className="w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="edit-mading-input-lang"
-                  className="mb-1 block text-xs font-semibold text-[var(--nola-ink-secondary)]"
+                  className="mb-1 block text-xs font-bold text-[var(--nola-ink-secondary)]"
                 >
                   {t('common.language')}
                 </label>
@@ -702,7 +719,7 @@ export default function MadingPage() {
                   id="edit-mading-input-lang"
                   value={editLang}
                   onChange={(e) => setEditLang(e.target.value as LanguageCode)}
-                  className="touch-target w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+                  className="touch-target w-full rounded-xl border-2 border-[#E7DFD3] bg-[var(--nola-bg)] px-3 py-2 text-sm text-[var(--nola-ink)]"
                 >
                   <option value="id">{t('common.indonesian')}</option>
                   <option value="en">{t('common.english')}</option>
@@ -716,18 +733,18 @@ export default function MadingPage() {
                 </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditingEntry(null)}
-                  className="touch-target rounded-xl border border-[var(--nola-border)] px-4 py-2 text-sm font-semibold text-[var(--nola-ink-secondary)]"
+                  className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="touch-target rounded-xl bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--nola-primary-hover)] disabled:opacity-50"
+                  className="nola-btn-primary !min-h-10 !px-5 !text-sm"
                 >
                   {submitting ? t('common.loading') : t('common.save')}
                 </button>

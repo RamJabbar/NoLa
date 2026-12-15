@@ -72,13 +72,6 @@
 
   body {
     background-color: var(--nola-bg);
-    background-image:
-      radial-gradient(ellipse 75% 45% at 12% 0%, rgba(22, 93, 252, 0.075) 0%, transparent 65%),
-      radial-gradient(ellipse 65% 45% at 88% 8%, rgba(255, 107, 26, 0.08) 0%, transparent 65%),
-      radial-gradient(ellipse 70% 50% at 50% 100%, rgba(22, 93, 252, 0.045) 0%, transparent 70%),
-      radial-gradient(rgba(11, 26, 51, 0.055) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
-    background-attachment: fixed, fixed, fixed, scroll;
     color: var(--nola-ink);
     font-family: var(--nola-font-sans);
     font-size: 1rem;
@@ -178,6 +171,26 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Multi-layered editorial paper & halftone backdrop textures */
+.nola-bg-grid {
+  background-image: radial-gradient(rgba(11, 26, 51, 0.085) 1.1px, transparent 1.1px);
+  background-size: 24px 24px;
+}
+
+.nola-bg-halftone {
+  background-image: radial-gradient(rgba(22, 93, 252, 0.36) 1.5px, transparent 1.5px);
+  background-size: 11px 11px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 18%, transparent 78%);
+  mask-image: radial-gradient(circle at center, #000 18%, transparent 78%);
+}
+
+.nola-bg-halftone-warm {
+  background-image: radial-gradient(rgba(255, 107, 26, 0.38) 1.5px, transparent 1.5px);
+  background-size: 11px 11px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 18%, transparent 78%);
+  mask-image: radial-gradient(circle at center, #000 18%, transparent 78%);
 }
 
 /* Subtle dot-grid backdrop for interactive whiteboard canvas */
@@ -344,13 +357,85 @@
    NoLa Motion System (GPU-composited, 60fps, transform/opacity)
    ========================================================= */
 @keyframes nola-page-enter {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 14px, 0) scale(0.992);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nola-bg-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, 18px, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-16px, 26px, 0) scale(0.97);
+  }
+}
+
+@keyframes nola-bg-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-26px, -20px, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(18px, -12px, 0) scale(0.96);
+  }
+}
+
+@keyframes nola-bg-wave {
+  0% {
+    transform: translate3d(-1%, 0, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(1.2%, -8px, 0) scaleY(1.03);
+  }
+  100% {
+    transform: translate3d(-0.6%, 6px, 0) scaleY(0.98);
+  }
+}
+
+@keyframes nola-bg-dash {
+  from {
+    stroke-dashoffset: 0;
   }
   to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
+    stroke-dashoffset: -140;
+  }
+}
+
+@keyframes nola-bg-orbit {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes nola-bg-bob {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(6px, -12px, 0) rotate(3deg);
+  }
+  100% {
+    transform: translate3d(-4px, -4px, 0) rotate(-1deg);
   }
 }
 
@@ -414,7 +499,37 @@
 }
 
 .nola-page-enter {
-  animation: nola-page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nola-page-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.nola-bg-anim-drift-a {
+  animation: nola-bg-drift-a 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.nola-bg-anim-drift-b {
+  animation: nola-bg-drift-b 20s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.nola-bg-anim-wave {
+  animation: nola-bg-wave 13s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.nola-bg-anim-dash {
+  animation: nola-bg-dash 18s linear infinite;
+}
+
+.nola-bg-anim-orbit {
+  animation: nola-bg-orbit 34s linear infinite;
+  will-change: transform;
+}
+
+.nola-bg-anim-bob {
+  animation: nola-bg-bob 10s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 .nola-dropdown-in {
@@ -449,10 +564,10 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* 3D Mouse-Depth + Flip Cards (CSS Grid stacked — zero overlap or clipping) */
+/* 3D Mouse-Depth + Flip Cards (CSS Grid stacked — crisp anchored typography) */
 .nola-flip-scene,
 .nola-tilt-scene {
-  perspective: 950px;
+  perspective: 1100px;
 }
 
 .nola-tilt-layer {
@@ -462,24 +577,24 @@
   transform-style: preserve-3d;
   will-change: transform;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, 0, 0);
-  transition: transform 500ms var(--nola-spring-soft);
+  transition: transform 480ms var(--nola-spring-soft);
 }
 
 .nola-flip-scene[data-tilting="true"] .nola-tilt-layer,
 .nola-tilt-scene[data-tilting="true"] .nola-tilt-layer {
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale3d(1.022, 1.022, 1.022);
-  transition: transform 95ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale3d(1.015, 1.015, 1.015);
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .nola-tilt-surface {
   position: relative;
   transform-style: preserve-3d;
-  transition: box-shadow 180ms ease, border-color 200ms ease;
+  transition: box-shadow 200ms ease, border-color 200ms ease;
 }
 
 .nola-tilt-scene[data-tilting="true"] .nola-tilt-surface {
-  box-shadow: calc(var(--px, 0px) * -1.35) calc(18px - var(--py, 0px) * 1.35) 34px rgba(11, 26, 51, 0.18),
-    0 6px 0 rgba(11, 26, 51, 0.08);
+  box-shadow: calc(var(--px, 0px) * -0.9) calc(14px - var(--py, 0px) * 0.9) 28px rgba(11, 26, 51, 0.14),
+    0 5px 0 rgba(11, 26, 51, 0.08);
 }
 
 .nola-flip-card {
@@ -502,8 +617,8 @@
   transform-style: preserve-3d;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  box-shadow: calc(var(--px, 0px) * -1.4) calc(16px - var(--py, 0px) * 1.4) 36px rgba(4, 11, 24, 0.34);
-  transition: box-shadow 160ms ease;
+  box-shadow: calc(var(--px, 0px) * -1) calc(14px - var(--py, 0px) * 1) 30px rgba(4, 11, 24, 0.28);
+  transition: box-shadow 180ms ease;
 }
 
 .nola-flip-back {
@@ -511,15 +626,15 @@
 }
 
 .nola-depth-sm {
-  transform: translateZ(16px);
+  transform: translateZ(6px);
 }
 
 .nola-depth-md {
-  transform: translateZ(26px);
+  transform: translateZ(10px);
 }
 
 .nola-depth-lg {
-  transform: translateZ(38px);
+  transform: translateZ(16px);
 }
 
 .nola-tilt-glare {

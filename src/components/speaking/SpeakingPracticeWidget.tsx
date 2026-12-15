@@ -391,7 +391,7 @@ export function SpeakingPracticeWidget({
 
   return (
     <div
-      className={`rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] shadow-sm ${
+      className={`nola-card ${
         compact ? 'p-4' : 'p-5 sm:p-6'
       }`}
     >
@@ -440,16 +440,16 @@ export function SpeakingPracticeWidget({
           <button
             type="button"
             onClick={handleListenExample}
-            className="touch-target inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--nola-ink)] transition hover:bg-[var(--nola-surface-subtle)]"
+            className={isListeningTts ? 'nola-btn-accent' : 'nola-btn-secondary'}
           >
             {isListeningTts ? (
               <>
-                <VolumeX className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+                <VolumeX className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
                 <span>{t('speaking.listening')}</span>
               </>
             ) : (
               <>
-                <Volume2 className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+                <Volume2 className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
                 <span>{t('speaking.listenExample')}</span>
               </>
             )}
@@ -460,7 +460,7 @@ export function SpeakingPracticeWidget({
           <button
             type="button"
             onClick={handleStopRecording}
-            className="touch-target inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
+            className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border-2 border-[#0B1A33] bg-red-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_4px_0_#0B1A33] hover:bg-red-700"
           >
             <Square className="h-4 w-4 fill-current" aria-hidden="true" />
             <span>{t('speaking.recordStop')}</span>
@@ -470,7 +470,7 @@ export function SpeakingPracticeWidget({
             type="button"
             onClick={handleStartRecording}
             disabled={!speechSupported}
-            className="touch-target inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--nola-primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--nola-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="nola-btn-primary"
           >
             {speechSupported ? (
               <Mic className="h-4 w-4" aria-hidden="true" />
@@ -488,7 +488,11 @@ export function SpeakingPracticeWidget({
         <button
           type="button"
           onClick={() => setShowTextFallback((prev) => !prev)}
-          className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--nola-ink-secondary)] transition hover:bg-blue-100/70"
+          className={`inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-full border-2 px-4 py-2.5 text-sm font-bold transition ${
+            showTextFallback
+              ? 'border-[#165DFC] bg-[#EEF4FF] text-[#165DFC] shadow-[0_3px_0_rgba(22,93,252,0.18)]'
+              : 'border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:border-[#165DFC]/50 hover:bg-[#EEF4FF] hover:text-[#165DFC]'
+          }`}
         >
           <Keyboard className="h-4 w-4" aria-hidden="true" />
           <span>{t('speaking.fallbackTextLabel')}</span>
@@ -498,7 +502,7 @@ export function SpeakingPracticeWidget({
           <button
             type="button"
             onClick={handleReset}
-            className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--nola-ink-secondary)] transition hover:bg-[var(--nola-surface-subtle)]"
+            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-4 py-2.5 text-sm font-bold text-[#4A5568] hover:border-[#0B1A33] hover:text-[#0B1A33]"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{t('speaking.practiceAgain')}</span>
@@ -565,12 +569,12 @@ export function SpeakingPracticeWidget({
               }}
               placeholder={t('speaking.fallbackTextPlaceholder')}
               lang={language}
-              className="touch-target flex-1 rounded-lg border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3 py-2 text-sm text-[var(--nola-ink)]"
+              className="touch-target flex-1 rounded-full border-2 border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-4 py-2 text-sm text-[var(--nola-ink)]"
             />
             <button
               type="button"
               onClick={handleManualSubmit}
-              className="touch-target rounded-lg bg-[var(--nola-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--nola-primary-hover)]"
+              className="nola-btn-primary"
             >
               {t('speaking.fallbackTextSubmit')}
             </button>
