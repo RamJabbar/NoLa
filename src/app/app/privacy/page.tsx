@@ -60,7 +60,7 @@ export default function PrivacyPolicyPage() {
       <div className="mb-6">
         <Link
           href="/"
-          className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[var(--nola-primary)] hover:underline"
+          className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{messages.common.back}</span>
@@ -100,7 +100,7 @@ export default function PrivacyPolicyPage() {
       {/* Policy Sections */}
       <div className="mt-6 grid gap-4">
         {sections.map(({ icon: Icon, title, body, highlight, highlightTone }) => (
-          <section key={title} className="nola-card p-5 sm:p-6">
+          <section key={title} className="nola-card-interactive p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nola-surface-subtle)] text-[var(--nola-primary)]">
                 <Icon className="h-5 w-5" aria-hidden="true" />
@@ -128,13 +128,13 @@ export default function PrivacyPolicyPage() {
       </div>
 
       {/* Footer link to Credits */}
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-surface)] p-4 text-sm">
-        <span className="text-[var(--nola-ink-secondary)]">
+      <div className="nola-card mt-8 flex flex-wrap items-center justify-between gap-3 p-4 text-sm sm:p-5">
+        <span className="font-medium text-[var(--nola-ink-secondary)]">
           {messages.credits.subtitle}
         </span>
         <Link
           href="/app/credits"
-          className="font-bold text-[var(--nola-primary)] hover:underline"
+          className="nola-btn-secondary !min-h-10 !px-4 !text-xs sm:!text-sm"
         >
           {messages.nav.credits} →
         </Link>

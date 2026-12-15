@@ -326,7 +326,9 @@ export default function SpeakingPracticePage() {
                 }}
                 className={`relative z-10 inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
                   active
-                    ? 'text-white'
+                    ? langTabPill.ready
+                      ? 'text-white'
+                      : 'bg-[#0B1A33] text-white'
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >

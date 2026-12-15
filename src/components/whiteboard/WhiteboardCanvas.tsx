@@ -7,7 +7,6 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import {
   BookOpen,
@@ -1040,19 +1039,31 @@ export function WhiteboardCanvas({
     }
   };
 
-  const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.metaKey) {
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    // Non-passive native wheel listener so browser never scrolls the outer page while panning/zooming the board
+    const handleNativeWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.1 : -0.1;
-      setZoom((z) => clampZoom(z + delta));
-    } else {
-      // Smooth two-finger trackpad pan
-      setPan((prev) => ({
-        x: prev.x - e.deltaX,
-        y: prev.y - e.deltaY,
-      }));
-    }
-  };
+      e.stopPropagation();
+
+      if (e.ctrlKey || e.metaKey) {
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        setZoom((z) => clampZoom(z + delta));
+      } else {
+        setPan((prev) => ({
+          x: prev.x - e.deltaX,
+          y: prev.y - e.deltaY,
+        }));
+      }
+    };
+
+    container.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, []);
 
   const handleCardDragStart = (
     e: ReactPointerEvent<HTMLButtonElement>,
@@ -1101,8 +1112,10 @@ export function WhiteboardCanvas({
     }
   };
 
+  const isFullHeight = heightClass.includes('h-full');
+
   return (
-    <div className="relative w-full">
+    <div className={`relative w-full ${isFullHeight ? 'h-full' : ''}`}>
       <div
         ref={containerRef}
         role="region"
@@ -1111,8 +1124,7 @@ export function WhiteboardCanvas({
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={finishPointerInteraction}
         onPointerCancel={finishPointerInteraction}
-        onWheel={handleWheel}
-        className={`relative w-full overflow-hidden rounded-2xl border border-[var(--nola-border)] board-grid-bg select-none touch-none ${heightClass} ${
+        className={`relative w-full overflow-hidden overscroll-contain rounded-2xl border border-[var(--nola-border)] board-grid-bg select-none touch-none ${heightClass} ${
           interactionMode === 'pan' || !editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
         }`}
       >

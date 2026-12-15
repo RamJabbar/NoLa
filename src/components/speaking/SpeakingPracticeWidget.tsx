@@ -446,6 +446,15 @@ export function SpeakingPracticeWidget({
               <>
                 <VolumeX className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
                 <span>{t('speaking.listening')}</span>
+                <span className="ml-1 inline-flex h-3.5 items-end gap-0.5" aria-hidden="true">
+                  {[0, 120, 240].map((d) => (
+                    <span
+                      key={d}
+                      style={{ animationDelay: `${d}ms` }}
+                      className="nola-eq-bar h-3.5 w-0.5 rounded-full bg-[#FF6B1A]"
+                    />
+                  ))}
+                </span>
               </>
             ) : (
               <>
@@ -515,14 +524,23 @@ export function SpeakingPracticeWidget({
         <div
           role="status"
           aria-live="polite"
-          className="mt-3 flex items-center gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950"
+          className="nola-dropdown-in mt-3 flex items-center gap-3 rounded-2xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950"
         >
           <span className="relative flex h-3 w-3 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
             <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600" />
           </span>
+          <div className="flex h-5 shrink-0 items-end gap-0.5" aria-hidden="true">
+            {[0, 110, 220, 70, 180].map((d, i) => (
+              <span
+                key={i}
+                style={{ animationDelay: `${d}ms` }}
+                className="nola-eq-bar h-5 w-1 rounded-full bg-red-600/80"
+              />
+            ))}
+          </div>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{t('speaking.recordingNow')}</p>
+            <p className="font-bold">{t('speaking.recordingNow')}</p>
             {interimTranscript && (
               <p className="mt-0.5 truncate text-red-900">
                 &ldquo;{interimTranscript}&rdquo;

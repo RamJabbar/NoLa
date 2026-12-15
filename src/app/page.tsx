@@ -725,7 +725,11 @@ export default function HomePage() {
                     data-slide-key={item.href}
                     onClick={(e) => handleSectionNavClick(e, item.href)}
                     className={`relative z-10 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200 ${
-                      active ? 'text-white' : 'text-[#4A5568] hover:text-[#0B1A33]'
+                      active
+                        ? sectionPill.ready
+                          ? 'text-white'
+                          : 'bg-[#0B1A33] text-white'
+                        : 'text-[#4A5568] hover:text-[#0B1A33]'
                     }`}
                   >
                     {item.label}
@@ -766,7 +770,11 @@ export default function HomePage() {
                       if (isSupportedLanguage(code)) setLang(code);
                     }}
                     className={`relative z-10 rounded-full px-2.5 py-1 text-xs font-bold uppercase transition-colors duration-200 ${
-                      active ? 'text-white' : 'text-[#5A6577] hover:text-[#0B1A33]'
+                      active
+                        ? langPill.ready
+                          ? 'text-white'
+                          : 'bg-[#0B1A33] text-white'
+                        : 'text-[#5A6577] hover:text-[#0B1A33]'
                     }`}
                   >
                     {code}

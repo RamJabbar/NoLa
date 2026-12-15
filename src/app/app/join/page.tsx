@@ -88,10 +88,10 @@ function JoinClassForm() {
     <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
       {/* Header */}
       <div className="mb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--nola-ink)] text-white shadow-xs">
-          <QrCode className="h-6 w-6" aria-hidden="true" />
+        <div className="nola-float mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] bg-[#0B1A33] text-white shadow-[0_4px_0_#165DFC]">
+          <QrCode className="h-7 w-7" aria-hidden="true" />
         </div>
-        <h1 className="font-editorial mt-3 text-3xl font-normal tracking-tight text-[var(--nola-ink)]">
+        <h1 className="mt-4 font-sans text-3xl font-extrabold tracking-tight text-[var(--nola-ink)]">
           {messages.auth.joinClassTitle}
         </h1>
         <p className="mt-1 text-sm text-[var(--nola-ink-secondary)]">
@@ -253,7 +253,7 @@ function JoinClassForm() {
       <div className="mt-6 text-center">
         <Link
           href="/app/login"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface)] px-4 py-2 text-sm font-semibold text-[var(--nola-ink-secondary)] hover:border-[var(--nola-primary)] hover:text-[var(--nola-ink)]"
+          className="nola-btn-secondary !min-h-10 !px-5 !text-sm"
         >
           <GraduationCap className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
           <span>{messages.landing.startAsTeacher}</span>

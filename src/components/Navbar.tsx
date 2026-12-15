@@ -46,6 +46,18 @@ const FONT_SCALE_OPTIONS: Array<{ value: FontScale; label: string; aria: string 
 
 export function Navbar() {
   const pathname = usePathname();
+  const isLearningSession =
+    Boolean(pathname?.startsWith('/app/teacher/class/')) ||
+    Boolean(pathname?.startsWith('/app/class/'));
+
+  if (isLearningSession) {
+    return null;
+  }
+
+  return <NavbarInner pathname={pathname} />;
+}
+
+function NavbarInner({ pathname }: { pathname: string | null }) {
   const router = useRouter();
   const { lang, setLang, messages, fontScale, setFontScale, isOnline } = useI18n();
   const navLinkSizeClass =
@@ -139,10 +151,6 @@ export function Navbar() {
     { href: '/app/dictionary', label: messages.nav.dictionary, icon: BookOpen },
   ];
 
-  const isLearningSession =
-    Boolean(pathname?.startsWith('/app/teacher/class/')) ||
-    Boolean(pathname?.startsWith('/app/class/'));
-
   const navContainerRef = useRef<HTMLDivElement>(null);
   const langContainerRef = useRef<HTMLDivElement>(null);
   const fontContainerRef = useRef<HTMLDivElement>(null);
@@ -153,13 +161,9 @@ export function Navbar() {
   };
 
   const activeNavHref = navLinks.find((item) => isActive(item.href))?.href ?? null;
-  const navPill = useSlidingIndicator(navContainerRef, activeNavHref, [lang, fontScale]);
-  const langPill = useSlidingIndicator(langContainerRef, lang, [fontScale]);
-  const fontPill = useSlidingIndicator(fontContainerRef, fontScale, [lang]);
-
-  if (isLearningSession) {
-    return null;
-  }
+  const navPill = useSlidingIndicator(navContainerRef, activeNavHref, [lang, fontScale, pathname]);
+  const langPill = useSlidingIndicator(langContainerRef, lang, [fontScale, pathname]);
+  const fontPill = useSlidingIndicator(fontContainerRef, fontScale, [lang, pathname]);
 
   return (
     <>
@@ -217,7 +221,9 @@ export function Navbar() {
                     data-slide-key={href}
                     aria-current={active ? 'page' : undefined}
                     className={`relative z-10 inline-flex items-center gap-1.5 rounded-full font-semibold transition-colors duration-200 ${navLinkSizeClass} ${active
-                        ? 'text-white'
+                        ? navPill.ready
+                          ? 'text-white'
+                          : 'bg-[#0B1A33] text-white'
                         : 'text-[#4A5568] hover:text-[#0B1A33]'
                       }`}
                   >
@@ -259,7 +265,9 @@ export function Navbar() {
                     aria-pressed={selected}
                     aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
                     className={`relative z-10 rounded-full px-2 py-1 font-bold uppercase transition-colors duration-200 ${utilityPillTextClass} ${selected
-                        ? 'text-white'
+                        ? langPill.ready
+                          ? 'text-white'
+                          : 'bg-[#0B1A33] text-white'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
                   >
@@ -298,7 +306,9 @@ export function Navbar() {
                     aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
                     title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
                     className={`relative z-10 rounded-full px-2 py-1 font-bold transition-colors duration-200 ${utilityPillTextClass} ${selected
-                        ? 'text-white'
+                        ? fontPill.ready
+                          ? 'text-white'
+                          : 'bg-[#0B1A33] text-white'
                         : 'text-[#5A6577] hover:text-[#0B1A33]'
                       }`}
                   >

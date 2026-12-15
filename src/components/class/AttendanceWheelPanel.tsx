@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -23,6 +23,7 @@ import {
   type StudentGroup,
 } from '@/lib/logic/attendance';
 import { useI18n } from '@/components/I18nProvider';
+import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import type { AttendanceRecord, AttendanceStatus } from '@/types';
 
 export interface WheelBroadcastInput {
@@ -91,10 +92,11 @@ export function AttendanceWheelPanel({
   onToggleAttendance,
   onWheelBroadcast,
 }: AttendanceWheelPanelProps) {
-  const { messages, t } = useI18n();
+  const { lang, messages, t } = useI18n();
 
   const [activeTab, setActiveTab] = useState<'attendance' | 'wheel'>('attendance');
   const [wheelMode, setWheelMode] = useState<'pick_one' | 'split_groups'>('pick_one');
+  const tabTrackRef = useRef<HTMLDivElement | null>(null);
 
   // Attendance history state
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -121,6 +123,7 @@ export function AttendanceWheelPanel({
     () => attendance.filter((a) => a.status === 'absent'),
     [attendance]
   );
+  const tabPill = useSlidingIndicator(tabTrackRef, activeTab, [lang, presentStudents.length]);
 
   // Keep groupCount within valid bounds as attendance changes
   useEffect(() => {
@@ -248,88 +251,118 @@ export function AttendanceWheelPanel({
   return (
     <section className="nola-card flex flex-col overflow-hidden">
       {/* Sub-tabs Header */}
-      <div
-        role="tablist"
-        aria-label={messages.attendance.title}
-        className="grid grid-cols-2 border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'attendance'}
-          onClick={() => setActiveTab('attendance')}
-          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors sm:text-sm ${
-            activeTab === 'attendance'
-              ? 'bg-[var(--nola-surface)] text-[var(--nola-primary-ink)] shadow-2xs'
-              : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
-          }`}
+      <div className="border-b border-[#E7DFD3] bg-[#FBF6EE]/70 p-2.5">
+        <div
+          ref={tabTrackRef}
+          role="tablist"
+          aria-label={messages.attendance.title}
+          className="relative grid grid-cols-2 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
         >
-          <UserCheck className="h-4 w-4" aria-hidden="true" />
-          <span>
-            {messages.attendance.present} ({presentStudents.length})
-          </span>
-        </button>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+            style={{
+              width: tabPill.width,
+              transform: `translate3d(${tabPill.left}px, 0, 0)`,
+              opacity: tabPill.ready ? 1 : 0,
+              transition: tabPill.transition,
+            }}
+          />
+          <button
+            type="button"
+            role="tab"
+            data-slide-key="attendance"
+            aria-selected={activeTab === 'attendance'}
+            onClick={() => setActiveTab('attendance')}
+            className={`relative z-10 inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${
+              activeTab === 'attendance'
+                ? tabPill.ready
+                  ? 'text-white'
+                  : 'bg-[#0B1A33] text-white'
+                : 'text-[#4A5568] hover:text-[#0B1A33]'
+            }`}
+          >
+            <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {messages.attendance.present} ({presentStudents.length})
+            </span>
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'wheel'}
-          onClick={() => setActiveTab('wheel')}
-          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors sm:text-sm ${
-            activeTab === 'wheel'
-              ? 'bg-[var(--nola-surface)] text-[var(--nola-primary-ink)] shadow-2xs'
-              : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
-          }`}
-        >
-          <Trophy className="h-4 w-4" aria-hidden="true" />
-          <span>{messages.attendance.spinWheelTitle}</span>
-        </button>
+          <button
+            type="button"
+            role="tab"
+            data-slide-key="wheel"
+            aria-selected={activeTab === 'wheel'}
+            aria-label={messages.attendance.spinWheelTitle}
+            onClick={() => setActiveTab('wheel')}
+            className={`relative z-10 inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${
+              activeTab === 'wheel'
+                ? tabPill.ready
+                  ? 'text-white'
+                  : 'bg-[#0B1A33] text-white'
+                : 'text-[#4A5568] hover:text-[#0B1A33]'
+            }`}
+          >
+            <Trophy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{lang === 'de' ? 'Glücksrad' : 'Spin Wheel'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Sub-tab A: Attendance */}
       {activeTab === 'attendance' && (
-        <div className="space-y-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="nola-dropdown-in space-y-4 p-4">
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-success-soft)] px-2.5 py-1 text-[var(--nola-success)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/70 bg-emerald-50 px-3 py-1 text-emerald-800">
                 <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('attendance.presentCount', { count: presentStudents.length })}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-danger-soft)] px-2.5 py-1 text-[var(--nola-danger)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-700">
                 <UserX className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('attendance.absentCount', { count: absentStudents.length })}
               </span>
             </div>
-            <p className="text-xs text-[var(--nola-ink-muted)]">
+            <p className="text-xs leading-relaxed text-[#64748B]">
               {messages.attendance.autoPresentNote}
             </p>
           </div>
 
           {attendance.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-5 text-center text-sm text-[var(--nola-ink-muted)]">
-              {messages.attendance.noStudentsYet}
+            <div className="rounded-2xl border-2 border-dashed border-[#D5CBBF] bg-[#FBF6EE]/70 p-6 text-center">
+              <div className="mx-auto mb-2.5 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF4FF] text-[#165DFC]">
+                <Users className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <p className="text-xs font-semibold leading-relaxed text-[#4A5568]">
+                {messages.attendance.noStudentsYet}
+              </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[var(--nola-border)] rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface)]">
+            <ul className="divide-y divide-[#E7DFD3] overflow-hidden rounded-2xl border-2 border-[#E7DFD3] bg-white">
               {attendance.map((rec) => {
                 const isPresent = rec.status === 'present';
                 return (
                   <li
                     key={rec.studentId}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-[#FBF6EE]/60"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[var(--nola-ink)]">
-                        {rec.nickname}
-                      </p>
-                      <p className="text-xs text-[var(--nola-ink-muted)]">
-                        {t('attendance.joinedAt', {
-                          time: new Date(rec.joinedAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }),
-                        })}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF4FF] text-xs font-extrabold text-[#165DFC]">
+                        {rec.nickname.slice(0, 1).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[var(--nola-ink)]">
+                          {rec.nickname}
+                        </p>
+                        <p className="text-[11px] text-[var(--nola-ink-muted)]">
+                          {t('attendance.joinedAt', {
+                            time: new Date(rec.joinedAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            }),
+                          })}
+                        </p>
+                      </div>
                     </div>
 
                     <button
@@ -341,10 +374,10 @@ export function AttendanceWheelPanel({
                         )
                       }
                       aria-label={`${messages.attendance.toggleStatus}: ${rec.nickname}`}
-                      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-bold transition-colors ${
                         isPresent
-                          ? 'border-[var(--nola-success)]/40 bg-[var(--nola-success-soft)] text-[var(--nola-success)] hover:bg-[#bbf7d0]'
-                          : 'border-[var(--nola-danger)]/40 bg-[var(--nola-danger-soft)] text-[var(--nola-danger)] hover:bg-[#fecaca]'
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                          : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                       }`}
                     >
                       {isPresent ? (
@@ -365,26 +398,28 @@ export function AttendanceWheelPanel({
           )}
 
           {/* Collapsible Session Attendance History */}
-          <div className="rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)]">
+          <div className="overflow-hidden rounded-2xl border-2 border-[#E7DFD3] bg-white transition-colors hover:border-[#165DFC]/35">
             <button
               type="button"
               onClick={() => setHistoryOpen((o) => !o)}
               aria-expanded={historyOpen}
-              className="flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-xs font-bold text-[var(--nola-ink)] sm:text-sm"
+              className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs font-bold text-[#0B1A33] sm:text-sm"
             >
               <span className="inline-flex items-center gap-2">
-                <History className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-[#FFF3EB] text-[#FF6B1A]">
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
                 <span>{messages.attendance.sessionHistory}</span>
               </span>
               {historyOpen ? (
-                <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                <ChevronUp className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
               ) : (
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                <ChevronDown className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
               )}
             </button>
 
             {historyOpen && (
-              <div className="border-t border-[var(--nola-border)] p-3">
+              <div className="nola-dropdown-in border-t border-[#E7DFD3] bg-[#FBF6EE]/60 p-3">
                 <div className="mb-2 flex justify-end">
                   <button
                     type="button"
@@ -447,29 +482,29 @@ export function AttendanceWheelPanel({
 
       {/* Sub-tab B: Spin Wheel & Group Splitter */}
       {activeTab === 'wheel' && (
-        <div className="space-y-4 p-4">
+        <div className="nola-dropdown-in space-y-4 p-4">
           {/* Present-only safety badge */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--nola-primary)]/25 bg-[var(--nola-primary-soft)]/50 px-3 py-2 text-xs font-semibold text-[var(--nola-primary-ink)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF6B1A]/25 bg-[#FFF3EB] px-3.5 py-2 text-xs font-bold text-[#B94100]">
             <span className="inline-flex items-center gap-1.5">
               <UserCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
               {t('attendance.presentCount', { count: presentStudents.length })}
             </span>
             {absentStudents.length > 0 && (
-              <span className="text-[var(--nola-ink-secondary)]">
+              <span className="font-medium text-[#64748B]">
                 ({t('attendance.absentCount', { count: absentStudents.length })} — excluded)
               </span>
             )}
           </div>
 
           {/* Mode Toggle */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1">
             <button
               type="button"
               onClick={() => setWheelMode('pick_one')}
-              className={`min-h-10 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+              className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                 wheelMode === 'pick_one'
-                  ? 'border-[var(--nola-primary)] bg-[var(--nola-primary)] text-white'
-                  : 'border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-ink-secondary)]'
+                  ? 'bg-[#0B1A33] text-white shadow-xs'
+                  : 'text-[#4A5568] hover:text-[#0B1A33]'
               }`}
             >
               {messages.attendance.pickOneStudent}
@@ -477,10 +512,10 @@ export function AttendanceWheelPanel({
             <button
               type="button"
               onClick={() => setWheelMode('split_groups')}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                 wheelMode === 'split_groups'
-                  ? 'border-[var(--nola-primary)] bg-[var(--nola-primary)] text-white'
-                  : 'border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] text-[var(--nola-ink-secondary)]'
+                  ? 'bg-[#0B1A33] text-white shadow-xs'
+                  : 'text-[#4A5568] hover:text-[#0B1A33]'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
@@ -489,8 +524,13 @@ export function AttendanceWheelPanel({
           </div>
 
           {presentStudents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-5 text-center text-sm text-[var(--nola-ink-muted)]">
-              {messages.attendance.needPresentStudents}
+            <div className="rounded-2xl border-2 border-dashed border-[#D5CBBF] bg-[#FBF6EE]/70 p-6 text-center">
+              <div className="mx-auto mb-2.5 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A]">
+                <Trophy className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <p className="text-xs font-semibold leading-relaxed text-[#4A5568]">
+                {messages.attendance.needPresentStudents}
+              </p>
             </div>
           ) : wheelMode === 'pick_one' ? (
             <div className="flex flex-col items-center space-y-4">

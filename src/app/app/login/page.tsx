@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  Eye,
+  EyeOff,
   GraduationCap,
   Loader2,
   LogIn,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
+import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import type { LanguageCode } from '@/types';
 
 type AuthTab = 'login' | 'register';
@@ -30,7 +33,10 @@ export default function TeacherLoginPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tabTrackRef = useRef<HTMLDivElement | null>(null);
+  const tabPill = useSlidingIndicator(tabTrackRef, tab, [lang]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -106,10 +112,10 @@ export default function TeacherLoginPage() {
     <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
       {/* Header */}
       <div className="mb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--nola-primary)] text-white shadow-xs">
-          <GraduationCap className="h-6 w-6" aria-hidden="true" />
+        <div className="nola-float mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] bg-[var(--nola-primary)] text-white shadow-[0_4px_0_#0B1A33]">
+          <GraduationCap className="h-7 w-7" aria-hidden="true" />
         </div>
-        <h1 className="font-editorial mt-3 text-3xl font-normal tracking-tight text-[var(--nola-ink)]">
+        <h1 className="mt-4 font-sans text-3xl font-extrabold tracking-tight text-[var(--nola-ink)]">
           {tab === 'login'
             ? messages.auth.teacherLoginTitle
             : messages.auth.teacherRegisterTitle}
@@ -120,7 +126,7 @@ export default function TeacherLoginPage() {
       </div>
 
       {/* Prominent 1-Click Demo Teacher Card */}
-      <div className="mb-6 rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] p-4">
+      <div className="nola-card mb-6 p-4">
         <button
           type="button"
           onClick={() => void handleDemoLogin()}
@@ -134,57 +140,76 @@ export default function TeacherLoginPage() {
           )}
           <span>{messages.auth.demoLoginButton} (guru@nola.edu)</span>
         </button>
-        <p className="mt-2 text-center text-xs font-medium text-[var(--nola-ink-secondary)]">
+        <p className="mt-2.5 text-center text-xs font-medium text-[var(--nola-ink-secondary)]">
           {messages.auth.demoTeacherHint}
         </p>
       </div>
 
       {/* Login / Register Tabs Card */}
       <div className="nola-card overflow-hidden">
-        <div
-          role="tablist"
-          aria-label={messages.auth.teacherLoginTitle}
-          className="grid grid-cols-2 border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-1.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            id="tab-login"
-            aria-selected={tab === 'login'}
-            aria-controls="panel-auth-form"
-            onClick={() => {
-              setTab('login');
-              setError(null);
-            }}
-            className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-bold transition-colors ${
-              tab === 'login'
-                ? 'bg-[var(--nola-surface)] text-[var(--nola-primary-ink)] shadow-xs'
-                : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
-            }`}
+        <div className="border-b border-[#E7DFD3] bg-[#FBF6EE]/70 p-2">
+          <div
+            ref={tabTrackRef}
+            role="tablist"
+            aria-label={messages.auth.teacherLoginTitle}
+            className="relative grid grid-cols-2 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
           >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            <span>{messages.auth.loginButton}</span>
-          </button>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+              style={{
+                width: tabPill.width,
+                transform: `translate3d(${tabPill.left}px, 0, 0)`,
+                opacity: tabPill.ready ? 1 : 0,
+                transition: tabPill.transition,
+              }}
+            />
+            <button
+              type="button"
+              role="tab"
+              id="tab-login"
+              data-slide-key="login"
+              aria-selected={tab === 'login'}
+              aria-controls="panel-auth-form"
+              onClick={() => {
+                setTab('login');
+                setError(null);
+              }}
+              className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
+                tab === 'login'
+                  ? tabPill.ready
+                    ? 'text-white'
+                    : 'bg-[#0B1A33] text-white'
+                  : 'text-[#4A5568] hover:text-[#0B1A33]'
+              }`}
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>{messages.auth.loginButton}</span>
+            </button>
 
-          <button
-            type="button"
-            role="tab"
-            id="tab-register"
-            aria-selected={tab === 'register'}
-            aria-controls="panel-auth-form"
-            onClick={() => {
-              setTab('register');
-              setError(null);
-            }}
-            className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-bold transition-colors ${
-              tab === 'register'
-                ? 'bg-[var(--nola-surface)] text-[var(--nola-primary-ink)] shadow-xs'
-                : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
-            }`}
-          >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            <span>{messages.auth.registerButton}</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-register"
+              data-slide-key="register"
+              aria-selected={tab === 'register'}
+              aria-controls="panel-auth-form"
+              onClick={() => {
+                setTab('register');
+                setError(null);
+              }}
+              className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
+                tab === 'register'
+                  ? tabPill.ready
+                    ? 'text-white'
+                    : 'bg-[#0B1A33] text-white'
+                  : 'text-[#4A5568] hover:text-[#0B1A33]'
+              }`}
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              <span>{messages.auth.registerButton}</span>
+            </button>
+          </div>
         </div>
 
         <form
@@ -255,19 +280,33 @@ export default function TeacherLoginPage() {
             >
               {messages.auth.passwordLabel}
             </label>
-            <input
-              id="teacher-password"
-              name="password"
-              type="password"
-              required
-              minLength={tab === 'register' ? 6 : 1}
-              maxLength={128}
-              autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={messages.auth.passwordPlaceholder}
-              className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="teacher-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={tab === 'register' ? 6 : 1}
+                maxLength={128}
+                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={messages.auth.passwordPlaceholder}
+                className="block w-full rounded-xl border-2 border-[#E7DFD3] bg-[#FBF6EE]/60 py-2.5 pr-11 pl-3.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? messages.common.close : 'Show password'}
+                className="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           {tab === 'register' && (
@@ -326,7 +365,7 @@ export default function TeacherLoginPage() {
       <div className="mt-6 text-center">
         <Link
           href="/app/join"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface)] px-4 py-2 text-sm font-semibold text-[var(--nola-ink-secondary)] hover:border-[var(--nola-accent)] hover:text-[var(--nola-ink)]"
+          className="nola-btn-secondary !min-h-10 !px-5 !text-sm"
         >
           <QrCode className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
           <span>{messages.landing.joinAsStudent}</span>

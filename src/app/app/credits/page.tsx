@@ -7,6 +7,8 @@ import {
   BookOpen,
   Code2,
   Compass,
+  Cpu,
+  ExternalLink,
   Mic,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
@@ -38,7 +40,7 @@ export default function CreditsPage() {
       <div className="mb-6">
         <Link
           href="/"
-          className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[var(--nola-primary)] hover:underline"
+          className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{messages.common.back}</span>
@@ -92,15 +94,79 @@ export default function CreditsPage() {
         </section>
 
         <section className="nola-card p-6">
-          <h2 className="text-lg font-bold">Langle · Wiktionary</h2>
-          <p className="mt-2 text-sm">@langle/en-id, @langle/de-id, @langle/en-de (2026.1208.0) and @langle/de-en (2026.1206.1). Data compiled from Wiktionary contributors and other sources, including AI-generated meanings. NoLa extracts word senses, reformats them, and matches entries by headword and part of speech, uses reverse lookup, links words with related Indonesian meanings, and includes other parts of speech where a direct match is unavailable, and labels other senses as possible alternatives. Licensed under CC BY-SA 4.0.</p>
-          <p className="mt-2 text-sm"><a className="underline" href="https://www.npmjs.com/package/@langle/en-id">English–Indonesian source and credits</a>{' · '}<a className="underline" href="https://www.npmjs.com/package/@langle/de-id">German–Indonesian source and credits</a>{' · '}<a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>{' · '}<a className="underline" href="https://www.npmjs.com/package/@langle/en-de">English–German source</a>{' · '}<a className="underline" href="https://www.npmjs.com/package/@langle/de-en">German–English source</a>{' · '}<a className="underline" href="/data/licenses/langle-en-de.txt">English–German license</a>{' · '}<a className="underline" href="/data/licenses/langle-de-en.txt">German–English license</a>{' · '}<a className="underline" href="/data/licenses/langle-en-id.txt">English license</a>{' · '}<a className="underline" href="/data/licenses/langle-de-id.txt">German license</a></p>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] text-[#165DFC]">
+              <BookOpen className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-[#0B1A33]">Langle · Wiktionary</h2>
+                <span className="rounded-full bg-[#F7F1E6] px-2.5 py-0.5 text-[11px] font-bold text-[#4A5568]">
+                  CC BY-SA 4.0
+                </span>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--nola-ink-secondary)]">
+                @langle/en-id, @langle/de-id, @langle/en-de (2026.1208.0) and @langle/de-en (2026.1206.1). Data compiled from Wiktionary contributors and other sources, including AI-generated meanings. NoLa extracts word senses, reformats them, and matches entries by headword and part of speech, uses reverse lookup, links words with related Indonesian meanings, and includes other parts of speech where a direct match is unavailable, and labels other senses as possible alternatives. Licensed under CC BY-SA 4.0.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                {[
+                  { href: 'https://www.npmjs.com/package/@langle/en-id', label: 'EN–ID source' },
+                  { href: 'https://www.npmjs.com/package/@langle/de-id', label: 'DE–ID source' },
+                  { href: 'https://www.npmjs.com/package/@langle/en-de', label: 'EN–DE source' },
+                  { href: 'https://www.npmjs.com/package/@langle/de-en', label: 'DE–EN source' },
+                  { href: 'https://creativecommons.org/licenses/by-sa/4.0/', label: 'CC BY-SA 4.0' },
+                  { href: '/data/licenses/langle-en-de.txt', label: 'EN–DE license' },
+                  { href: '/data/licenses/langle-de-en.txt', label: 'DE–EN license' },
+                  { href: '/data/licenses/langle-en-id.txt', label: 'EN license' },
+                  { href: '/data/licenses/langle-de-id.txt', label: 'DE license' },
+                ].map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-1 font-semibold text-[#0B1A33] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC]"
+                  >
+                    <span>{item.label}</span>
+                    <ExternalLink className="h-3 w-3 opacity-60" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="nola-card p-6">
-          <h2 className="text-lg font-bold">OPUS-MT English–German</h2>
-          <p className="mt-2 text-sm">Machine translations generated with OPUS-MT by the University of Helsinki Language Technology Research Group, converted to CTranslate2 by cstr. Model license CC BY 4.0. The data includes machine-generated translations and was reformatted for NoLa.</p>
-          <p className="mt-2 text-sm"><a className="underline" href="https://huggingface.co/Helsinki-NLP/opus-mt-en-de">OPUS-MT model</a>{' · '}<a className="underline" href="https://huggingface.co/cstr/opus-mt-en-de-ct2-int8">CTranslate2 model</a>{' · '}<a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFF3EB] text-[#FF6B1A]">
+              <Cpu className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-[#0B1A33]">OPUS-MT English–German</h2>
+                <span className="rounded-full bg-[#F7F1E6] px-2.5 py-0.5 text-[11px] font-bold text-[#4A5568]">
+                  CC BY 4.0
+                </span>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--nola-ink-secondary)]">
+                Machine translations generated with OPUS-MT by the University of Helsinki Language Technology Research Group, converted to CTranslate2 by cstr. Model license CC BY 4.0. The data includes machine-generated translations and was reformatted for NoLa.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                {[
+                  { href: 'https://huggingface.co/Helsinki-NLP/opus-mt-en-de', label: 'OPUS-MT model' },
+                  { href: 'https://huggingface.co/cstr/opus-mt-en-de-ct2-int8', label: 'CTranslate2 model' },
+                  { href: 'https://creativecommons.org/licenses/by/4.0/', label: 'CC BY 4.0' },
+                ].map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-1 font-semibold text-[#0B1A33] hover:border-[#FF6B1A] hover:bg-[#FFF3EB] hover:text-[#B94100]"
+                  >
+                    <span>{item.label}</span>
+                    <ExternalLink className="h-3 w-3 opacity-60" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Open-Source Libraries Grid */}

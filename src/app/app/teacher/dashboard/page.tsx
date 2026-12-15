@@ -282,16 +282,18 @@ function TeacherDashboardContent() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       {/* Header */}
-      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <header className="flex flex-col justify-between gap-4 border-b border-[#E7DFD3] pb-5 md:flex-row md:items-center">
         <div>
           <Link
             href="/app/teacher"
-            className="text-xs font-bold text-[var(--nola-primary)] hover:underline"
+            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
           >
             ← {messages.classes.title}
           </Link>
-          <h1 className="font-editorial mt-1.5 flex items-center gap-2 text-2xl font-normal text-[var(--nola-ink)] sm:text-3xl">
-            <BarChart3 className="h-7 w-7 text-[var(--nola-primary)]" aria-hidden="true" />
+          <h1 className="mt-2.5 flex items-center gap-2.5 font-sans text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A]">
+              <BarChart3 className="h-5 w-5" aria-hidden="true" />
+            </span>
             <span>{messages.dashboard.title}</span>
           </h1>
           <p className="mt-1 text-sm text-[var(--nola-ink-secondary)]">
@@ -300,12 +302,12 @@ function TeacherDashboardContent() {
         </div>
 
         {classes.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               aria-label={messages.classes.className}
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="min-h-11 rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2 text-sm font-bold text-[var(--nola-ink)]"
+              className="min-h-11 rounded-full border-2 border-[#E7DFD3] bg-[var(--nola-surface)] px-4 py-2 text-sm font-bold text-[var(--nola-ink)] focus:border-[#165DFC] focus:outline-none"
             >
               {classes.map((cls) => (
                 <option key={cls.id} value={cls.id}>
@@ -315,7 +317,7 @@ function TeacherDashboardContent() {
             </select>
             <Link
               href={`/app/teacher/challenges?classId=${encodeURIComponent(selectedClassId)}`}
-              className="nola-btn-secondary text-xs sm:text-sm"
+              className="nola-btn-secondary !min-h-11 !px-4 text-xs sm:text-sm"
             >
               <Trophy className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
               <span>{messages.nav.challenges}</span>
@@ -346,20 +348,24 @@ function TeacherDashboardContent() {
             aria-label={messages.dashboard.classSummary}
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div className="nola-card p-5">
+            <div className="nola-card-interactive p-5">
               <div className="flex items-center justify-between text-xs font-bold text-[var(--nola-ink-muted)]">
                 <span>{messages.dashboard.averageScore}</span>
-                <Award className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#FFF3EB] text-[#FF6B1A]">
+                  <Award className="h-4 w-4" aria-hidden="true" />
+                </span>
               </div>
               <p className="mt-2 text-3xl font-extrabold text-[var(--nola-primary-ink)] tabular-nums">
                 {Math.round(dashboard.summary.avgScore)}%
               </p>
             </div>
 
-            <div className="nola-card p-5">
+            <div className="nola-card-interactive p-5">
               <div className="flex items-center justify-between text-xs font-bold text-[var(--nola-ink-muted)]">
                 <span>{messages.dashboard.activeStudents}</span>
-                <Users className="h-4 w-4 text-[var(--nola-success)]" aria-hidden="true" />
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                </span>
               </div>
               <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)] tabular-nums">
                 {dashboard.summary.activeStudentsCount}
@@ -370,10 +376,12 @@ function TeacherDashboardContent() {
               </p>
             </div>
 
-            <div className="nola-card p-5">
+            <div className="nola-card-interactive p-5">
               <div className="flex items-center justify-between text-xs font-bold text-[var(--nola-ink-muted)]">
                 <span>{messages.dashboard.completedChallenges}</span>
-                <Trophy className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#165DFC]">
+                  <Trophy className="h-4 w-4" aria-hidden="true" />
+                </span>
               </div>
               <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)] tabular-nums">
                 {dashboard.summary.totalSubmissions}
@@ -383,10 +391,12 @@ function TeacherDashboardContent() {
               </p>
             </div>
 
-            <div className="nola-card p-5">
+            <div className="nola-card-interactive p-5">
               <div className="flex items-center justify-between text-xs font-bold text-[var(--nola-ink-muted)]">
                 <span>{messages.dashboard.speakingAttemptsCount}</span>
-                <Mic className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#FFF3EB] text-[#FF6B1A]">
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                </span>
               </div>
               <p className="mt-2 text-3xl font-extrabold text-[var(--nola-ink)] tabular-nums">
                 {dashboard.summary.totalSpeakingAttempts}

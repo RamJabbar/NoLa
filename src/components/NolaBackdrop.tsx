@@ -256,34 +256,49 @@ export function NolaBackdrop() {
           cfg.studioQuiet ? 'opacity-50' : 'opacity-90'
         }`}
       >
-        <svg width="128" height="128" viewBox="0 0 128 128" fill="none" className="nola-bg-anim-bob">
-          <rect
-            x="16"
-            y="18"
-            width="54"
-            height="54"
-            rx="16"
-            stroke="#0B1A33"
-            strokeOpacity="0.2"
-            strokeWidth="1.75"
-            transform="rotate(-10 43 45)"
-          />
-          <path
-            d="M94 26V40M87 33H101"
-            stroke="#FF6B1A"
-            strokeOpacity="0.52"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M44 92V104M38 98H50"
-            stroke="#165DFC"
-            strokeOpacity="0.46"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle cx="96" cy="88" r="3.5" fill="#0B1A33" fillOpacity="0.26" />
-        </svg>
+        <div className="nola-bg-anim-bob flex items-end gap-4">
+          <svg width="128" height="128" viewBox="0 0 128 128" fill="none">
+            <rect
+              x="16"
+              y="18"
+              width="54"
+              height="54"
+              rx="16"
+              stroke="#0B1A33"
+              strokeOpacity="0.2"
+              strokeWidth="1.75"
+              transform="rotate(-10 43 45)"
+            />
+            <path
+              d="M94 26V40M87 33H101"
+              stroke="#FF6B1A"
+              strokeOpacity="0.52"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M44 92V104M38 98H50"
+              stroke="#165DFC"
+              strokeOpacity="0.46"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <circle cx="96" cy="88" r="3.5" fill="#0B1A33" fillOpacity="0.26" />
+          </svg>
+          {!cfg.studioQuiet && (
+            <div className="mb-3 hidden items-end gap-1 rounded-2xl border border-[#0B1A33]/10 bg-white/45 px-2.5 py-2 backdrop-blur-2xs sm:flex">
+              {[0, 120, 240, 90, 200].map((delay, i) => (
+                <span
+                  key={i}
+                  style={{ animationDelay: `${delay}ms` }}
+                  className={`nola-eq-bar w-1 rounded-full ${
+                    i % 2 === 0 ? 'h-5 bg-[#165DFC]/35' : 'h-3.5 bg-[#FF6B1A]/40'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

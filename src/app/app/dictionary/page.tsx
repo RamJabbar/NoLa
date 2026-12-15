@@ -326,6 +326,15 @@ export default function DictionaryPage() {
     }
   };
 
+  useEffect(() => {
+    if (!addOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAddOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [addOpen]);
+
   const insertGermanChar = (char: string) => {
     setNewWord((prev) => prev + char);
   };
@@ -440,7 +449,11 @@ export default function DictionaryPage() {
                 data-slide-key={pill.value}
                 onClick={() => setFilterLang(pill.value)}
                 className={`relative z-10 min-h-9 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-                  active ? 'text-white' : 'text-[#4A5568] hover:text-[#0B1A33]'
+                  active
+                    ? langPill.ready
+                      ? 'text-white'
+                      : 'bg-[#0B1A33] text-white'
+                    : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >
                 {pill.label}
@@ -647,6 +660,9 @@ export default function DictionaryPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-custom-word-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAddOpen(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
         >
           <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
