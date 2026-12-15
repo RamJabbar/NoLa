@@ -109,6 +109,12 @@ function UnifiedAuthContent() {
       studentIdentifierPlaceholder: 'Contoh: 20260001 atau email',
       studentTitleLogin: 'Masuk Akun Siswa',
       studentTitleRegister: 'Daftar Akun Siswa',
+      studentNameLabel: 'Nama Lengkap Siswa',
+      studentNamePlaceholder: 'Contoh: Budi Santoso',
+      studentLoginBtn: 'Masuk Siswa',
+      studentRegisterBtn: 'Buat Akun Siswa',
+      switchToRegisterStudent: 'Belum punya akun siswa? Daftar di sini',
+      switchToLoginStudent: 'Sudah punya akun siswa? Masuk di sini',
       forgotPw: 'Lupa password?',
       resetTitle: 'Reset Password (via Email)',
       resetRequestBtn: 'Buat Token Reset',
@@ -134,6 +140,12 @@ function UnifiedAuthContent() {
       studentIdentifierPlaceholder: 'e.g., 20260001 or email',
       studentTitleLogin: 'Student Sign In',
       studentTitleRegister: 'Student Registration',
+      studentNameLabel: 'Student Full Name',
+      studentNamePlaceholder: 'e.g., Budi Santoso',
+      studentLoginBtn: 'Sign In as Student',
+      studentRegisterBtn: 'Create Student Account',
+      switchToRegisterStudent: 'No student account yet? Register here',
+      switchToLoginStudent: 'Already have a student account? Sign in',
       forgotPw: 'Forgot password?',
       resetTitle: 'Reset Password (via Email)',
       resetRequestBtn: 'Generate Reset Token',
@@ -159,6 +171,12 @@ function UnifiedAuthContent() {
       studentIdentifierPlaceholder: 'z. B. 20260001 oder E-Mail',
       studentTitleLogin: 'Schüler-Anmeldung',
       studentTitleRegister: 'Schüler-Registrierung',
+      studentNameLabel: 'Vollständiger Name (Schüler)',
+      studentNamePlaceholder: 'z. B. Lukas Weber',
+      studentLoginBtn: 'Als Schüler anmelden',
+      studentRegisterBtn: 'Schülerkonto erstellen',
+      switchToRegisterStudent: 'Noch kein Schülerkonto? Jetzt registrieren',
+      switchToLoginStudent: 'Bereits ein Schülerkonto? Hier anmelden',
       forgotPw: 'Passwort vergessen?',
       resetTitle: 'Passwort zurücksetzen (E-Mail)',
       resetRequestBtn: 'Reset-Token erstellen',
@@ -572,7 +590,7 @@ function UnifiedAuthContent() {
                 }`}
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>{messages.auth.loginButton}</span>
+                <span>{isGuru ? messages.auth.loginButton : copy.studentLoginBtn}</span>
               </button>
 
               <button
@@ -593,7 +611,7 @@ function UnifiedAuthContent() {
                 }`}
               >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>{messages.auth.registerButton}</span>
+                <span>{isGuru ? messages.auth.registerButton : copy.studentRegisterBtn}</span>
               </button>
             </div>
           </div>
@@ -703,7 +721,7 @@ function UnifiedAuthContent() {
               <>
                 <div>
                   <label htmlFor="auth-nama" className="block text-sm font-bold text-[var(--nola-ink)]">
-                    {messages.auth.nameLabel}
+                    {isGuru ? messages.auth.nameLabel : copy.studentNameLabel}
                   </label>
                   <input
                     id="auth-nama"
@@ -715,7 +733,7 @@ function UnifiedAuthContent() {
                     autoComplete="name"
                     value={nama}
                     onChange={(e) => setNama(e.target.value)}
-                    placeholder={messages.auth.namePlaceholder}
+                    placeholder={isGuru ? messages.auth.namePlaceholder : copy.studentNamePlaceholder}
                     className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
                   />
                 </div>
@@ -901,7 +919,13 @@ function UnifiedAuthContent() {
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               <span>
-                {tab === 'login' ? messages.auth.loginButton : messages.auth.registerButton}
+                {tab === 'login'
+                  ? isGuru
+                    ? messages.auth.loginButton
+                    : copy.studentLoginBtn
+                  : isGuru
+                    ? messages.auth.registerButton
+                    : copy.studentRegisterBtn}
               </span>
             </button>
 
@@ -915,8 +939,12 @@ function UnifiedAuthContent() {
                 className="font-semibold text-[var(--nola-primary)] underline-offset-4 hover:underline"
               >
                 {tab === 'login'
-                  ? messages.auth.switchToRegister
-                  : messages.auth.switchToLogin}
+                  ? isGuru
+                    ? messages.auth.switchToRegister
+                    : copy.switchToRegisterStudent
+                  : isGuru
+                    ? messages.auth.switchToLogin
+                    : copy.switchToLoginStudent}
               </button>
 
               {tab === 'login' && (

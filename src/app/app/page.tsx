@@ -9,17 +9,19 @@ import {
   Mic,
   Newspaper,
   QrCode,
+  ShieldCheck,
   Sparkles,
   User,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
 import { ScrollReveal } from '@/components/MotionPrimitives';
-import type { StudentSessionUser, TeacherSessionUser } from '@/types';
+import type { AdminSessionUser, StudentSessionUser, TeacherSessionUser } from '@/types';
 
 export default function WorkspacePage() {
   const { lang, messages: m } = useI18n();
   const [teacher, setTeacher] = useState<TeacherSessionUser | null>(null);
   const [student, setStudent] = useState<StudentSessionUser | null>(null);
+  const [admin, setAdmin] = useState<AdminSessionUser | null>(null);
 
   useEffect(() => {
     const syncAuth = async () => {
@@ -32,9 +34,11 @@ export default function WorkspacePage() {
         const data = (await res.json()) as {
           teacher?: TeacherSessionUser | null;
           student?: StudentSessionUser | null;
+          admin?: AdminSessionUser | null;
         };
         setTeacher(data.teacher ?? null);
         setStudent(data.student ?? null);
+        setAdmin(data.admin ?? null);
       } catch {
         // Ignore offline check error
       }
@@ -109,7 +113,29 @@ export default function WorkspacePage() {
       </ScrollReveal>
 
       {/* Primary Role Entry — routes cleanly according to single active account */}
-      {teacher ? (
+      {admin ? (
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          <ScrollReveal delay={50} className="h-full sm:col-span-2">
+            <Link
+              href="/app/manajemen"
+              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-[#0B1A33] px-6 py-6 text-white shadow-[0_6px_0_#FF6B1A] transition-all duration-200 hover:-translate-y-1 active:translate-y-0.5"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FF6B1A] text-white">
+                <ShieldCheck aria-hidden="true" size={24} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold sm:text-lg">
+                  {admin.isSuperAdmin ? 'Superadmin' : 'Admin'} ({admin.name}) — Dasbor Manajemen
+                </span>
+                <span className="mt-0.5 block text-xs font-medium text-slate-300">
+                  Kelola kelas, akun guru, siswa, admin, dan AI Agent JS Sandbox
+                </span>
+              </div>
+              <ArrowRight aria-hidden="true" size={18} className="ml-auto shrink-0" />
+            </Link>
+          </ScrollReveal>
+        </div>
+      ) : teacher ? (
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
           <ScrollReveal delay={50} className="h-full sm:col-span-2">
             <Link
@@ -210,6 +236,43 @@ export default function WorkspacePage() {
             </Link>
           </ScrollReveal>
         </div>
+      )}
+
+      {/* Masuk Sebagai Manajemen (WAJIB Login Email & Password — Superadmin / Admin) */}
+      {!admin && (
+        <ScrollReveal delay={140}>
+          <div className="mt-4">
+            <Link
+              href="/app/manajemen/login"
+              className="nola-card-interactive group flex items-center gap-4 border-2 border-[#EBE3D9] bg-white/95 px-6 py-4 text-[#0B1A33]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A] transition-colors group-hover:bg-[#FF6B1A] group-hover:text-white">
+                <ShieldCheck aria-hidden="true" size={22} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold sm:text-base group-hover:text-[#FF6B1A]">
+                  {lang === 'de'
+                    ? 'Als Management anmelden'
+                    : lang === 'en'
+                      ? 'Sign In as Management'
+                      : 'Masuk Sebagai Manajemen'}
+                </span>
+                <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
+                  {lang === 'de'
+                    ? 'Nur für Superadmin & Admin (E-Mail- & Passwort-Login erforderlich)'
+                    : lang === 'en'
+                      ? 'Superadmin & Admin portal (Email & Password login required)'
+                      : 'Portal khusus Superadmin & Admin (Wajib login Email & Password)'}
+                </span>
+              </div>
+              <ArrowRight
+                aria-hidden="true"
+                size={18}
+                className="ml-auto shrink-0 text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#FF6B1A]"
+              />
+            </Link>
+          </div>
+        </ScrollReveal>
       )}
 
       {/* Self-Study Tools */}

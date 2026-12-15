@@ -1,6 +1,30 @@
 import type Database from 'better-sqlite3';
 
 export const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS admin_users (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('superadmin', 'admin')),
+  created_by TEXT REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_users_email ON admin_users(email);
+CREATE INDEX IF NOT EXISTS idx_admin_users_role ON admin_users(role);
+
+CREATE TRIGGER IF NOT EXISTS enforce_max_two_superadmins
+BEFORE INSERT ON admin_users
+WHEN NEW.role = 'superadmin'
+BEGIN
+  SELECT CASE
+    WHEN (SELECT COUNT(*) FROM admin_users WHERE role = 'superadmin') >= 2
+    THEN RAISE(ABORT, 'SUPERADMIN_LIMIT_REACHED: Maksimal hanya 2 akun superadmin.')
+  END;
+END;
+
 CREATE TABLE IF NOT EXISTS teachers (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

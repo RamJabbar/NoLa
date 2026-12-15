@@ -7,6 +7,8 @@ import { initializeSchema } from '@/lib/db/schema';
 import type { BoardElement, PointWeights, QuizQuestion } from '@/types';
 
 export const DEMO_IDS = {
+  superadmin1Id: 'superadmin-demo-1',
+  superadmin2Id: 'superadmin-demo-2',
   teacherId: 'teacher-demo-1',
   studentAccountId: 'student-acct-demo-1',
   classId: 'class-demo-1',
@@ -250,6 +252,28 @@ export function seedDemoData(db: Database.Database): void {
   ];
 
   const runSeed = db.transaction(() => {
+    // Exactly 2 Superadmin credentials (DB trigger prevents creating a 3rd superadmin)
+    const super1Email = (process.env.NOLA_SUPERADMIN_1_EMAIL || 'superadmin1@nola.edu').toLowerCase();
+    const super1Pw = process.env.NOLA_SUPERADMIN_1_PW || 'SuperAdmin1!2026';
+    const super2Email = (process.env.NOLA_SUPERADMIN_2_EMAIL || 'superadmin2@nola.edu').toLowerCase();
+    const super2Pw = process.env.NOLA_SUPERADMIN_2_PW || 'SuperAdmin2#2026';
+
+    const existingSupers = db
+      .prepare("SELECT COUNT(*) AS cnt FROM admin_users WHERE role = 'superadmin'")
+      .get() as { cnt: number };
+
+    if (existingSupers.cnt === 0) {
+      db.prepare(
+        `INSERT OR IGNORE INTO admin_users (id, name, email, password_hash, role, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'superadmin', NULL, ?, ?)`
+      ).run(DEMO_IDS.superadmin1Id, 'Superadmin Utama', super1Email, hashPassword(super1Pw), now, now);
+
+      db.prepare(
+        `INSERT OR IGNORE INTO admin_users (id, name, email, password_hash, role, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'superadmin', NULL, ?, ?)`
+      ).run(DEMO_IDS.superadmin2Id, 'Superadmin Kedua', super2Email, hashPassword(super2Pw), now, now);
+    }
+
     if (!existingTeacher) {
       const passwordHash = hashPassword('nola2026');
       db.prepare(

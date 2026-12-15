@@ -773,3 +773,9 @@
     break-inside: avoid;
   }
 }
+
+/* Hide browser-native password reveal toggle (Edge/IE) so our single custom toggle renders cleanly */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}

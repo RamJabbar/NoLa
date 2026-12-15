@@ -1,7 +1,30 @@
 import type Database from 'better-sqlite3';
 import { emitToSession, listSessionAttendance } from '@/app/api/_lib/helpers';
 import { generateId, normalizeClassCode, sanitizeNickname } from '@/lib/security';
-import type { MapelCode, LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
+import type { AdminSessionUser, MapelCode, LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
+
+export interface AdminUserDbRow {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  role: 'superadmin' | 'admin';
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function toAdminSessionUser(
+  row: Pick<AdminUserDbRow, 'id' | 'name' | 'email' | 'role'>
+): AdminSessionUser {
+  return {
+    role: row.role,
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    isSuperAdmin: row.role === 'superadmin',
+  };
+}
 
 export interface TeacherDbRow {
   id: string;

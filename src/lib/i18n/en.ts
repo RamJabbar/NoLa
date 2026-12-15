@@ -57,7 +57,7 @@ export const en: Messages = {
     privacy: 'Privacy Policy',
     credits: 'Credits & Licenses',
     logout: 'Sign Out',
-    login: 'Teacher Login',
+    login: 'Sign In',
     joinClass: 'Join Class',
     languageSwitcher: 'Switch Language',
   },

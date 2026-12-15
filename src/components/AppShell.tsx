@@ -14,6 +14,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isLearningSession =
     Boolean(pathname?.startsWith('/app/teacher/class/')) ||
     Boolean(pathname?.startsWith('/app/class/'));
+  const isManajemenConsole =
+    Boolean(pathname?.startsWith('/app/manajemen')) &&
+    pathname !== '/app/manajemen/login';
 
   useEffect(() => {
     if ('serviceWorker' in navigator) {
@@ -27,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="main-content" className="min-w-0 flex-1">
         <PageTransition>{children}</PageTransition>
       </main>
-      {!isLearningSession && (
+      {!isLearningSession && !isManajemenConsole && (
         <footer className="no-print mt-10 bg-[#0B1A33] text-white">
           <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-sm text-slate-300 sm:px-6">
             <Link href="/" className="inline-flex items-center">

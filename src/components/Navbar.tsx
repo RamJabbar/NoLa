@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
+  Bot,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -13,7 +14,9 @@ import {
   Mic,
   Newspaper,
   QrCode,
+  ShieldCheck,
   User,
+  Users,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -25,17 +28,23 @@ import {
 } from '@/components/I18nProvider';
 import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import { NolaLogo } from '@/components/NolaLogo';
-import type { LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
+import type {
+  AdminSessionUser,
+  LanguageCode,
+  StudentSessionUser,
+  TeacherSessionUser,
+} from '@/types';
 
 interface AuthMeResponse {
   teacher: TeacherSessionUser | null;
   student:
-  | (StudentSessionUser & {
-    className?: string;
-    level?: number;
-    totalPoints?: number;
-  })
-  | null;
+    | (StudentSessionUser & {
+        className?: string;
+        level?: number;
+        totalPoints?: number;
+      })
+    | null;
+  admin: AdminSessionUser | null;
 }
 
 const FONT_SCALE_OPTIONS: Array<{ value: FontScale; label: string; aria: string }> = [
@@ -49,8 +58,11 @@ export function Navbar() {
   const isLearningSession =
     Boolean(pathname?.startsWith('/app/teacher/class/')) ||
     Boolean(pathname?.startsWith('/app/class/'));
+  const isManajemenConsole =
+    Boolean(pathname?.startsWith('/app/manajemen')) &&
+    pathname !== '/app/manajemen/login';
 
-  if (isLearningSession) {
+  if (isLearningSession || isManajemenConsole) {
     return null;
   }
 
@@ -71,8 +83,27 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [auth, setAuth] = useState<AuthMeResponse>({ teacher: null, student: null });
+  const [auth, setAuth] = useState<AuthMeResponse>({
+    teacher: null,
+    student: null,
+    admin: null,
+  });
   const [loggingOut, setLoggingOut] = useState(false);
+  const [currentTabParam, setCurrentTabParam] = useState<string>('');
+
+  useEffect(() => {
+    const syncSearch = () => {
+      const sp = new URLSearchParams(window.location.search);
+      setCurrentTabParam(sp.get('tab') ?? '');
+    };
+    syncSearch();
+    window.addEventListener('popstate', syncSearch);
+    window.addEventListener('nola-manajemen-tab-changed', syncSearch);
+    return () => {
+      window.removeEventListener('popstate', syncSearch);
+      window.removeEventListener('nola-manajemen-tab-changed', syncSearch);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -93,6 +124,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       setAuth({
         teacher: data.teacher ?? null,
         student: data.student ?? null,
+        admin: data.admin ?? null,
       });
     } catch {
       // Offline or unreachable server — preserve existing UI state quietly
@@ -132,9 +164,14 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       } catch {
         // Ignore storage restrictions
       }
-      setAuth({ teacher: null, student: null });
+      setAuth({ teacher: null, student: null, admin: null });
       notifyAuthChanged();
-      if (pathname?.startsWith('/app/teacher') || pathname?.startsWith('/app/class') || pathname?.startsWith('/app/student')) {
+      if (
+        pathname?.startsWith('/app/teacher') ||
+        pathname?.startsWith('/app/class') ||
+        pathname?.startsWith('/app/student') ||
+        pathname?.startsWith('/app/manajemen')
+      ) {
         router.push('/app');
       }
     } catch {
@@ -144,26 +181,50 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
     }
   };
 
-  const navLinks = [
-    { href: '/app', label: messages.landing.workspace, icon: Home },
-    { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
-    { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
-    { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
-    { href: '/app/speaking', label: messages.nav.speaking, icon: Mic },
-    { href: '/app/dictionary', label: messages.nav.dictionary, icon: BookOpen },
-  ];
+  const navLinks = auth.admin
+    ? [
+        { href: '/app/manajemen', label: 'AI Agent & Overview', icon: Bot },
+        { href: '/app/manajemen?tab=teachers', label: 'Kelola Guru', icon: GraduationCap },
+        { href: '/app/manajemen?tab=students', label: 'Kelola Siswa', icon: Users },
+        { href: '/app/manajemen?tab=classes', label: 'Kelola Kelas', icon: BookOpen },
+        ...(auth.admin.isSuperAdmin
+          ? [{ href: '/app/manajemen?tab=admins', label: 'Kelola Admin', icon: ShieldCheck }]
+          : []),
+      ]
+    : [
+        { href: '/app', label: messages.landing.workspace, icon: Home },
+        { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
+        { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
+        { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
+        { href: '/app/speaking', label: messages.nav.speaking, icon: Mic },
+        { href: '/app/dictionary', label: messages.nav.dictionary, icon: BookOpen },
+      ];
 
   const navContainerRef = useRef<HTMLDivElement>(null);
   const langContainerRef = useRef<HTMLDivElement>(null);
   const fontContainerRef = useRef<HTMLDivElement>(null);
 
   const isActive = (href: string) => {
+    if (auth.admin && pathname === '/app/manajemen') {
+      if (href === '/app/manajemen') return !currentTabParam;
+      const qIdx = href.indexOf('?tab=');
+      if (qIdx >= 0) {
+        return currentTabParam === href.slice(qIdx + 5);
+      }
+      return false;
+    }
     if (href === '/app') return pathname === '/app';
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
 
   const activeNavHref = navLinks.find((item) => isActive(item.href))?.href ?? null;
-  const navPill = useSlidingIndicator(navContainerRef, activeNavHref, [lang, fontScale, pathname]);
+  const navPill = useSlidingIndicator(navContainerRef, activeNavHref, [
+    lang,
+    fontScale,
+    pathname,
+    currentTabParam,
+    auth.admin?.role,
+  ]);
   const langPill = useSlidingIndicator(langContainerRef, lang, [fontScale, pathname]);
   const fontPill = useSlidingIndicator(fontContainerRef, fontScale, [lang, pathname]);
 
@@ -189,14 +250,28 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               : 'min-h-[60px] border-[#E7DFD3] bg-white/95 py-2 shadow-[0_4px_20px_rgba(11,26,51,0.05)] backdrop-blur-md'
           }`}
         >
-          {/* Brand Logo (Top-Left) */}
-          <Link
-            href="/"
-            className="flex shrink-0 items-center rounded-full py-0.5 pr-1 transition-opacity hover:opacity-90"
-            aria-label={`${messages.common.appName} — ${messages.common.appTagline}`}
-          >
-            <NolaLogo />
-          </Link>
+          {/* Brand Logo + Distinct Role Console Badge (Top-Left) */}
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href={auth.admin ? '/app/manajemen' : '/'}
+              className="flex shrink-0 items-center rounded-full py-0.5 pr-1 transition-opacity hover:opacity-90"
+              aria-label={`${messages.common.appName} — ${messages.common.appTagline}`}
+            >
+              <NolaLogo />
+            </Link>
+            {auth.admin && (
+              <span
+                className={`hidden items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider sm:inline-flex ${
+                  auth.admin.isSuperAdmin
+                    ? 'border border-[#FF6B1A]/40 bg-[#0B1A33] text-[#FF6B1A]'
+                    : 'border border-[#BFDBFE] bg-[#EEF4FF] text-[#165DFC]'
+                }`}
+              >
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                {auth.admin.isSuperAdmin ? 'SUPERADMIN' : 'ADMIN'}
+              </span>
+            )}
+          </div>
 
           {/* Desktop Navigation — sliding pill indicator (always visible on xl+ regardless of fontScale) */}
           <nav
@@ -321,7 +396,30 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             </div>
 
             {/* Signed-in Single Account Badge OR Login CTA (Desktop) */}
-            {auth.teacher ? (
+            {auth.admin ? (
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <Link
+                  href="/app/manajemen"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#0B1A33] bg-[#0B1A33] px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-[#172C52]"
+                  title={`${auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}: ${auth.admin.name}`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+                  <span className="max-w-28 xl:max-w-36 truncate">
+                    {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'} · {auth.admin.name}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout('all')}
+                  disabled={loggingOut}
+                  aria-label={messages.nav.logout}
+                  title={messages.nav.logout}
+                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-white px-2 text-xs font-semibold text-[#4A5568] transition-colors hover:border-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : auth.teacher ? (
               <div className="hidden items-center gap-1.5 sm:flex">
                 <Link
                   href="/app/teacher"
@@ -473,10 +571,20 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             </div>
 
             {/* Mobile Signed-in Single Account Badge & Logout */}
-            {(auth.teacher || auth.student) && (
+            {(auth.teacher || auth.student || auth.admin) && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--nola-border)] pt-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  {auth.teacher ? (
+                  {auth.admin ? (
+                    <Link
+                      href="/app/manajemen"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#0B1A33] px-3 py-1 text-xs font-bold text-white"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
+                      <span>
+                        {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}: {auth.admin.name}
+                      </span>
+                    </Link>
+                  ) : auth.teacher ? (
                     <Link
                       href="/app/teacher"
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]"

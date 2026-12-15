@@ -5,8 +5,10 @@ import { getDb } from '@/lib/db';
 import { jsonError } from '@/app/api/_lib/helpers';
 import {
   findLatestStudentEnrollment,
+  toAdminSessionUser,
   toStudentSessionUser,
   toTeacherSessionUser,
+  type AdminUserDbRow,
   type StudentAccountDbRow,
   type TeacherDbRow,
 } from '@/app/api/_lib/auth-service';
@@ -14,6 +16,7 @@ import {
 const loginSchema = z.object({
   isGuru: z.boolean().optional(),
   is_guru: z.boolean().optional(),
+  role: z.enum(['teacher', 'student', 'admin', 'superadmin', 'management']).optional(),
   identifier: z.string().trim().optional(),
   email: z.string().trim().optional(),
   nis: z.string().trim().optional(),
@@ -44,6 +47,62 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const db = getDb();
   const explicitRole = data.isGuru ?? data.is_guru;
+  const requestedRole = data.role;
+
+  // Management portal login (Superadmin or Admin ONLY)
+  if (
+    requestedRole === 'management' ||
+    requestedRole === 'admin' ||
+    requestedRole === 'superadmin' ||
+    (explicitRole === undefined && identifierRaw.includes('@'))
+  ) {
+    const adminRow = db
+      .prepare(
+        `SELECT id, name, email, password_hash, role, created_by, created_at, updated_at
+         FROM admin_users
+         WHERE email = ? COLLATE NOCASE
+         LIMIT 1`
+      )
+      .get(identifierRaw.toLowerCase()) as AdminUserDbRow | undefined;
+
+    if (adminRow && verifyPassword(rawPassword, adminRow.password_hash)) {
+      const adminUser = toAdminSessionUser(adminRow);
+      const scratch = NextResponse.json({}, { status: 200 });
+      const issued = setSessionCookie(scratch, adminUser, { request });
+
+      const response = NextResponse.json(
+        {
+          id: adminUser.id,
+          nama: adminUser.name,
+          email: adminUser.email,
+          role: adminUser.role,
+          isSuperAdmin: adminUser.isSuperAdmin,
+          isGuru: false,
+          token: issued.token,
+          tokenType: issued.tokenType,
+          expiresIn: issued.expiresIn,
+          expiresAt: issued.expiresAt,
+          admin: adminUser,
+          redirectTo: '/app/manajemen',
+        },
+        { status: 200 }
+      );
+      setSessionCookie(response, adminUser, {
+        request,
+        token: issued.token,
+        ttlSeconds: issued.expiresIn,
+      });
+      return response;
+    }
+
+    if (
+      requestedRole === 'management' ||
+      requestedRole === 'admin' ||
+      requestedRole === 'superadmin'
+    ) {
+      return jsonError('Email atau password akun manajemen tidak cocok.', 401);
+    }
+  }
 
   // Check teacher login when isGuru=true OR when no explicit role & email provided
   if (explicitRole === true || (explicitRole === undefined && identifierRaw.includes('@'))) {

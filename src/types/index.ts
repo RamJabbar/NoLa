@@ -362,7 +362,7 @@ export interface CustomDictionaryEntry {
 // Authentication & Session Types
 // ============================================================================
 
-export type UserRole = 'teacher' | 'student';
+export type UserRole = 'teacher' | 'student' | 'admin' | 'superadmin';
 
 export interface TeacherSessionUser {
   role: 'teacher';
@@ -388,7 +388,15 @@ export interface StudentSessionUser {
   isGuru?: false;
 }
 
-export type SessionUser = TeacherSessionUser | StudentSessionUser;
+export interface AdminSessionUser {
+  role: 'admin' | 'superadmin';
+  id: string;
+  name: string;
+  email: string;
+  isSuperAdmin: boolean;
+}
+
+export type SessionUser = TeacherSessionUser | StudentSessionUser | AdminSessionUser;
 
 // ============================================================================
 // Live Classroom & Socket.IO Event Contract

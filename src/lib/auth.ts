@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextResponse } from 'next/server';
 import type {
+  AdminSessionUser,
   SessionUser,
   StudentSessionUser,
   TeacherSessionUser,
@@ -67,6 +68,15 @@ export function hashSecret(plain: string): string {
 
 export const hashPassword = hashSecret;
 export const hashPin = hashSecret;
+
+/**
+ * Fast CSPRNG-salted PBKDF2-SHA256 hash (~2ms per account) for massive JS sandbox batches.
+ */
+export function hashPasswordBatch(plain: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.pbkdf2Sync(plain, salt, 10_000, 32, 'sha256');
+  return `pbkdf2_sha256$10000$${salt}$${derived.toString('hex')}`;
+}
 
 /**
  * Verifies a plaintext secret against a stored scrypt or PBKDF2-SHA256 hash in constant time.
@@ -247,7 +257,12 @@ export function verifyJwtClaims(token: string | null | undefined): JwtClaims | n
       return null;
     }
     const user = parsed.user;
-    if (user.role !== 'teacher' && user.role !== 'student') {
+    if (
+      user.role !== 'teacher' &&
+      user.role !== 'student' &&
+      user.role !== 'admin' &&
+      user.role !== 'superadmin'
+    ) {
       return null;
     }
     return parsed;
@@ -480,22 +495,47 @@ export async function getStudentSession(
 }
 
 /**
- * Returns mutually exclusive `{ teacher, student }` based on the single active JWT.
- * Both will NEVER be non-null at the same time in one request/browser.
+ * Reads and verifies the current session if active account is Admin or Superadmin.
+ */
+export async function getAdminSession(
+  request?: Request
+): Promise<AdminSessionUser | null> {
+  const token = await readActiveJwt(request);
+  const user = verifySessionToken(token);
+  return user?.role === 'admin' || user?.role === 'superadmin' ? user : null;
+}
+
+/**
+ * Reads and verifies the current session ONLY if active account is Superadmin.
+ */
+export async function getSuperadminSession(
+  request?: Request
+): Promise<AdminSessionUser | null> {
+  const admin = await getAdminSession(request);
+  return admin?.role === 'superadmin' ? admin : null;
+}
+
+/**
+ * Returns mutually exclusive `{ teacher, student, admin }` based on the single active JWT.
+ * Only ONE role will EVER be non-null at a time in one browser session.
  */
 export async function getBothSessions(request?: Request): Promise<{
   teacher: TeacherSessionUser | null;
   student: StudentSessionUser | null;
+  admin: AdminSessionUser | null;
 }> {
   const token = await readActiveJwt(request);
   const user = verifySessionToken(token);
   if (user?.role === 'teacher') {
-    return { teacher: user, student: null };
+    return { teacher: user, student: null, admin: null };
   }
   if (user?.role === 'student') {
-    return { teacher: null, student: user };
+    return { teacher: null, student: user, admin: null };
   }
-  return { teacher: null, student: null };
+  if (user?.role === 'admin' || user?.role === 'superadmin') {
+    return { teacher: null, student: null, admin: user };
+  }
+  return { teacher: null, student: null, admin: null };
 }
 
 /**

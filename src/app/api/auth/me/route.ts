@@ -4,18 +4,21 @@ import { getDb } from '@/lib/db';
 import { getStudentPointsAndLevel } from '@/app/api/_lib/helpers';
 import {
   findLatestStudentEnrollment,
+  toAdminSessionUser,
   toStudentSessionUser,
   toTeacherSessionUser,
+  type AdminUserDbRow,
   type StudentAccountDbRow,
   type TeacherDbRow,
 } from '@/app/api/_lib/auth-service';
-import type { StudentSessionUser, TeacherSessionUser } from '@/types';
+import type { AdminSessionUser, StudentSessionUser, TeacherSessionUser } from '@/types';
 
 export async function GET(request: Request): Promise<NextResponse> {
   const claims = await getActiveJwtClaims(request);
   const db = getDb();
 
   let teacher: TeacherSessionUser | null = null;
+  let admin: AdminSessionUser | null = null;
   let student:
     | (StudentSessionUser & {
         className: string;
@@ -29,7 +32,16 @@ export async function GET(request: Request): Promise<NextResponse> {
       })
     | null = null;
 
-  if (claims?.user.role === 'teacher') {
+  if (claims?.user.role === 'admin' || claims?.user.role === 'superadmin') {
+    const row = db
+      .prepare('SELECT id, name, email, role FROM admin_users WHERE id = ?')
+      .get(claims.user.id) as
+      | Pick<AdminUserDbRow, 'id' | 'name' | 'email' | 'role'>
+      | undefined;
+    if (row) {
+      admin = toAdminSessionUser(row);
+    }
+  } else if (claims?.user.role === 'teacher') {
     const row = db
       .prepare('SELECT id, name, email, mapel, preferred_language FROM teachers WHERE id = ?')
       .get(claims.user.id) as
@@ -122,8 +134,11 @@ export async function GET(request: Request): Promise<NextResponse> {
     {
       teacher,
       student,
+      admin,
       isGuru: Boolean(teacher),
-      role: teacher ? 'teacher' : student ? 'student' : null,
+      isAdmin: Boolean(admin),
+      isSuperAdmin: Boolean(admin?.isSuperAdmin),
+      role: admin ? admin.role : teacher ? 'teacher' : student ? 'student' : null,
       expiresAt: claims ? new Date(claims.exp * 1000).toISOString() : null,
     },
     { status: 200 }

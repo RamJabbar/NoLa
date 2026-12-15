@@ -57,7 +57,7 @@ export const de: Messages = {
     privacy: 'Datenschutz',
     credits: 'Quellen & Lizenzen',
     logout: 'Abmelden',
-    login: 'Lehrer-Login',
+    login: 'Anmelden',
     joinClass: 'Klasse beitreten',
     languageSwitcher: 'Sprache wechseln',
   },

@@ -57,7 +57,7 @@ export const id: Messages = {
     privacy: 'Kebijakan Privasi',
     credits: 'Kredit & Lisensi',
     logout: 'Keluar',
-    login: 'Masuk Guru',
+    login: 'Masuk',
     joinClass: 'Gabung Kelas',
     languageSwitcher: 'Ganti Bahasa',
   },
