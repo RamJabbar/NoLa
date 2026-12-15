@@ -407,8 +407,8 @@ export function SpeakingPracticeWidget({
             {t('speaking.targetSentenceLabel')}
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--nola-surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--nola-ink-secondary)]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[var(--nola-primary)]" aria-hidden="true" />
+        <span className="inline-flex items-start gap-1.5 rounded-2xl bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--nola-ink-secondary)] sm:items-center sm:rounded-full">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)] sm:mt-0" aria-hidden="true" />
           <span>{t('speaking.privacyReminder')}</span>
         </span>
       </div>
@@ -572,14 +572,14 @@ export function SpeakingPracticeWidget({
           >
             {t('speaking.fallbackTextLabel')}
           </label>
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-            <input
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+            <textarea
               id={fallbackInputId}
-              type="text"
+              rows={2}
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   e.stopPropagation();
                   handleManualSubmit();
@@ -587,12 +587,12 @@ export function SpeakingPracticeWidget({
               }}
               placeholder={t('speaking.fallbackTextPlaceholder')}
               lang={language}
-              className="touch-target flex-1 rounded-full border-2 border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-4 py-2 text-sm text-[var(--nola-ink)]"
+              className="flex-1 resize-none rounded-2xl border-2 border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2 text-sm leading-snug text-[var(--nola-ink)] focus:border-[#165DFC] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleManualSubmit}
-              className="nola-btn-primary"
+              className="nola-btn-primary shrink-0"
             >
               {t('speaking.fallbackTextSubmit')}
             </button>

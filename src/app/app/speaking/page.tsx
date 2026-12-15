@@ -294,16 +294,16 @@ export default function SpeakingPracticePage() {
 
       {/* Language Tabs + Difficulty & Source Filters */}
       <div className="nola-card mb-6 space-y-3.5 p-4 sm:p-5">
-        {/* Language Tabs with Sliding Navy Pill */}
+        {/* Language Tabs with Single-Row Sliding Navy Pill (zero multi-row wrap bug on mobile) */}
         <div
           ref={langTabsRef}
           role="tablist"
           aria-label={t('speaking.filterByLanguage')}
-          className="relative inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+          className="relative grid w-full grid-cols-3 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 sm:inline-flex sm:w-auto sm:rounded-full"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#0B1A33] shadow-xs sm:rounded-full"
             style={{
               width: langTabPill.width,
               transform: `translate3d(${langTabPill.left}px, 0, 0)`,
@@ -313,6 +313,8 @@ export default function SpeakingPracticePage() {
           />
           {LANG_TABS.map((tab) => {
             const active = practiceLang === tab.code;
+            const shortMobileLabel =
+              tab.code === 'id' ? 'Indo' : tab.code === 'en' ? 'English' : 'Deutsch';
             return (
               <button
                 key={tab.code}
@@ -324,7 +326,7 @@ export default function SpeakingPracticePage() {
                   setPracticeLang(tab.code);
                   setSourceFilter('all');
                 }}
-                className={`relative z-10 inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+                className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm ${
                   active
                     ? langTabPill.ready
                       ? 'text-white'
@@ -333,7 +335,7 @@ export default function SpeakingPracticePage() {
                 }`}
               >
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold sm:px-2 sm:text-[11px] ${
                     active
                       ? 'bg-[#FF6B1A] text-white'
                       : 'bg-white text-[#0B1A33] shadow-2xs'
@@ -341,7 +343,8 @@ export default function SpeakingPracticePage() {
                 >
                   {tab.badge}
                 </span>
-                <span>{t(tab.labelKey)}</span>
+                <span className="sm:hidden">{shortMobileLabel}</span>
+                <span className="hidden sm:inline">{t(tab.labelKey)}</span>
               </button>
             );
           })}
@@ -353,7 +356,7 @@ export default function SpeakingPracticePage() {
             <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[var(--nola-ink-muted)]">
               {t('speaking.filterByDifficulty')}:
             </span>
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 sm:rounded-full">
               {(
                 [
                   { value: 'all', label: t('common.all') },
@@ -378,7 +381,7 @@ export default function SpeakingPracticePage() {
             </div>
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 sm:rounded-full">
             {(
               [
                 { value: 'all', label: t('common.all') },
