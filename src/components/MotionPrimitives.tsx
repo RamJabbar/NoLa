@@ -24,6 +24,14 @@ export function PageTransition({
   className?: string;
 }) {
   const pathname = usePathname();
+  const isFullscreenWorkspace =
+    Boolean(pathname?.startsWith('/app/class/')) ||
+    Boolean(pathname?.startsWith('/app/teacher/class/'));
+
+  if (isFullscreenWorkspace) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <div key={pathname} className={`nola-page-enter ${className}`}>
       {children}

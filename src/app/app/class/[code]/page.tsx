@@ -586,7 +586,7 @@ export default function StudentLiveClassPage() {
           aria-label={messages.whiteboard.title}
           className={
             isBoardFullscreen
-              ? 'fixed inset-0 z-40 flex flex-col gap-2.5 bg-[#FBF6EE] p-2.5 sm:p-4'
+              ? 'fixed inset-0 z-40 flex h-dvh w-screen flex-col gap-2.5 bg-[#FBF6EE] p-2.5 sm:p-4'
               : 'space-y-2'
           }
         >
