@@ -127,12 +127,14 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
         credentials: 'same-origin',
         body: JSON.stringify({ role }),
       });
-      setAuth((prev) => ({
-        teacher: role === 'teacher' || role === 'all' ? null : prev.teacher,
-        student: role === 'student' || role === 'all' ? null : prev.student,
-      }));
+      try {
+        window.sessionStorage.removeItem('nola_jwt');
+      } catch {
+        // Ignore storage restrictions
+      }
+      setAuth({ teacher: null, student: null });
       notifyAuthChanged();
-      if (pathname?.startsWith('/app/teacher') && (role === 'teacher' || role === 'all')) {
+      if (pathname?.startsWith('/app/teacher') || pathname?.startsWith('/app/class') || pathname?.startsWith('/app/student')) {
         router.push('/app');
       }
     } catch {
@@ -318,29 +320,42 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               })}
             </div>
 
-            {/* Signed-in Teacher / Student Badge OR Login CTA (Desktop) */}
-            {auth.teacher || auth.student ? (
+            {/* Signed-in Single Account Badge OR Login CTA (Desktop) */}
+            {auth.teacher ? (
               <div className="hidden items-center gap-1.5 sm:flex">
-                {auth.teacher && (
-                  <Link
-                    href="/app/teacher"
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3 py-1 text-xs font-bold text-[#B94100] transition-colors hover:bg-[#FF6B1A] hover:text-white"
-                    title={`${messages.roles.teacher}: ${auth.teacher.name}`}
-                  >
-                    <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-24 xl:max-w-32 truncate">{auth.teacher.name}</span>
-                  </Link>
-                )}
-                {auth.student && (
-                  <Link
-                    href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC] transition-colors hover:bg-[#165DFC] hover:text-white"
-                    title={`${messages.roles.student}: ${auth.student.nickname} (${auth.student.classCode})`}
-                  >
-                    <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-20 xl:max-w-28 truncate">{auth.student.nickname}</span>
-                  </Link>
-                )}
+                <Link
+                  href="/app/teacher"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3 py-1 text-xs font-bold text-[#B94100] transition-colors hover:bg-[#FF6B1A] hover:text-white"
+                  title={`${messages.roles.teacher}: ${auth.teacher.name}`}
+                >
+                  <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="max-w-28 xl:max-w-36 truncate">{auth.teacher.name}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout('all')}
+                  disabled={loggingOut}
+                  aria-label={messages.nav.logout}
+                  title={messages.nav.logout}
+                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-white px-2 text-xs font-semibold text-[#4A5568] transition-colors hover:border-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : auth.student ? (
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <Link
+                  href={
+                    auth.student.classCode
+                      ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
+                      : '/app/join'
+                  }
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC] transition-colors hover:bg-[#165DFC] hover:text-white"
+                  title={`${messages.roles.student}: ${auth.student.nickname}`}
+                >
+                  <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="max-w-28 xl:max-w-36 truncate">{auth.student.nickname}</span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => void handleLogout('all')}
@@ -457,11 +472,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               </div>
             </div>
 
-            {/* Mobile Signed-in Badges & Logout */}
+            {/* Mobile Signed-in Single Account Badge & Logout */}
             {(auth.teacher || auth.student) && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--nola-border)] pt-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  {auth.teacher && (
+                  {auth.teacher ? (
                     <Link
                       href="/app/teacher"
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]"
@@ -471,10 +486,13 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                         {messages.roles.teacher}: {auth.teacher.name}
                       </span>
                     </Link>
-                  )}
-                  {auth.student && (
+                  ) : auth.student ? (
                     <Link
-                      href={`/app/class/${encodeURIComponent(auth.student.classCode)}`}
+                      href={
+                        auth.student.classCode
+                          ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
+                          : '/app/join'
+                      }
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-accent-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-ink)]"
                     >
                       <User className="h-3.5 w-3.5 text-[var(--nola-accent)]" aria-hidden="true" />
@@ -482,7 +500,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                         {messages.roles.student}: {auth.student.nickname}
                       </span>
                     </Link>
-                  )}
+                  ) : null}
                 </div>
                 <button
                   type="button"

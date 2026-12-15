@@ -1,71 +1,268 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
+  CheckCircle2,
   Eye,
   EyeOff,
   GraduationCap,
+  KeyRound,
   Loader2,
   LogIn,
   Play,
   QrCode,
+  User,
   UserPlus,
 } from 'lucide-react';
-import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
 import { useSlidingIndicator } from '@/components/MotionPrimitives';
-import type { LanguageCode } from '@/types';
+import type { MapelCode } from '@/types';
 
-type AuthTab = 'login' | 'register';
+type AuthTab = 'login' | 'register' | 'reset';
+type RoleMode = 'teacher' | 'student';
 
-export default function TeacherLoginPage() {
+const MAPEL_OPTIONS: Array<{ code: MapelCode; label: string }> = [
+  { code: 'ID', label: 'ID — Bahasa Indonesia' },
+  { code: 'EN', label: 'EN — English' },
+  { code: 'DE', label: 'DE — Deutsch' },
+];
+
+function UnifiedAuthContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { lang, setLang, messages } = useI18n();
 
-  const [tab, setTab] = useState<AuthTab>('login');
-  const [name, setName] = useState('');
+  const initialRole: RoleMode =
+    searchParams.get('role') === 'student' ? 'student' : 'teacher';
+  const initialTab: AuthTab =
+    searchParams.get('tab') === 'register'
+      ? 'register'
+      : searchParams.get('tab') === 'reset'
+        ? 'reset'
+        : 'login';
+
+  const [roleMode, setRoleMode] = useState<RoleMode>(initialRole);
+  const [tab, setTab] = useState<AuthTab>(initialTab);
+
+  // Shared fields
+  const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [preferredLanguage, setPreferredLanguage] = useState<LanguageCode>(lang);
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Teacher-specific field
+  const defaultMapel: MapelCode =
+    lang === 'en' ? 'EN' : lang === 'id' ? 'ID' : 'DE';
+  const [mapel, setMapel] = useState<MapelCode>(defaultMapel);
+
+  // Student-specific fields
+  const [kelas, setKelas] = useState('');
+  const [nis, setNis] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+
+  // Reset password state
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetStep, setResetStep] = useState<'request' | 'confirm'>('request');
+  const [resetSuccess, setResetSuccess] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const roleTrackRef = useRef<HTMLDivElement | null>(null);
   const tabTrackRef = useRef<HTMLDivElement | null>(null);
-  const tabPill = useSlidingIndicator(tabTrackRef, tab, [lang]);
+  const rolePill = useSlidingIndicator(roleTrackRef, roleMode, [lang]);
+  const tabPill = useSlidingIndicator(tabTrackRef, tab === 'reset' ? 'login' : tab, [lang, roleMode]);
+
+  useEffect(() => {
+    const qRole = searchParams.get('role');
+    const qTab = searchParams.get('tab');
+    if (qRole === 'student' || qRole === 'teacher') {
+      setRoleMode(qRole);
+    }
+    if (qTab === 'register' || qTab === 'login' || qTab === 'reset') {
+      setTab(qTab);
+    }
+  }, [searchParams]);
+
+  const isGuru = roleMode === 'teacher';
+
+  const copy = {
+    id: {
+      studentRole: 'Siswa',
+      teacherRole: 'Guru',
+      singleSessionNote: 'Satu akun aktif per sesi browser untuk keamanan & kejelasan peran.',
+      nisLabel: 'NIS (Nomor Induk Siswa)',
+      nisPlaceholder: 'Contoh: 20260012',
+      kelasLabel: 'Kelas / Kode Kelas',
+      kelasPlaceholder: 'Contoh: 10A atau NOLA26',
+      emailOptionalLabel: 'Email (Opsional — untuk reset password)',
+      emailOptionalPlaceholder: 'nama@sekolah.sch.id (boleh dikosongkan)',
+      mapelLabel: 'Mata Pelajaran (Mapel)',
+      passwordMinHint: 'Minimal 8 karakter',
+      studentIdentifierLabel: 'NIS atau Email',
+      studentIdentifierPlaceholder: 'Contoh: 20260001 atau email',
+      studentTitleLogin: 'Masuk Akun Siswa',
+      studentTitleRegister: 'Daftar Akun Siswa',
+      forgotPw: 'Lupa password?',
+      resetTitle: 'Reset Password (via Email)',
+      resetRequestBtn: 'Buat Token Reset',
+      resetTokenLabel: 'Token Reset (otomatis terisi untuk akun lokal)',
+      resetNewPwLabel: 'Password Baru (min. 8 karakter)',
+      resetConfirmBtn: 'Simpan Password Baru',
+      backToLogin: 'Kembali ke halaman Masuk',
+      demoStudentBtn: 'Masuk Cepat Siswa Demo (Raka · NIS 20260001)',
+    },
+    en: {
+      studentRole: 'Student',
+      teacherRole: 'Teacher',
+      singleSessionNote: 'Strict single-account session per browser for clear role separation.',
+      nisLabel: 'Student ID (NIS)',
+      nisPlaceholder: 'e.g., 20260012',
+      kelasLabel: 'Class / Class Code',
+      kelasPlaceholder: 'e.g., 10A or NOLA26',
+      emailOptionalLabel: 'Email (Optional — for password reset)',
+      emailOptionalPlaceholder: 'name@school.edu (optional)',
+      mapelLabel: 'Subject (Mapel)',
+      passwordMinHint: 'Minimum 8 characters',
+      studentIdentifierLabel: 'Student ID (NIS) or Email',
+      studentIdentifierPlaceholder: 'e.g., 20260001 or email',
+      studentTitleLogin: 'Student Sign In',
+      studentTitleRegister: 'Student Registration',
+      forgotPw: 'Forgot password?',
+      resetTitle: 'Reset Password (via Email)',
+      resetRequestBtn: 'Generate Reset Token',
+      resetTokenLabel: 'Reset Token',
+      resetNewPwLabel: 'New Password (min. 8 chars)',
+      resetConfirmBtn: 'Update Password',
+      backToLogin: 'Back to Sign In',
+      demoStudentBtn: 'Quick Demo Student Login (Raka · NIS 20260001)',
+    },
+    de: {
+      studentRole: 'Schüler',
+      teacherRole: 'Lehrkraft',
+      singleSessionNote: 'Strikte Ein-Konto-Sitzung pro Browser für klare Rollentrennung.',
+      nisLabel: 'Schüler-ID (NIS)',
+      nisPlaceholder: 'z. B. 20260012',
+      kelasLabel: 'Klasse / Klassencode',
+      kelasPlaceholder: 'z. B. 10A oder NOLA26',
+      emailOptionalLabel: 'E-Mail (Optional — für Passwort-Reset)',
+      emailOptionalPlaceholder: 'name@schule.de (optional)',
+      mapelLabel: 'Unterrichtsfach (Mapel)',
+      passwordMinHint: 'Mindestens 8 Zeichen',
+      studentIdentifierLabel: 'NIS oder E-Mail',
+      studentIdentifierPlaceholder: 'z. B. 20260001 oder E-Mail',
+      studentTitleLogin: 'Schüler-Anmeldung',
+      studentTitleRegister: 'Schüler-Registrierung',
+      forgotPw: 'Passwort vergessen?',
+      resetTitle: 'Passwort zurücksetzen (E-Mail)',
+      resetRequestBtn: 'Reset-Token erstellen',
+      resetTokenLabel: 'Reset-Token',
+      resetNewPwLabel: 'Neues Passwort (mind. 8 Zeichen)',
+      resetConfirmBtn: 'Passwort speichern',
+      backToLogin: 'Zurück zur Anmeldung',
+      demoStudentBtn: 'Demo-Schüler Schnell-Login (Raka · NIS 20260001)',
+    },
+  }[lang];
+
+  const persistJwt = (token?: string) => {
+    if (!token) return;
+    try {
+      window.sessionStorage.setItem('nola_jwt', token);
+    } catch {
+      // Ignore storage access limitations
+    }
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setResetSuccess(null);
+
+    if (tab === 'register' && password.length < 8) {
+      setError(copy.passwordMinHint);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const endpoint =
-        tab === 'login' ? '/api/auth/teacher/login' : '/api/auth/teacher/register';
-      const payload =
-        tab === 'login'
-          ? { email: email.trim(), password }
-          : {
-              name: name.trim(),
+      if (tab === 'register') {
+        const payload = isGuru
+          ? {
+              isGuru: true,
+              nama: nama.trim(),
               email: email.trim(),
+              mapel,
               password,
-              preferredLanguage,
+            }
+          : {
+              isGuru: false,
+              nama: nama.trim(),
+              kelas: kelas.trim(),
+              nis: nis.trim(),
+              email: email.trim() || undefined,
+              pw: password,
             };
 
-      const res = await fetch(endpoint, {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          token?: string;
+          isGuru?: boolean;
+          teacher?: { preferredLanguage?: 'id' | 'en' | 'de' };
+          student?: { classCode?: string };
+        };
+
+        if (!res.ok) {
+          setError(data.error ?? messages.common.error);
+          return;
+        }
+
+        persistJwt(data.token);
+        if (data.teacher?.preferredLanguage) {
+          setLang(data.teacher.preferredLanguage);
+        }
+        notifyAuthChanged();
+
+        if (isGuru) {
+          router.push('/app/teacher');
+        } else if (data.student?.classCode) {
+          router.push(`/app/class/${encodeURIComponent(data.student.classCode)}`);
+        } else {
+          router.push('/app/join');
+        }
+        return;
+      }
+
+      // Login branch
+      const loginPayload = isGuru
+        ? { isGuru: true, email: email.trim(), password }
+        : { isGuru: false, identifier: loginIdentifier.trim(), pw: password };
+
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(loginPayload),
       });
 
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
-        teacher?: { preferredLanguage?: LanguageCode };
+        token?: string;
+        teacher?: { preferredLanguage?: 'id' | 'en' | 'de' };
+        redirectTo?: string;
       };
 
       if (!res.ok) {
@@ -73,12 +270,12 @@ export default function TeacherLoginPage() {
         return;
       }
 
+      persistJwt(data.token);
       if (data.teacher?.preferredLanguage) {
         setLang(data.teacher.preferredLanguage);
       }
-
       notifyAuthChanged();
-      router.push('/app/teacher');
+      router.push(data.redirectTo ?? (isGuru ? '/app/teacher' : '/app/join'));
     } catch {
       setError(messages.common.error);
     } finally {
@@ -86,7 +283,66 @@ export default function TeacherLoginPage() {
     }
   };
 
-  const handleDemoLogin = async () => {
+  const handleResetSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setResetSuccess(null);
+    setSubmitting(true);
+
+    try {
+      if (resetStep === 'request') {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'request', email: resetEmail.trim() }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          resetToken?: string;
+        };
+        if (!res.ok) {
+          setError(data.error ?? messages.common.error);
+          return;
+        }
+        if (data.resetToken) {
+          setResetToken(data.resetToken);
+        }
+        setResetStep('confirm');
+        return;
+      }
+
+      if (resetNewPassword.length < 8) {
+        setError(copy.passwordMinHint);
+        return;
+      }
+
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'confirm',
+          email: resetEmail.trim(),
+          token: resetToken.trim(),
+          password: resetNewPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? messages.common.error);
+        return;
+      }
+      setResetSuccess('Password berhasil diperbarui. Silakan login kembali.');
+      setResetStep('request');
+      setResetNewPassword('');
+      setTab('login');
+    } catch {
+      setError(messages.common.error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDemoTeacherLogin = async () => {
     setError(null);
     setDemoLoading(true);
     try {
@@ -94,11 +350,15 @@ export default function TeacherLoginPage() {
         method: 'POST',
         credentials: 'same-origin',
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        token?: string;
+      };
       if (!res.ok) {
         setError(data.error ?? messages.common.error);
         return;
       }
+      persistJwt(data.token);
       notifyAuthChanged();
       router.push('/app/teacher');
     } catch {
@@ -108,260 +368,576 @@ export default function TeacherLoginPage() {
     }
   };
 
+  const handleDemoStudentLogin = async () => {
+    setError(null);
+    setDemoLoading(true);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          isGuru: false,
+          nis: '20260001',
+          pw: 'siswa2026',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        token?: string;
+        redirectTo?: string;
+      };
+      if (!res.ok) {
+        setError(data.error ?? messages.common.error);
+        return;
+      }
+      persistJwt(data.token);
+      notifyAuthChanged();
+      router.push(data.redirectTo ?? '/app/class/NOLA26');
+    } catch {
+      setError(messages.common.error);
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const headingTitle =
+    tab === 'reset'
+      ? copy.resetTitle
+      : isGuru
+        ? tab === 'login'
+          ? messages.auth.teacherLoginTitle
+          : messages.auth.teacherRegisterTitle
+        : tab === 'login'
+          ? copy.studentTitleLogin
+          : copy.studentTitleRegister;
+
   return (
     <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
       {/* Header */}
       <div className="mb-6 text-center">
-        <div className="nola-float mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] bg-[var(--nola-primary)] text-white shadow-[0_4px_0_#0B1A33]">
-          <GraduationCap className="h-7 w-7" aria-hidden="true" />
+        <div
+          className={`nola-float mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] text-white shadow-[0_4px_0_#0B1A33] ${
+            isGuru ? 'bg-[var(--nola-primary)]' : 'bg-[#165DFC]'
+          }`}
+        >
+          {isGuru ? (
+            <GraduationCap className="h-7 w-7" aria-hidden="true" />
+          ) : (
+            <User className="h-7 w-7" aria-hidden="true" />
+          )}
         </div>
         <h1 className="mt-4 font-sans text-3xl font-extrabold tracking-tight text-[var(--nola-ink)]">
-          {tab === 'login'
-            ? messages.auth.teacherLoginTitle
-            : messages.auth.teacherRegisterTitle}
+          {headingTitle}
         </h1>
-        <p className="mt-1 text-sm text-[var(--nola-ink-secondary)]">
-          {messages.common.appName} — {messages.common.appTagline}
+        <p className="mt-1 text-xs font-medium text-[var(--nola-ink-secondary)]">
+          {copy.singleSessionNote}
         </p>
       </div>
 
-      {/* Prominent 1-Click Demo Teacher Card */}
-      <div className="nola-card mb-6 p-4">
-        <button
-          type="button"
-          onClick={() => void handleDemoLogin()}
-          disabled={demoLoading || submitting}
-          className="nola-btn-primary w-full"
-        >
-          {demoLoading ? (
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Play className="h-4 w-4" aria-hidden="true" />
-          )}
-          <span>{messages.auth.demoLoginButton} (guru@nola.edu)</span>
-        </button>
-        <p className="mt-2.5 text-center text-xs font-medium text-[var(--nola-ink-secondary)]">
-          {messages.auth.demoTeacherHint}
-        </p>
-      </div>
-
-      {/* Login / Register Tabs Card */}
-      <div className="nola-card overflow-hidden">
-        <div className="border-b border-[#E7DFD3] bg-[#FBF6EE]/70 p-2">
+      {/* Role Switcher Pill: Siswa (isGuru=false) vs Guru (isGuru=true) */}
+      {tab !== 'reset' && (
+        <div className="mb-4 rounded-2xl border border-[#EBE3D9] bg-white p-1.5 shadow-xs">
           <div
-            ref={tabTrackRef}
-            role="tablist"
-            aria-label={messages.auth.teacherLoginTitle}
-            className="relative grid grid-cols-2 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+            ref={roleTrackRef}
+            role="group"
+            aria-label="Pilih peran akun"
+            className="relative grid grid-cols-2 rounded-xl bg-[#F7F1E6] p-1"
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+              className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-[#0B1A33] shadow-xs"
               style={{
-                width: tabPill.width,
-                transform: `translate3d(${tabPill.left}px, 0, 0)`,
-                opacity: tabPill.ready ? 1 : 0,
-                transition: tabPill.transition,
+                width: rolePill.width,
+                transform: `translate3d(${rolePill.left}px, 0, 0)`,
+                opacity: rolePill.ready ? 1 : 0,
+                transition: rolePill.transition,
               }}
             />
             <button
               type="button"
-              role="tab"
-              id="tab-login"
-              data-slide-key="login"
-              aria-selected={tab === 'login'}
-              aria-controls="panel-auth-form"
+              data-slide-key="student"
               onClick={() => {
-                setTab('login');
+                setRoleMode('student');
                 setError(null);
               }}
-              className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
-                tab === 'login'
-                  ? tabPill.ready
+              className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-bold transition-colors ${
+                roleMode === 'student'
+                  ? rolePill.ready
                     ? 'text-white'
                     : 'bg-[#0B1A33] text-white'
                   : 'text-[#4A5568] hover:text-[#0B1A33]'
               }`}
             >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>{messages.auth.loginButton}</span>
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.studentRole}</span>
             </button>
-
             <button
               type="button"
-              role="tab"
-              id="tab-register"
-              data-slide-key="register"
-              aria-selected={tab === 'register'}
-              aria-controls="panel-auth-form"
+              data-slide-key="teacher"
               onClick={() => {
-                setTab('register');
+                setRoleMode('teacher');
                 setError(null);
               }}
-              className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
-                tab === 'register'
-                  ? tabPill.ready
+              className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-bold transition-colors ${
+                roleMode === 'teacher'
+                  ? rolePill.ready
                     ? 'text-white'
                     : 'bg-[#0B1A33] text-white'
                   : 'text-[#4A5568] hover:text-[#0B1A33]'
               }`}
             >
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              <span>{messages.auth.registerButton}</span>
+              <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.teacherRole}</span>
             </button>
           </div>
         </div>
+      )}
 
-        <form
-          id="panel-auth-form"
-          role="tabpanel"
-          aria-labelledby={tab === 'login' ? 'tab-login' : 'tab-register'}
-          onSubmit={(e) => void handleSubmit(e)}
-          className="space-y-4 p-6"
-        >
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-[var(--nola-danger)]/35 bg-[var(--nola-danger-soft)] p-3 text-sm font-semibold text-[var(--nola-danger)]"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {tab === 'register' && (
-            <div>
-              <label
-                htmlFor="teacher-name"
-                className="block text-sm font-bold text-[var(--nola-ink)]"
+      {/* 1-Click Demo Quick Access Card matching selected role */}
+      {tab !== 'reset' && (
+        <div className="nola-card mb-5 p-4">
+          {isGuru ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleDemoTeacherLogin()}
+                disabled={demoLoading || submitting}
+                className="nola-btn-primary w-full"
               >
-                {messages.auth.nameLabel}
-              </label>
-              <input
-                id="teacher-name"
-                name="name"
-                type="text"
-                required
-                minLength={2}
-                maxLength={80}
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={messages.auth.namePlaceholder}
-                className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
-              />
-            </div>
+                {demoLoading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{messages.auth.demoLoginButton} (guru@nola.edu)</span>
+              </button>
+              <p className="mt-2 text-center text-xs font-medium text-[var(--nola-ink-secondary)]">
+                {messages.auth.demoTeacherHint}
+              </p>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleDemoStudentLogin()}
+              disabled={demoLoading || submitting}
+              className="nola-btn-secondary w-full border-[#165DFC]/35 bg-[#EEF4FF] text-[#165DFC] hover:bg-[#165DFC] hover:text-white"
+            >
+              {demoLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Play className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{copy.demoStudentBtn}</span>
+            </button>
           )}
+        </div>
+      )}
 
-          <div>
-            <label
-              htmlFor="teacher-email"
-              className="block text-sm font-bold text-[var(--nola-ink)]"
+      {/* Main Card */}
+      <div className="nola-card overflow-hidden">
+        {tab !== 'reset' && (
+          <div className="border-b border-[#E7DFD3] bg-[#FBF6EE]/70 p-2">
+            <div
+              ref={tabTrackRef}
+              role="tablist"
+              aria-label={headingTitle}
+              className="relative grid grid-cols-2 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
             >
-              {messages.auth.emailLabel}
-            </label>
-            <input
-              id="teacher-email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={messages.auth.emailPlaceholder}
-              className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="teacher-password"
-              className="block text-sm font-bold text-[var(--nola-ink)]"
-            >
-              {messages.auth.passwordLabel}
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="teacher-password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={tab === 'register' ? 6 : 1}
-                maxLength={128}
-                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={messages.auth.passwordPlaceholder}
-                className="block w-full rounded-xl border-2 border-[#E7DFD3] bg-[#FBF6EE]/60 py-2.5 pr-11 pl-3.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+                style={{
+                  width: tabPill.width,
+                  transform: `translate3d(${tabPill.left}px, 0, 0)`,
+                  opacity: tabPill.ready ? 1 : 0,
+                  transition: tabPill.transition,
+                }}
               />
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? messages.common.close : 'Show password'}
-                className="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+                role="tab"
+                data-slide-key="login"
+                aria-selected={tab === 'login'}
+                onClick={() => {
+                  setTab('login');
+                  setError(null);
+                }}
+                className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
+                  tab === 'login'
+                    ? tabPill.ready
+                      ? 'text-white'
+                      : 'bg-[#0B1A33] text-white'
+                    : 'text-[#4A5568] hover:text-[#0B1A33]'
+                }`}
               >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                )}
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>{messages.auth.loginButton}</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                data-slide-key="register"
+                aria-selected={tab === 'register'}
+                onClick={() => {
+                  setTab('register');
+                  setError(null);
+                }}
+                className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
+                  tab === 'register'
+                    ? tabPill.ready
+                      ? 'text-white'
+                      : 'bg-[#0B1A33] text-white'
+                    : 'text-[#4A5568] hover:text-[#0B1A33]'
+                }`}
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                <span>{messages.auth.registerButton}</span>
               </button>
             </div>
           </div>
+        )}
 
-          {tab === 'register' && (
+        {tab === 'reset' ? (
+          <form onSubmit={(e) => void handleResetSubmit(e)} className="space-y-4 p-6">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-[var(--nola-danger)]/35 bg-[var(--nola-danger-soft)] p-3 text-sm font-semibold text-[var(--nola-danger)]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
             <div>
-              <label
-                htmlFor="teacher-language"
-                className="block text-sm font-bold text-[var(--nola-ink)]"
-              >
-                {messages.auth.preferredLanguageLabel}
+              <label htmlFor="reset-email" className="block text-sm font-bold text-[var(--nola-ink)]">
+                {messages.auth.emailLabel}
               </label>
-              <select
-                id="teacher-language"
-                name="preferredLanguage"
-                value={preferredLanguage}
-                onChange={(e) => setPreferredLanguage(e.target.value as LanguageCode)}
+              <input
+                id="reset-email"
+                type="email"
+                required
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder={messages.auth.emailPlaceholder}
                 className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)]"
-              >
-                {SUPPORTED_LANGUAGES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.nativeLabel} ({item.label})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={submitting || demoLoading}
-            className="nola-btn-primary w-full"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            <span>
-              {tab === 'login' ? messages.auth.loginButton : messages.auth.registerButton}
-            </span>
-          </button>
+            {resetStep === 'confirm' && (
+              <>
+                <div>
+                  <label htmlFor="reset-token" className="block text-sm font-bold text-[var(--nola-ink)]">
+                    {copy.resetTokenLabel}
+                  </label>
+                  <input
+                    id="reset-token"
+                    type="text"
+                    required
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                    className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 font-mono text-xs text-[var(--nola-ink)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reset-new-pw" className="block text-sm font-bold text-[var(--nola-ink)]">
+                    {copy.resetNewPwLabel}
+                  </label>
+                  <input
+                    id="reset-new-pw"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)]"
+                  />
+                </div>
+              </>
+            )}
 
-          <div className="pt-1 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setTab(tab === 'login' ? 'register' : 'login');
-                setError(null);
-              }}
-              className="text-sm font-semibold text-[var(--nola-primary)] underline-offset-4 hover:underline"
-            >
-              {tab === 'login'
-                ? messages.auth.switchToRegister
-                : messages.auth.switchToLogin}
+            <button type="submit" disabled={submitting} className="nola-btn-primary w-full">
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{resetStep === 'request' ? copy.resetRequestBtn : copy.resetConfirmBtn}</span>
             </button>
-          </div>
-        </form>
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('login');
+                  setError(null);
+                }}
+                className="text-sm font-semibold text-[var(--nola-primary)] hover:underline"
+              >
+                {copy.backToLogin}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-6">
+            {resetSuccess && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{resetSuccess}</span>
+              </div>
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-[var(--nola-danger)]/35 bg-[var(--nola-danger-soft)] p-3 text-sm font-semibold text-[var(--nola-danger)]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* REGISTER FIELDS */}
+            {tab === 'register' && (
+              <>
+                <div>
+                  <label htmlFor="auth-nama" className="block text-sm font-bold text-[var(--nola-ink)]">
+                    {messages.auth.nameLabel}
+                  </label>
+                  <input
+                    id="auth-nama"
+                    name="nama"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    autoComplete="name"
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder={messages.auth.namePlaceholder}
+                    className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
+                  />
+                </div>
+
+                {!isGuru && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="student-kelas" className="block text-sm font-bold text-[var(--nola-ink)]">
+                          {copy.kelasLabel}
+                        </label>
+                        <input
+                          id="student-kelas"
+                          name="kelas"
+                          type="text"
+                          required
+                          minLength={1}
+                          maxLength={60}
+                          value={kelas}
+                          onChange={(e) => setKelas(e.target.value)}
+                          placeholder={copy.kelasPlaceholder}
+                          className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)]"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="student-nis" className="block text-sm font-bold text-[var(--nola-ink)]">
+                          {copy.nisLabel}
+                        </label>
+                        <input
+                          id="student-nis"
+                          name="nis"
+                          type="text"
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          value={nis}
+                          onChange={(e) => setNis(e.target.value.replace(/\s+/g, ''))}
+                          placeholder={copy.nisPlaceholder}
+                          className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 font-mono text-[var(--nola-ink)]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="student-email-opt" className="block text-sm font-bold text-[var(--nola-ink)]">
+                        {copy.emailOptionalLabel}
+                      </label>
+                      <input
+                        id="student-email-opt"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder={copy.emailOptionalPlaceholder}
+                        className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {isGuru && (
+                  <>
+                    <div>
+                      <label htmlFor="teacher-email" className="block text-sm font-bold text-[var(--nola-ink)]">
+                        {messages.auth.emailLabel}
+                      </label>
+                      <input
+                        id="teacher-email"
+                        name="email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder={messages.auth.emailPlaceholder}
+                        className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="teacher-mapel" className="block text-sm font-bold text-[var(--nola-ink)]">
+                        {copy.mapelLabel}
+                      </label>
+                      <select
+                        id="teacher-mapel"
+                        name="mapel"
+                        required
+                        value={mapel}
+                        onChange={(e) => setMapel(e.target.value as MapelCode)}
+                        className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 font-semibold text-[var(--nola-ink)]"
+                      >
+                        {MAPEL_OPTIONS.map((item) => (
+                          <option key={item.code} value={item.code}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* LOGIN IDENTIFIER FIELD */}
+            {tab === 'login' && (
+              <div>
+                <label
+                  htmlFor="login-identifier"
+                  className="block text-sm font-bold text-[var(--nola-ink)]"
+                >
+                  {isGuru ? messages.auth.emailLabel : copy.studentIdentifierLabel}
+                </label>
+                <input
+                  id="login-identifier"
+                  name={isGuru ? 'email' : 'identifier'}
+                  type={isGuru ? 'email' : 'text'}
+                  required
+                  autoComplete={isGuru ? 'email' : 'username'}
+                  value={isGuru ? email : loginIdentifier}
+                  onChange={(e) =>
+                    isGuru ? setEmail(e.target.value) : setLoginIdentifier(e.target.value)
+                  }
+                  placeholder={isGuru ? messages.auth.emailPlaceholder : copy.studentIdentifierPlaceholder}
+                  className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
+                />
+              </div>
+            )}
+
+            {/* PASSWORD FIELD (Min 8 chars on register) */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="auth-password"
+                  className="block text-sm font-bold text-[var(--nola-ink)]"
+                >
+                  {messages.auth.passwordLabel}
+                </label>
+                {tab === 'register' && (
+                  <span
+                    className={`text-xs font-bold ${
+                      password.length >= 8 ? 'text-emerald-700' : 'text-[var(--nola-ink-muted)]'
+                    }`}
+                  >
+                    {copy.passwordMinHint} {password.length >= 8 ? '✓' : ''}
+                  </span>
+                )}
+              </div>
+              <div className="relative mt-1.5">
+                <input
+                  id="auth-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={tab === 'register' ? 8 : 1}
+                  maxLength={128}
+                  autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={messages.auth.passwordPlaceholder}
+                  className="block w-full rounded-xl border-2 border-[#E7DFD3] bg-[#FBF6EE]/60 py-2.5 pr-11 pl-3.5 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? messages.common.close : 'Show password'}
+                  className="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || demoLoading}
+              className="nola-btn-primary w-full"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>
+                {tab === 'login' ? messages.auth.loginButton : messages.auth.registerButton}
+              </span>
+            </button>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab(tab === 'login' ? 'register' : 'login');
+                  setError(null);
+                }}
+                className="font-semibold text-[var(--nola-primary)] underline-offset-4 hover:underline"
+              >
+                {tab === 'login'
+                  ? messages.auth.switchToRegister
+                  : messages.auth.switchToLogin}
+              </button>
+
+              {tab === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('reset');
+                    setError(null);
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold text-[#64748B] hover:text-[#0B1A33] hover:underline"
+                >
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{copy.forgotPw}</span>
+                </button>
+              )}
+            </div>
+          </form>
+        )}
       </div>
 
-      {/* Student Join Cross-link */}
+      {/* Quick Class Code Join Cross-link */}
       <div className="mt-6 text-center">
         <Link
           href="/app/join"
@@ -372,5 +948,20 @@ export default function TeacherLoginPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function TeacherLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex max-w-lg items-center justify-center gap-2 px-4 py-20 text-sm font-semibold text-[var(--nola-ink-secondary)]">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--nola-primary)]" aria-hidden="true" />
+          <span>Loading...</span>
+        </div>
+      }
+    >
+      <UnifiedAuthContent />
+    </Suspense>
   );
 }

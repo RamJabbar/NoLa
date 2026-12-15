@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { setSessionCookie, verifyPassword } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
-import type { LanguageCode, TeacherSessionUser } from '@/types';
+import { toTeacherSessionUser, type TeacherDbRow } from '@/app/api/_lib/auth-service';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Format email tidak valid'),
@@ -19,33 +19,41 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const row = db
     .prepare(
-      `SELECT id, name, email, password_hash, preferred_language
+      `SELECT id, name, email, mapel, password_hash, preferred_language
        FROM teachers
        WHERE email = ? COLLATE NOCASE`
     )
     .get(normalizedEmail) as
-    | {
-        id: string;
-        name: string;
-        email: string;
-        password_hash: string;
-        preferred_language: LanguageCode;
-      }
+    | Pick<TeacherDbRow, 'id' | 'name' | 'email' | 'mapel' | 'password_hash' | 'preferred_language'>
     | undefined;
 
   if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
     return jsonError('Email atau kata sandi tidak cocok.', 401);
   }
 
-  const teacherUser: TeacherSessionUser = {
-    role: 'teacher',
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    preferredLanguage: row.preferred_language,
-  };
+  const teacherUser = toTeacherSessionUser(row);
+  const scratch = NextResponse.json({}, { status: 200 });
+  const issued = setSessionCookie(scratch, teacherUser, { request });
 
-  const response = NextResponse.json({ teacher: teacherUser }, { status: 200 });
-  setSessionCookie(response, teacherUser, { request });
+  const response = NextResponse.json(
+    {
+      id: teacherUser.id,
+      nama: teacherUser.name,
+      email: teacherUser.email,
+      mapel: teacherUser.mapel,
+      isGuru: true,
+      token: issued.token,
+      tokenType: issued.tokenType,
+      expiresIn: issued.expiresIn,
+      expiresAt: issued.expiresAt,
+      teacher: teacherUser,
+    },
+    { status: 200 }
+  );
+  setSessionCookie(response, teacherUser, {
+    request,
+    token: issued.token,
+    ttlSeconds: issued.expiresIn,
+  });
   return response;
 }

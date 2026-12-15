@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -9,12 +10,39 @@ import {
   Newspaper,
   QrCode,
   Sparkles,
+  User,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
 import { ScrollReveal } from '@/components/MotionPrimitives';
+import type { StudentSessionUser, TeacherSessionUser } from '@/types';
 
 export default function WorkspacePage() {
   const { lang, messages: m } = useI18n();
+  const [teacher, setTeacher] = useState<TeacherSessionUser | null>(null);
+  const [student, setStudent] = useState<StudentSessionUser | null>(null);
+
+  useEffect(() => {
+    const syncAuth = async () => {
+      try {
+        const res = await fetch('/api/auth/me', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          teacher?: TeacherSessionUser | null;
+          student?: StudentSessionUser | null;
+        };
+        setTeacher(data.teacher ?? null);
+        setStudent(data.student ?? null);
+      } catch {
+        // Ignore offline check error
+      }
+    };
+    void syncAuth();
+    window.addEventListener('nola-auth-changed', syncAuth);
+    return () => window.removeEventListener('nola-auth-changed', syncAuth);
+  }, []);
   const studyCopy = {
     id: {
       dictDesc: '186+ entri trilingual ID / EN / DE siap offline',
@@ -80,56 +108,109 @@ export default function WorkspacePage() {
         </div>
       </ScrollReveal>
 
-      {/* Primary Role Entry */}
-      <div className="mt-8 grid gap-5 sm:grid-cols-2">
-        <ScrollReveal delay={50} className="h-full">
-          <Link
-            href="/app/teacher"
-            className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] px-6 py-6 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_8px_0_#0B1A33,0_18px_34px_rgba(255,107,26,0.3)] active:translate-y-0.5"
-          >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/20 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
-              <GraduationCap aria-hidden="true" size={24} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <span className="block text-base font-extrabold sm:text-lg">
-                {m.landing.startAsTeacher}
+      {/* Primary Role Entry — routes cleanly according to single active account */}
+      {teacher ? (
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          <ScrollReveal delay={50} className="h-full sm:col-span-2">
+            <Link
+              href="/app/teacher"
+              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] px-6 py-6 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-all duration-200 hover:-translate-y-1 active:translate-y-0.5"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/20 backdrop-blur-xs">
+                <GraduationCap aria-hidden="true" size={24} />
               </span>
-              <span className="mt-0.5 block text-xs font-medium text-orange-50/90">
-                {studyCopy.teacherHint}
+              <div className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold sm:text-lg">
+                  {teacher.name} — {m.landing.startAsTeacher}
+                </span>
+                <span className="mt-0.5 block text-xs font-medium text-orange-50/90">
+                  {studyCopy.teacherHint}
+                </span>
+              </div>
+              <ArrowRight aria-hidden="true" size={18} className="ml-auto shrink-0" />
+            </Link>
+          </ScrollReveal>
+        </div>
+      ) : student ? (
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          <ScrollReveal delay={50} className="h-full sm:col-span-2">
+            <Link
+              href={
+                student.classCode
+                  ? `/app/class/${encodeURIComponent(student.classCode)}`
+                  : '/app/join'
+              }
+              className="nola-card-interactive group flex h-full items-center gap-4 px-6 py-6 text-[#0B1A33]"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#165DFC] text-white">
+                <User aria-hidden="true" size={24} />
               </span>
-            </div>
-            <ArrowRight
-              aria-hidden="true"
-              size={18}
-              className="ml-auto shrink-0 transition-transform duration-200 group-hover:translate-x-1"
-            />
-          </Link>
-        </ScrollReveal>
+              <div className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
+                  {student.nickname} —{' '}
+                  {student.classCode
+                    ? `${m.nav.joinClass} (${student.classCode})`
+                    : m.landing.joinAsStudent}
+                </span>
+                <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
+                  {studyCopy.studentHint}
+                </span>
+              </div>
+              <ArrowRight aria-hidden="true" size={18} className="ml-auto shrink-0 text-[#64748B] group-hover:text-[#165DFC]" />
+            </Link>
+          </ScrollReveal>
+        </div>
+      ) : (
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          <ScrollReveal delay={50} className="h-full">
+            <Link
+              href="/app/login?role=teacher"
+              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] px-6 py-6 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_8px_0_#0B1A33,0_18px_34px_rgba(255,107,26,0.3)] active:translate-y-0.5"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/20 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+                <GraduationCap aria-hidden="true" size={24} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold sm:text-lg">
+                  {m.landing.startAsTeacher}
+                </span>
+                <span className="mt-0.5 block text-xs font-medium text-orange-50/90">
+                  {studyCopy.teacherHint}
+                </span>
+              </div>
+              <ArrowRight
+                aria-hidden="true"
+                size={18}
+                className="ml-auto shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+              />
+            </Link>
+          </ScrollReveal>
 
-        <ScrollReveal delay={110} className="h-full">
-          <Link
-            href="/app/join"
-            className="nola-card-interactive group flex h-full items-center gap-4 px-6 py-6 text-[#0B1A33]"
-          >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0B1A33] text-white transition-all duration-200 group-hover:scale-105 group-hover:rotate-3 group-hover:bg-[#165DFC]">
-              <QrCode aria-hidden="true" size={24} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
-                {m.landing.joinAsStudent}
+          <ScrollReveal delay={110} className="h-full">
+            <Link
+              href="/app/login?role=student"
+              className="nola-card-interactive group flex h-full items-center gap-4 px-6 py-6 text-[#0B1A33]"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0B1A33] text-white transition-all duration-200 group-hover:scale-105 group-hover:rotate-3 group-hover:bg-[#165DFC]">
+                <QrCode aria-hidden="true" size={24} />
               </span>
-              <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
-                {studyCopy.studentHint}
-              </span>
-            </div>
-            <ArrowRight
-              aria-hidden="true"
-              size={18}
-              className="ml-auto shrink-0 text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#165DFC]"
-            />
-          </Link>
-        </ScrollReveal>
-      </div>
+              <div className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
+                  {m.landing.joinAsStudent}
+                </span>
+                <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
+                  {studyCopy.studentHint}
+                </span>
+              </div>
+              <ArrowRight
+                aria-hidden="true"
+                size={18}
+                className="ml-auto shrink-0 text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#165DFC]"
+              />
+            </Link>
+          </ScrollReveal>
+        </div>
+      )}
 
       {/* Self-Study Tools */}
       <ScrollReveal delay={160}>

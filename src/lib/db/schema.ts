@@ -5,11 +5,26 @@ CREATE TABLE IF NOT EXISTS teachers (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  mapel TEXT NOT NULL DEFAULT 'DE' CHECK (mapel IN ('EN', 'ID', 'DE')),
   password_hash TEXT NOT NULL,
   preferred_language TEXT NOT NULL DEFAULT 'id' CHECK (preferred_language IN ('id', 'en', 'de')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS student_accounts (
+  id TEXT PRIMARY KEY,
+  nama TEXT NOT NULL,
+  kelas TEXT NOT NULL,
+  email TEXT UNIQUE COLLATE NOCASE,
+  nis TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_student_accounts_nis ON student_accounts(nis);
+CREATE INDEX IF NOT EXISTS idx_student_accounts_email ON student_accounts(email);
 
 CREATE TABLE IF NOT EXISTS classes (
   id TEXT PRIMARY KEY,
@@ -27,10 +42,11 @@ CREATE TABLE IF NOT EXISTS classes (
 CREATE INDEX IF NOT EXISTS idx_classes_teacher ON classes(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_classes_code ON classes(class_code);
 
--- Privacy-first students table: nickname + optional pin_hash only, NO email column.
+-- Privacy-first students table: classroom participation only, NO email column.
 CREATE TABLE IF NOT EXISTS students (
   id TEXT PRIMARY KEY,
   class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  account_id TEXT REFERENCES student_accounts(id) ON DELETE SET NULL,
   nickname TEXT NOT NULL,
   pin_hash TEXT,
   created_at TEXT NOT NULL,
@@ -223,4 +239,19 @@ CREATE INDEX IF NOT EXISTS idx_custom_dict_lang_word ON custom_dictionary_entrie
 export function initializeSchema(db: Database.Database): void {
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA_SQL);
+
+  // Idempotent migrations for existing SQLite files
+  const teacherCols = db.pragma('table_info(teachers)') as Array<{ name: string }>;
+  if (!teacherCols.some((c) => c.name === 'mapel')) {
+    db.exec(
+      `ALTER TABLE teachers ADD COLUMN mapel TEXT NOT NULL DEFAULT 'DE' CHECK (mapel IN ('EN', 'ID', 'DE'))`
+    );
+  }
+
+  const studentCols = db.pragma('table_info(students)') as Array<{ name: string }>;
+  if (!studentCols.some((c) => c.name === 'account_id')) {
+    db.exec(
+      `ALTER TABLE students ADD COLUMN account_id TEXT REFERENCES student_accounts(id) ON DELETE SET NULL`
+    );
+  }
 }

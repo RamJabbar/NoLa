@@ -14,11 +14,12 @@ import {
   User,
 } from 'lucide-react';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
+import type { StudentSessionUser, TeacherSessionUser } from '@/types';
 
 function JoinClassForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { messages } = useI18n();
+  const { lang, messages } = useI18n();
 
   const initialCode = (searchParams.get('code') ?? '')
     .toUpperCase()
@@ -31,6 +32,37 @@ function JoinClassForm() {
   const [pinRequired, setPinRequired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeStudent, setActiveStudent] = useState<StudentSessionUser | null>(null);
+  const [activeTeacher, setActiveTeacher] = useState<TeacherSessionUser | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadMe = async () => {
+      try {
+        const res = await fetch('/api/auth/me', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          teacher?: TeacherSessionUser | null;
+          student?: StudentSessionUser | null;
+        };
+        if (!active) return;
+        setActiveTeacher(data.teacher ?? null);
+        setActiveStudent(data.student ?? null);
+        if (data.student?.nickname && !nickname) {
+          setNickname(data.student.nickname);
+        }
+      } catch {
+        // Offline safe
+      }
+    };
+    void loadMe();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const queryCode = (searchParams.get('code') ?? '')
@@ -99,19 +131,55 @@ function JoinClassForm() {
         </p>
       </div>
 
-      {/* Explicit Privacy-First Banner */}
-      <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[var(--nola-success)]/30 bg-[var(--nola-success-soft)]/70 p-3.5 text-sm text-[var(--nola-ink)]">
-        <ShieldCheck
-          className="mt-0.5 h-5 w-5 shrink-0 text-[var(--nola-success)]"
-          aria-hidden="true"
-        />
-        <div>
-          <p className="font-bold text-[var(--nola-ink)]">{messages.auth.noEmailNotice}</p>
-          <p className="mt-0.5 text-xs text-[var(--nola-ink-secondary)]">
-            {messages.privacy.noEmailCollected}
+      {/* Explicit Single-Session Notice / Authenticated Student Card */}
+      {activeTeacher ? (
+        <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#FF6B1A]/35 bg-[#FFF3EB] p-3.5 text-xs text-[#0B1A33]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+          <p className="font-medium leading-relaxed">
+            {lang === 'de'
+              ? `Aktuell als Lehrkraft (${activeTeacher.name}) angemeldet. Der Klassenbeitritt wechselt diese Browser-Sitzung zum Schülerkonto.`
+              : lang === 'en'
+                ? `Currently signed in as Teacher (${activeTeacher.name}). Joining a class will switch this browser session to your Student account (single active account).`
+                : `Saat ini masuk sebagai Guru (${activeTeacher.name}). Bergabung ke kelas akan mengalihkan sesi browser ke akun Siswa (maksimal 1 akun aktif).`}
           </p>
         </div>
-      </div>
+      ) : activeStudent?.accountId ? (
+        <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#165DFC]/25 bg-[#EEF4FF] p-3.5 text-xs text-[#0B1A33]">
+          <div>
+            <p className="font-extrabold text-[#165DFC]">
+              {activeStudent.nama || activeStudent.nickname}
+              {activeStudent.nis ? ` · NIS ${activeStudent.nis}` : ''}
+            </p>
+            {activeStudent.kelas && (
+              <p className="mt-0.5 text-[#4A5568]">
+                {lang === 'de' ? 'Klasse' : lang === 'en' ? 'Class' : 'Kelas'}: {activeStudent.kelas}
+              </p>
+            )}
+          </div>
+          {activeStudent.classCode && (
+            <Link
+              href={`/app/class/${encodeURIComponent(activeStudent.classCode)}`}
+              className="nola-btn-primary !min-h-8 !px-3 !text-xs"
+            >
+              <span>{activeStudent.classCode}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      ) : (
+        <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[var(--nola-success)]/30 bg-[var(--nola-success-soft)]/70 p-3.5 text-sm text-[var(--nola-ink)]">
+          <ShieldCheck
+            className="mt-0.5 h-5 w-5 shrink-0 text-[var(--nola-success)]"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="font-bold text-[var(--nola-ink)]">{messages.auth.noEmailNotice}</p>
+            <p className="mt-0.5 text-xs text-[var(--nola-ink-secondary)]">
+              {messages.privacy.noEmailCollected}
+            </p>
+          </div>
+        </div>
+      )}
 
       <form
         onSubmit={(e) => void handleSubmit(e)}
@@ -171,77 +239,84 @@ function JoinClassForm() {
           </p>
         </div>
 
-        {/* Nickname */}
-        <div>
-          <label
-            htmlFor="join-nickname"
-            className="block text-sm font-bold text-[var(--nola-ink)]"
-          >
-            {messages.auth.nicknameLabel}
-          </label>
-          <div className="relative mt-1.5">
-            <User
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              id="join-nickname"
-              name="nickname"
-              type="text"
-              required
-              minLength={1}
-              maxLength={40}
-              autoComplete="nickname"
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              placeholder={messages.auth.nicknamePlaceholder}
-              className="block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] py-2.5 pr-3.5 pl-10 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
-            />
-          </div>
-        </div>
+        {/* Nickname & Optional PIN (hidden if already signed into registered student account) */}
+        {!activeStudent?.accountId && (
+          <>
+            <div>
+              <label
+                htmlFor="join-nickname"
+                className="block text-sm font-bold text-[var(--nola-ink)]"
+              >
+                {messages.auth.nicknameLabel}
+              </label>
+              <div className="relative mt-1.5">
+                <User
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="join-nickname"
+                  name="nickname"
+                  type="text"
+                  required
+                  minLength={1}
+                  maxLength={40}
+                  autoComplete="nickname"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder={messages.auth.nicknamePlaceholder}
+                  className="block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] py-2.5 pr-3.5 pl-10 text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)]"
+                />
+              </div>
+            </div>
 
-        {/* Optional 4-digit PIN */}
-        <div>
-          <label
-            htmlFor="join-pin"
-            className="block text-sm font-bold text-[var(--nola-ink)]"
-          >
-            {messages.auth.pinLabel}
-          </label>
-          <div className="relative mt-1.5">
-            <KeyRound
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              id="join-pin"
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="\d{4}"
-              maxLength={4}
-              required={pinRequired}
-              autoComplete="off"
-              value={pin}
-              onChange={(e) =>
-                setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={messages.auth.pinPlaceholder}
-              className={`block w-full rounded-xl border bg-[var(--nola-surface)] py-2.5 pr-3.5 pl-10 font-mono tracking-widest text-[var(--nola-ink)] placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--nola-ink-muted)] ${
-                pinRequired
-                  ? 'border-[var(--nola-danger)] ring-2 ring-[var(--nola-danger-soft)]'
-                  : 'border-[var(--nola-border-strong)]'
-              }`}
-            />
-          </div>
-          <p className="mt-1 text-xs text-[var(--nola-ink-muted)]">
-            {messages.auth.pinHelper}
-          </p>
-        </div>
+            <div>
+              <label
+                htmlFor="join-pin"
+                className="block text-sm font-bold text-[var(--nola-ink)]"
+              >
+                {messages.auth.pinLabel}
+              </label>
+              <div className="relative mt-1.5">
+                <KeyRound
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="join-pin"
+                  name="pin"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="\d{4}"
+                  maxLength={4}
+                  required={pinRequired}
+                  autoComplete="off"
+                  value={pin}
+                  onChange={(e) =>
+                    setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder={messages.auth.pinPlaceholder}
+                  className={`block w-full rounded-xl border bg-[var(--nola-surface)] py-2.5 pr-3.5 pl-10 font-mono tracking-widest text-[var(--nola-ink)] placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--nola-ink-muted)] ${
+                    pinRequired
+                      ? 'border-[var(--nola-danger)] ring-2 ring-[var(--nola-danger-soft)]'
+                      : 'border-[var(--nola-border-strong)]'
+                  }`}
+                />
+              </div>
+              <p className="mt-1 text-xs text-[var(--nola-ink-muted)]">
+                {messages.auth.pinHelper}
+              </p>
+            </div>
+          </>
+        )}
 
         <button
           type="submit"
-          disabled={submitting || !classCode.trim() || !nickname.trim()}
+          disabled={
+            submitting ||
+            !classCode.trim() ||
+            (!activeStudent?.accountId && !nickname.trim())
+          }
           className="nola-btn-primary w-full"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -249,11 +324,24 @@ function JoinClassForm() {
         </button>
       </form>
 
-      {/* Teacher Login Cross-link */}
-      <div className="mt-6 text-center">
+      {/* Account Auth Cross-links */}
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-center">
         <Link
-          href="/app/login"
-          className="nola-btn-secondary !min-h-10 !px-5 !text-sm"
+          href="/app/login?role=student&tab=register"
+          className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
+        >
+          <User className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
+          <span>
+            {lang === 'de'
+              ? 'Schüler-Konto registrieren'
+              : lang === 'en'
+                ? 'Register / Login Student (NIS)'
+                : 'Daftar / Login Siswa (NIS)'}
+          </span>
+        </Link>
+        <Link
+          href="/app/login?role=teacher"
+          className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
         >
           <GraduationCap className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
           <span>{messages.landing.startAsTeacher}</span>

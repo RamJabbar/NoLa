@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/auth';
 import { DEMO_IDS, getDb, seedDemoData } from '@/lib/db';
 import { jsonError } from '@/app/api/_lib/helpers';
-import type { LanguageCode, TeacherSessionUser } from '@/types';
+import { toTeacherSessionUser, type TeacherDbRow } from '@/app/api/_lib/auth-service';
 
 export async function POST(request: Request): Promise<NextResponse> {
   const db = getDb();
@@ -10,31 +10,20 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const row = db
     .prepare(
-      `SELECT id, name, email, preferred_language
+      `SELECT id, name, email, mapel, preferred_language
        FROM teachers
        WHERE email = ? COLLATE NOCASE OR id = ?
        LIMIT 1`
     )
     .get('guru@nola.edu', DEMO_IDS.teacherId) as
-    | {
-        id: string;
-        name: string;
-        email: string;
-        preferred_language: LanguageCode;
-      }
+    | Pick<TeacherDbRow, 'id' | 'name' | 'email' | 'mapel' | 'preferred_language'>
     | undefined;
 
   if (!row) {
     return jsonError('Akun guru demo tidak tersedia.', 500);
   }
 
-  const teacherUser: TeacherSessionUser = {
-    role: 'teacher',
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    preferredLanguage: row.preferred_language,
-  };
+  const teacherUser = toTeacherSessionUser(row);
 
   const activeSession = db
     .prepare(
@@ -45,8 +34,20 @@ export async function POST(request: Request): Promise<NextResponse> {
     )
     .get(DEMO_IDS.classId) as { id: string } | undefined;
 
+  const scratch = NextResponse.json({}, { status: 200 });
+  const issued = setSessionCookie(scratch, teacherUser, { request });
+
   const response = NextResponse.json(
     {
+      id: teacherUser.id,
+      nama: teacherUser.name,
+      email: teacherUser.email,
+      mapel: teacherUser.mapel,
+      isGuru: true,
+      token: issued.token,
+      tokenType: issued.tokenType,
+      expiresIn: issued.expiresIn,
+      expiresAt: issued.expiresAt,
       teacher: teacherUser,
       demoClassId: DEMO_IDS.classId,
       demoClassCode: DEMO_IDS.classCode,
@@ -54,6 +55,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     },
     { status: 200 }
   );
-  setSessionCookie(response, teacherUser, { request });
+  setSessionCookie(response, teacherUser, {
+    request,
+    token: issued.token,
+    ttlSeconds: issued.expiresIn,
+  });
   return response;
 }

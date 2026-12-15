@@ -2,9 +2,8 @@ import http from 'node:http';
 import next from 'next';
 import { Server as SocketIOServer, type Socket } from 'socket.io';
 import {
+  AUTH_COOKIE_NAME,
   parseCookieHeader,
-  STUDENT_COOKIE_NAME,
-  TEACHER_COOKIE_NAME,
   verifySessionToken,
 } from './src/lib/auth';
 import { closeDb, getDb } from './src/lib/db';
@@ -194,11 +193,17 @@ function sanitizeActiveQuizForSocket(
 function attachSocketHandlers(io: NoLaIO): void {
   io.use((socket, nextMiddleware) => {
     const cookies = parseCookieHeader(socket.handshake.headers.cookie);
-    const teacherToken = verifySessionToken(cookies[TEACHER_COOKIE_NAME]);
-    const studentToken = verifySessionToken(cookies[STUDENT_COOKIE_NAME]);
+    const authHeader = socket.handshake.headers.authorization;
+    const bearerMatch = typeof authHeader === 'string' ? /^Bearer\s+(.+)$/i.exec(authHeader.trim()) : null;
+    const handshakeToken =
+      (typeof socket.handshake.auth?.token === 'string' && socket.handshake.auth.token) ||
+      bearerMatch?.[1] ||
+      cookies[AUTH_COOKIE_NAME];
 
-    socket.data.teacher = teacherToken?.role === 'teacher' ? teacherToken : null;
-    socket.data.student = studentToken?.role === 'student' ? studentToken : null;
+    const sessionUser = verifySessionToken(handshakeToken);
+
+    socket.data.teacher = sessionUser?.role === 'teacher' ? sessionUser : null;
+    socket.data.student = sessionUser?.role === 'student' ? sessionUser : null;
     socket.data.joinedSessions = new Set<string>();
     nextMiddleware();
   });

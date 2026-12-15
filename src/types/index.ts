@@ -136,11 +136,24 @@ export interface SpeakingSentence {
 // Database Entity Types
 // ============================================================================
 
+export type MapelCode = 'EN' | 'ID' | 'DE';
+
 export interface Teacher {
   id: string;
   name: string;
   email: string;
+  mapel: MapelCode;
   preferredLanguage: LanguageCode;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentAccount {
+  id: string;
+  nama: string;
+  kelas: string;
+  email: string | null;
+  nis: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -356,15 +369,23 @@ export interface TeacherSessionUser {
   id: string;
   name: string;
   email: string;
+  mapel?: MapelCode;
   preferredLanguage: LanguageCode;
+  isGuru?: true;
 }
 
 export interface StudentSessionUser {
   role: 'student';
   id: string;
+  accountId?: string;
   classId: string;
   classCode: string;
   nickname: string;
+  nama?: string;
+  kelas?: string;
+  nis?: string;
+  email?: string | null;
+  isGuru?: false;
 }
 
 export type SessionUser = TeacherSessionUser | StudentSessionUser;

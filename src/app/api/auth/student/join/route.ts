@@ -9,11 +9,16 @@ import {
   listSessionAttendance,
   parseJsonBody,
 } from '@/app/api/_lib/helpers';
+import {
+  enrollStudentAccountInClass,
+  toStudentSessionUser,
+  type StudentAccountDbRow,
+} from '@/app/api/_lib/auth-service';
 import type { StudentSessionUser } from '@/types';
 
 const studentJoinSchema = z.object({
   classCode: z.string().trim().min(4, 'Kode kelas minimal 4 karakter').max(12),
-  nickname: z.string().trim().min(1, 'Nama panggilan wajib diisi').max(40),
+  nickname: z.string().trim().max(40).optional().default(''),
   pin: z
     .string()
     .trim()
@@ -29,17 +34,60 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!parsed.ok) return parsed.response;
 
   const classCode = normalizeClassCode(parsed.data.classCode);
-  const nickname = sanitizeNickname(parsed.data.nickname);
-  const pin = parsed.data.pin;
-
   if (!classCode) {
     return jsonError('Kode kelas tidak valid.', 400);
   }
+
+  const db = getDb();
+  const existingSession = await getStudentSession(request);
+
+  // If authenticated via registered student account, enroll directly without needing re-registration
+  if (existingSession?.accountId) {
+    const accountRow = db
+      .prepare('SELECT id, nama, kelas, email, nis FROM student_accounts WHERE id = ?')
+      .get(existingSession.accountId) as
+      | Pick<StudentAccountDbRow, 'id' | 'nama' | 'kelas' | 'email' | 'nis'>
+      | undefined;
+
+    if (accountRow) {
+      const enrollment = enrollStudentAccountInClass(db, accountRow, classCode);
+      if (!enrollment) {
+        return jsonError('Kode kelas tidak ditemukan. Periksa kembali kode dari gurumu.', 404);
+      }
+      const updatedUser = toStudentSessionUser(accountRow, enrollment);
+      const scratch = NextResponse.json({}, { status: 200 });
+      const issued = setSessionCookie(scratch, updatedUser, { request });
+
+      const response = NextResponse.json(
+        {
+          student: updatedUser,
+          isNewStudent: false,
+          classId: enrollment.classId,
+          className: enrollment.className,
+          classCode: enrollment.classCode,
+          activeSessionId: enrollment.activeSessionId,
+          token: issued.token,
+          tokenType: issued.tokenType,
+          expiresIn: issued.expiresIn,
+          expiresAt: issued.expiresAt,
+        },
+        { status: 200 }
+      );
+      setSessionCookie(response, updatedUser, {
+        request,
+        token: issued.token,
+        ttlSeconds: issued.expiresIn,
+      });
+      return response;
+    }
+  }
+
+  const nickname = sanitizeNickname(parsed.data.nickname);
+  const pin = parsed.data.pin;
   if (!nickname) {
     return jsonError('Nama panggilan siswa tidak valid.', 400);
   }
 
-  const db = getDb();
   const cls = db
     .prepare('SELECT id, name, class_code, language FROM classes WHERE class_code = ? COLLATE NOCASE')
     .get(classCode) as
@@ -52,7 +100,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const now = new Date().toISOString();
 
-  // Privacy-first student lookup/creation: nickname + optional PIN only, NEVER email.
   let studentRow = db
     .prepare(
       `SELECT id, class_id, nickname, pin_hash
@@ -75,7 +122,6 @@ export async function POST(request: Request): Promise<NextResponse> {
         );
       }
     } else if (pin) {
-      const existingSession = await getStudentSession(request);
       if (existingSession?.id !== studentRow.id) {
         return jsonError(
           'Nama panggilan ini sudah terdaftar tanpa PIN. Masuk tanpa PIN jika ini akun Anda, atau gunakan nama panggilan lain.',
@@ -107,7 +153,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     isNewStudent = true;
   }
 
-  // Auto-mark present in active session if one exists and broadcast live attendance
   const activeSession = db
     .prepare(
       `SELECT id, title FROM sessions
@@ -140,6 +185,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     nickname: studentRow.nickname,
   };
 
+  const status = isNewStudent ? 201 : 200;
+  const scratch = NextResponse.json({}, { status });
+  const issued = setSessionCookie(scratch, studentUser, { request });
+
   const response = NextResponse.json(
     {
       student: studentUser,
@@ -148,10 +197,17 @@ export async function POST(request: Request): Promise<NextResponse> {
       className: cls.name,
       classCode: cls.class_code,
       activeSessionId: activeSession?.id ?? null,
-      activeSessionTitle: activeSession?.title ?? null,
+      token: issued.token,
+      tokenType: issued.tokenType,
+      expiresIn: issued.expiresIn,
+      expiresAt: issued.expiresAt,
     },
-    { status: isNewStudent ? 201 : 200 }
+    { status }
   );
-  setSessionCookie(response, studentUser, { request });
+  setSessionCookie(response, studentUser, {
+    request,
+    token: issued.token,
+    ttlSeconds: issued.expiresIn,
+  });
   return response;
 }

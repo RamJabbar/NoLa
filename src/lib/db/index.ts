@@ -8,6 +8,7 @@ import type { BoardElement, PointWeights, QuizQuestion } from '@/types';
 
 export const DEMO_IDS = {
   teacherId: 'teacher-demo-1',
+  studentAccountId: 'student-acct-demo-1',
   classId: 'class-demo-1',
   classCode: 'NOLA26',
   sessionId: 'session-demo-1',
@@ -252,18 +253,33 @@ export function seedDemoData(db: Database.Database): void {
     if (!existingTeacher) {
       const passwordHash = hashPassword('nola2026');
       db.prepare(
-        `INSERT OR IGNORE INTO teachers (id, name, email, password_hash, preferred_language, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT OR IGNORE INTO teachers (id, name, email, mapel, password_hash, preferred_language, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         teacherId,
         'Ibu Sari Wulandari',
         'guru@nola.edu',
+        'DE',
         passwordHash,
         'id',
         now,
         now
       );
     }
+
+    const demoStudentPw = hashPassword('siswa2026');
+    db.prepare(
+      `INSERT OR IGNORE INTO student_accounts (id, nama, kelas, email, nis, password_hash, created_at, updated_at)
+       VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`
+    ).run(
+      DEMO_IDS.studentAccountId,
+      'Raka',
+      DEMO_IDS.classCode,
+      '20260001',
+      demoStudentPw,
+      now,
+      now
+    );
 
     db.prepare(
       `INSERT OR IGNORE INTO classes (
@@ -284,9 +300,9 @@ export function seedDemoData(db: Database.Database): void {
     );
 
     db.prepare(
-      `INSERT OR IGNORE INTO students (id, class_id, nickname, pin_hash, created_at, updated_at)
-       VALUES (?, ?, ?, NULL, ?, ?)`
-    ).run(DEMO_IDS.student1Id, DEMO_IDS.classId, 'Raka', now, now);
+      `INSERT OR IGNORE INTO students (id, class_id, account_id, nickname, pin_hash, created_at, updated_at)
+       VALUES (?, ?, ?, ?, NULL, ?, ?)`
+    ).run(DEMO_IDS.student1Id, DEMO_IDS.classId, DEMO_IDS.studentAccountId, 'Raka', now, now);
 
     db.prepare(
       `INSERT OR IGNORE INTO students (id, class_id, nickname, pin_hash, created_at, updated_at)
