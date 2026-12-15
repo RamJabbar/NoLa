@@ -74,10 +74,10 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   const { lang, setLang, messages, fontScale, setFontScale, isOnline } = useI18n();
   const navLinkSizeClass =
     fontScale === 'xlarge'
-      ? 'px-2 py-1 text-[12px] min-h-7'
+      ? 'px-1.5 py-1 text-[11px] min-h-7'
       : fontScale === 'large'
-        ? 'px-2.5 py-1 text-[12.5px] min-h-8'
-        : 'px-2.5 py-1.5 text-xs min-h-8';
+        ? 'px-1.5 py-1 text-[11px] xl:px-2 xl:text-[11.5px] min-h-8'
+        : 'px-2 py-1 text-[11.5px] xl:px-2.5 xl:text-xs min-h-8';
   const utilityPillTextClass =
     fontScale === 'xlarge' || fontScale === 'large' ? 'text-[11px] min-h-7' : 'text-[11px] min-h-7';
 
@@ -273,10 +273,10 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             )}
           </div>
 
-          {/* Desktop Navigation — sliding pill indicator (always visible on xl+ regardless of fontScale) */}
+          {/* Desktop Navigation — px breakpoint immune to A+/A++ root font-size scaling */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden min-w-0 flex-1 items-center justify-center xl:flex"
+            className="hidden min-w-0 flex-1 items-center justify-center min-[1024px]:flex"
           >
             <div ref={navContainerRef} className="relative flex items-center gap-0.5">
               <span
@@ -481,7 +481,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
-              className="touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 xl:hidden"
+              className="touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 min-[1024px]:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
