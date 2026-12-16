@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { transactFirebase, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { FirebaseDomainError, snapDelete, snapGet, snapPut, snapRows } from '@/lib/db/firebase-utils';
+import {
+  firebasePublicationResponse, joinMading, mapMadingEntry, requireOwned, type MadingRow, type NamedRow,
+} from '@/lib/db/publications';
 import { sanitizeText } from '@/lib/security';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 import type { LanguageCode } from '@/types';
@@ -22,6 +27,31 @@ export async function PATCH(
   if (!teacher) {
     return jsonError('Hanya guru yang dapat mengubah entri Mading.', 401);
   }
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const parsed = await parseJsonBody(request, patchMadingSchema);
+    if (!parsed.ok) return parsed.response;
+    const input = parsed.data;
+    const now = new Date().toISOString();
+    const entry = await transactFirebase(data => {
+      const row = { ...requireOwned(snapGet<MadingRow & { content_json: string }>(data, 'mading_entries', [id]),
+        teacher.id, 'Entri Mading tidak ditemukan.', 'Anda tidak memiliki izin mengubah entri Mading ini.') };
+      if (input.title !== undefined) row.title = sanitizeText(input.title, 150);
+      if (input.summary !== undefined) row.summary = sanitizeText(input.summary, 1000);
+      if (input.language !== undefined) row.language = input.language;
+      if (input.pinned !== undefined) row.pinned = input.pinned ? 1 : 0;
+      row.updated_at = now;
+      const material = row.material_id
+        ? snapGet<{ share_token: string }>(data, 'materials', [row.material_id])
+        : null;
+      const joined = joinMading(row, snapGet<NamedRow>(data, 'classes', [row.class_id]),
+        snapGet<NamedRow>(data, 'teachers', [row.teacher_id]), material);
+      if (!joined) throw new FirebaseDomainError(404, 'NOT_FOUND', 'Entri Mading tidak ditemukan.');
+      snapPut(data, 'mading_entries', [id], row);
+      return mapMadingEntry(joined);
+    });
+    return NextResponse.json({ entry });
+  });
 
   const db = getDb();
   const row = db
@@ -126,6 +156,20 @@ export async function DELETE(
   if (!teacher) {
     return jsonError('Hanya guru yang dapat menghapus entri Mading.', 401);
   }
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const now = new Date().toISOString();
+    await transactFirebase(data => {
+      const row = requireOwned(snapGet<MadingRow>(data, 'mading_entries', [id]), teacher.id,
+        'Entri Mading tidak ditemukan.', 'Anda tidak memiliki izin menghapus entri Mading ini.');
+      snapDelete(data, 'mading_entries', [id]);
+      const materialId = row.material_id;
+      if (!materialId || snapRows(data, 'mading_entries').some(entry => entry.material_id === materialId)) return;
+      const material = snapGet(data, 'materials', [materialId]);
+      if (material) snapPut(data, 'materials', [materialId], { ...material, is_published: 0, updated_at: now });
+    });
+    return NextResponse.json({ ok: true });
+  });
 
   const db = getDb();
   const row = db

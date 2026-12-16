@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { normalizeChallenge, normalizeSubmission } from '@/lib/db/firebase-utils';
+import { firebasePublicationResponse, requireOwned } from '@/lib/db/publications';
 import { jsonError, safeJsonParse } from '@/app/api/_lib/helpers';
 import type { Difficulty, LanguageCode, QuizQuestion } from '@/types';
 
@@ -13,6 +16,21 @@ export async function GET(
   if (!teacher) {
     return jsonError('Masuk sebagai guru untuk melihat hasil challenge.', 401);
   }
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const raw = requireOwned(await readFirebaseRecord<Record<string, unknown> & { teacher_id: string }>('challenges', [id]),
+      teacher.id, 'Challenge tidak ditemukan.', 'Anda tidak memiliki izin melihat hasil challenge ini.');
+    const [submissions, students] = await Promise.all([
+      listFirebaseTable<Record<string, unknown>>('submissions'),
+      listFirebaseTable<{ id: string; nickname: string }>('students'),
+    ]);
+    const nicknames = new Map(students.map(row => [row.id, row.nickname]));
+    const rows = submissions.map(normalizeSubmission).flatMap(row => {
+      const nickname = nicknames.get(row.student_id);
+      return row.challenge_id === id && nickname !== undefined ? [{ ...row, nickname }] : [];
+    }).sort((a, b) => a.nickname.localeCompare(b.nickname) || a.attempt_number - b.attempt_number);
+    return resultsResponse(normalizeChallenge(raw), rows);
+  });
 
   const db = getDb();
   const row = db
@@ -61,6 +79,17 @@ export async function GET(
     submitted_at: string;
   }>;
 
+  return resultsResponse(row, subRows);
+}
+
+function resultsResponse(row: {
+  id: string; class_id: string; title: string; description: string; language: LanguageCode;
+  difficulty: Difficulty; questions_json: string; due_at: string | null; max_attempts: number;
+  share_code: string; created_at: string;
+}, subRows: Array<{
+  id: string; student_id: string; nickname: string; attempt_number: number;
+  score: number; max_score: number; points_awarded: number; submitted_at: string;
+}>) {
   const byStudent = new Map<
     string,
     {

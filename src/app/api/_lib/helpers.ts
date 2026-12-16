@@ -3,6 +3,14 @@ import QRCode from 'qrcode';
 import type { Server as SocketIOServer } from 'socket.io';
 import type { ZodType, ZodTypeDef } from 'zod';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable } from '@/lib/db/firebase-store';
+import {
+  isFirebaseDataStore,
+  normalizeAttendance,
+  normalizeQuizResponse,
+  normalizeStudent,
+  normalizeSubmission,
+} from '@/lib/db/firebase-utils';
 import { calculateStudentLevel } from '@/lib/logic/scoring';
 import {
   buildSafeBoardBroadcastPayload,
@@ -189,6 +197,53 @@ export function getStudentPointsAndLevel(studentId: string): {
     completedChallenges,
     ...computeLevelFromPoints(totalPoints),
   };
+}
+
+export function getStudentPointsAndLevelFromSubmissions(
+  studentId: string,
+  submissions: Array<{ student_id: string; challenge_id: string; points_awarded: number }>
+): {
+  totalPoints: number;
+  completedChallenges: number;
+  level: number;
+  currentLevelMin: number;
+  nextLevelMin: number;
+  progressPercent: number;
+} {
+  const bestByChallenge = new Map<string, number>();
+  for (const sub of submissions) {
+    if (sub.student_id !== studentId) continue;
+    const prev = bestByChallenge.get(sub.challenge_id) ?? -Infinity;
+    if (sub.points_awarded > prev) {
+      bestByChallenge.set(sub.challenge_id, sub.points_awarded);
+    }
+  }
+  let totalPoints = 0;
+  for (const pts of bestByChallenge.values()) {
+    totalPoints += pts;
+  }
+  return {
+    totalPoints,
+    completedChallenges: bestByChallenge.size,
+    ...computeLevelFromPoints(totalPoints),
+  };
+}
+
+export async function getStudentPointsAndLevelAsync(studentId: string): Promise<{
+  totalPoints: number;
+  completedChallenges: number;
+  level: number;
+  currentLevelMin: number;
+  nextLevelMin: number;
+  progressPercent: number;
+}> {
+  if (!isFirebaseDataStore()) {
+    return getStudentPointsAndLevel(studentId);
+  }
+  const rows = (await listFirebaseTable<Record<string, unknown>>('submissions')).map(
+    normalizeSubmission
+  );
+  return getStudentPointsAndLevelFromSubmissions(studentId, rows);
 }
 
 // ============================================================================
@@ -455,4 +510,111 @@ export function computeQuizStats(quizId: string, questions: QuizQuestion[]): Qui
     averageScore,
     questions: questionStats,
   };
+}
+
+export async function listSessionAttendanceAsync(sessionId: string): Promise<AttendanceRecord[]> {
+  if (!isFirebaseDataStore()) {
+    return listSessionAttendance(sessionId);
+  }
+  const [attRows, studentRows] = await Promise.all([
+    listFirebaseTable<Record<string, unknown>>('attendance'),
+    listFirebaseTable<Record<string, unknown>>('students'),
+  ]);
+  const studentMap = new Map(
+    studentRows.map((r) => {
+      const st = normalizeStudent(r);
+      return [st.id, st];
+    })
+  );
+
+  return attRows
+    .map(normalizeAttendance)
+    .filter((a) => a.session_id === sessionId && studentMap.has(a.student_id))
+    .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+    .map((a) => ({
+      id: a.id,
+      sessionId: a.session_id,
+      studentId: a.student_id,
+      nickname: studentMap.get(a.student_id)!.nickname,
+      status: a.status,
+      joinedAt: a.joined_at,
+      updatedAt: a.updated_at,
+    }));
+}
+
+export function computeQuizStatsFromResponses(
+  quizId: string,
+  questions: QuizQuestion[],
+  rows: Array<{ student_id: string; question_id: string; answer: string; is_correct: number }>
+): QuizStats {
+  const participantSet = new Set<string>();
+  let totalCorrect = 0;
+
+  const perQuestionMap = new Map<
+    string,
+    { totalResponses: number; correctCount: number; optionCounts: Record<string, number> }
+  >();
+
+  for (const q of questions) {
+    perQuestionMap.set(q.id, {
+      totalResponses: 0,
+      correctCount: 0,
+      optionCounts: {},
+    });
+  }
+
+  for (const r of rows) {
+    participantSet.add(r.student_id);
+    if (r.is_correct === 1) totalCorrect += 1;
+
+    const bucket = perQuestionMap.get(r.question_id) ?? {
+      totalResponses: 0,
+      correctCount: 0,
+      optionCounts: {},
+    };
+    bucket.totalResponses += 1;
+    if (r.is_correct === 1) bucket.correctCount += 1;
+    const ansKey = r.answer.trim();
+    bucket.optionCounts[ansKey] = (bucket.optionCounts[ansKey] ?? 0) + 1;
+    perQuestionMap.set(r.question_id, bucket);
+  }
+
+  const questionStats: QuizQuestionStats[] = questions.map((q) => {
+    const bucket = perQuestionMap.get(q.id) ?? {
+      totalResponses: 0,
+      correctCount: 0,
+      optionCounts: {},
+    };
+    return {
+      questionId: q.id,
+      totalResponses: bucket.totalResponses,
+      correctCount: bucket.correctCount,
+      optionCounts: bucket.optionCounts,
+    };
+  });
+
+  const totalResponses = rows.length;
+  const averageScore =
+    totalResponses > 0 ? Math.round((totalCorrect / totalResponses) * 100) : 0;
+
+  return {
+    quizId,
+    totalParticipants: participantSet.size,
+    totalResponses,
+    averageScore,
+    questions: questionStats,
+  };
+}
+
+export async function computeQuizStatsAsync(
+  quizId: string,
+  questions: QuizQuestion[]
+): Promise<QuizStats> {
+  if (!isFirebaseDataStore()) {
+    return computeQuizStats(quizId, questions);
+  }
+  const rows = (await listFirebaseTable<Record<string, unknown>>('quiz_responses'))
+    .map(normalizeQuizResponse)
+    .filter((r) => r.quiz_id === quizId);
+  return computeQuizStatsFromResponses(quizId, questions, rows);
 }

@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStudentSession } from '@/lib/auth';
 import { DEFAULT_POINT_WEIGHTS, getDb } from '@/lib/db';
+import { transactFirebase, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { FirebaseDomainError, normalizeChallenge, normalizeSubmission, snapGet, snapPut, snapRows } from '@/lib/db/firebase-utils';
+import { firebasePublicationResponse } from '@/lib/db/publications';
 import {
   calculateChallengePoints,
   calculateStudentLevel,
@@ -12,6 +15,7 @@ import { compareSpokenSentence } from '@/lib/logic/speaking';
 import { generateId, sanitizeText } from '@/lib/security';
 import {
   getStudentPointsAndLevel,
+  getStudentPointsAndLevelFromSubmissions,
   jsonError,
   parseJsonBody,
   safeJsonParse,
@@ -39,6 +43,62 @@ export async function POST(
   if (!student) {
     return jsonError('Masuk sebagai siswa untuk mengumpulkan jawaban challenge.', 401);
   }
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const parsed = await parseJsonBody(request, submitChallengeSchema);
+    if (!parsed.ok) return parsed.response;
+    const submissionId = generateId('sub');
+    const now = new Date().toISOString();
+
+    const result = await transactFirebase(data => {
+      const raw = snapGet(data, 'challenges', [id]);
+      if (!raw) throw new FirebaseDomainError(404, 'NOT_FOUND', 'Challenge tidak ditemukan.');
+      const row = normalizeChallenge(raw);
+      const cls = snapGet<{ point_weights_json: string }>(data, 'classes', [row.class_id]);
+      if (!cls) throw new FirebaseDomainError(404, 'NOT_FOUND', 'Challenge tidak ditemukan.');
+      const enrollment = snapGet<{ class_id: string }>(data, 'students', [student.id]);
+      if (student.classId !== row.class_id || enrollment?.class_id !== row.class_id) {
+        throw new FirebaseDomainError(403, 'FORBIDDEN', 'Anda tidak terdaftar di kelas untuk challenge ini.');
+      }
+      if (row.is_active !== 1) throw new FirebaseDomainError(400, 'INACTIVE', 'Challenge ini sudah tidak aktif.');
+      if (row.due_at && Date.parse(row.due_at) < Date.parse(now)) {
+        throw new FirebaseDomainError(400, 'DEADLINE', 'Tenggat waktu challenge sudah berakhir.');
+      }
+      const previous = snapRows(data, 'submissions').map(normalizeSubmission)
+        .filter(item => item.student_id === student.id);
+      const attemptNumber = previous.filter(item => item.challenge_id === id).length + 1;
+      const { speakingLogs, graded, scorePercent, storedAnswers } =
+        gradeAnswers(safeJsonParse<QuizQuestion[]>(row.questions_json, []), parsed.data.answers, row.language);
+      const pointsCalc = calculateChallengePoints({
+        difficulty: row.difficulty, accuracy: graded.accuracy, attemptNumber, maxAttempts: row.max_attempts,
+        pointWeights: safeJsonParse<PointWeights>(cls.point_weights_json, DEFAULT_POINT_WEIGHTS),
+      });
+      if (!pointsCalc.allowed) throw new FirebaseDomainError(403, 'ATTEMPT_LIMIT',
+        `Batas maksimal percobaan (${row.max_attempts}x) untuk challenge ini sudah habis.`);
+      const stored = {
+        id: submissionId, challenge_id: id, class_id: row.class_id, student_id: student.id,
+        attempt_number: attemptNumber, answers_json: JSON.stringify(storedAnswers), score: scorePercent,
+        max_score: 100, points_awarded: pointsCalc.points, submitted_at: now,
+      };
+      if (snapGet(data, 'submissions', [submissionId])) {
+        throw new FirebaseDomainError(409, 'CONFLICT', 'ID submission sudah dipakai.');
+      }
+      snapPut(data, 'submissions', [submissionId], stored);
+      for (const [index, log] of speakingLogs.entries()) {
+        const attemptId = `spka_${submissionId}_${index}`;
+        snapPut(data, 'speaking_attempts', [attemptId], {
+          id: attemptId, class_id: row.class_id, student_id: student.id,
+          target_sentence: log.targetSentence, spoken_text: log.spokenText, language: log.language,
+          accuracy: log.accuracy, wrong_words_json: JSON.stringify(log.wrongWords),
+          feedback_key: log.feedbackKey, created_at: now,
+        });
+      }
+      const stats = getStudentPointsAndLevelFromSubmissions(student.id, [...previous, stored]);
+      return { row, graded, scorePercent, pointsCalc, attemptNumber, stats };
+    });
+
+    return submissionResponse(id, submissionId, now, result.row.max_attempts, result);
+  });
 
   const db = getDb();
   const row = db
@@ -90,62 +150,10 @@ export async function POST(
     DEFAULT_POINT_WEIGHTS
   );
 
-  // Server-side sanitization & anti-forgery verification for speaking answers
-  const verifiedAnswers: Record<string, ChallengeAnswerValue> = {};
-  const speakingLogs: Array<{
-    targetSentence: string;
-    spokenText: string;
-    language: LanguageCode;
-    accuracy: number;
-    wrongWords: string[];
-    feedbackKey: string;
-  }> = [];
-
-  for (const q of questions) {
-    const raw = parsed.data.answers[q.id];
-    if (q.type === 'speaking') {
-      const targetSentence = q.targetSentence || q.correctAnswer;
-      const qLang: LanguageCode = q.language ?? row.language;
-      const spokenText = sanitizeText(
-        typeof raw === 'string' ? raw : raw?.spokenText ?? '',
-        500
-      );
-
-      // Recompute accuracy strictly server-side from spokenText (never trust client-forged accuracy)
-      const evalResult = compareSpokenSentence(targetSentence, spokenText, qLang);
-      verifiedAnswers[q.id] = {
-        spokenText,
-        accuracy: evalResult.accuracy,
-      };
-      if (spokenText.trim().length > 0) {
-        speakingLogs.push({
-          targetSentence,
-          spokenText,
-          language: qLang,
-          accuracy: evalResult.accuracy,
-          wrongWords: evalResult.wrongWords,
-          feedbackKey: evalResult.feedbackKey,
-        });
-      }
-    } else {
-      const textVal = sanitizeText(
-        typeof raw === 'string' ? raw : raw?.spokenText ?? '',
-        500
-      );
-      verifiedAnswers[q.id] = textVal;
-    }
-  }
-
-  const graded = gradeChallengeSubmission(questions, verifiedAnswers);
-  const scorePercent = Math.round(graded.accuracy * 100);
+  const { speakingLogs, graded, scorePercent, storedAnswers } =
+    gradeAnswers(questions, parsed.data.answers, row.language);
   const submissionId = generateId('sub');
   const now = new Date().toISOString();
-
-  // Store plain string summary of answers for audit/review
-  const storedAnswers: Record<string, string> = {};
-  for (const [k, v] of Object.entries(verifiedAnswers)) {
-    storedAnswers[k] = typeof v === 'string' ? v : (v.spokenText ?? '');
-  }
 
   const saveTx = db.transaction(() => {
     const attemptRow = db
@@ -234,14 +242,27 @@ export async function POST(
   const { attemptNumber, pointsCalc } = txResult;
 
   const updatedStats = getStudentPointsAndLevel(student.id);
-  const levelProgress = calculateStudentLevel(updatedStats.totalPoints);
-  const remainingAttempts = Math.max(0, row.max_attempts - attemptNumber);
+  return submissionResponse(id, submissionId, now, row.max_attempts, {
+    graded, scorePercent, pointsCalc, attemptNumber, stats: updatedStats,
+  });
+}
+
+function submissionResponse(challengeId: string, submissionId: string, now: string, maxAttempts: number, result: {
+  graded: ReturnType<typeof gradeChallengeSubmission>;
+  scorePercent: number;
+  pointsCalc: ReturnType<typeof calculateChallengePoints>;
+  attemptNumber: number;
+  stats: { totalPoints: number };
+}) {
+  const { graded, scorePercent, pointsCalc, attemptNumber, stats } = result;
+  const levelProgress = calculateStudentLevel(stats.totalPoints);
+  const remainingAttempts = Math.max(0, maxAttempts - attemptNumber);
 
   return NextResponse.json(
     {
       submission: {
         id: submissionId,
-        challengeId: row.id,
+        challengeId,
         score: scorePercent,
         maxScore: 100,
         pointsAwarded: pointsCalc.points,
@@ -254,7 +275,7 @@ export async function POST(
         submittedAt: now,
       },
       student: {
-        totalPoints: updatedStats.totalPoints,
+        totalPoints: stats.totalPoints,
         level: levelProgress.level,
         currentLevelMin: levelProgress.currentLevelMin,
         nextLevelMin: levelProgress.nextLevelMin,
@@ -264,4 +285,63 @@ export async function POST(
     },
     { status: 201 }
   );
+}
+
+function gradeAnswers(questions: QuizQuestion[], answers: z.infer<typeof submitChallengeSchema>['answers'], language: LanguageCode) {
+  // Server-side sanitization & anti-forgery verification for speaking answers
+  const verifiedAnswers: Record<string, ChallengeAnswerValue> = {};
+  const speakingLogs: Array<{
+    targetSentence: string;
+    spokenText: string;
+    language: LanguageCode;
+    accuracy: number;
+    wrongWords: string[];
+    feedbackKey: string;
+  }> = [];
+
+  for (const q of questions) {
+    const raw = answers[q.id];
+    if (q.type === 'speaking') {
+      const targetSentence = q.targetSentence || q.correctAnswer;
+      const qLang: LanguageCode = q.language ?? language;
+      const spokenText = sanitizeText(
+        typeof raw === 'string' ? raw : raw?.spokenText ?? '',
+        500
+      );
+
+      // Recompute accuracy strictly server-side from spokenText (never trust client-forged accuracy)
+      const evalResult = compareSpokenSentence(targetSentence, spokenText, qLang);
+      verifiedAnswers[q.id] = {
+        spokenText,
+        accuracy: evalResult.accuracy,
+      };
+      if (spokenText.trim().length > 0) {
+        speakingLogs.push({
+          targetSentence,
+          spokenText,
+          language: qLang,
+          accuracy: evalResult.accuracy,
+          wrongWords: evalResult.wrongWords,
+          feedbackKey: evalResult.feedbackKey,
+        });
+      }
+    } else {
+      const textVal = sanitizeText(
+        typeof raw === 'string' ? raw : raw?.spokenText ?? '',
+        500
+      );
+      verifiedAnswers[q.id] = textVal;
+    }
+  }
+
+  const graded = gradeChallengeSubmission(questions, verifiedAnswers);
+  const scorePercent = Math.round(graded.accuracy * 100);
+
+  // Store plain string summary of answers for audit/review
+  const storedAnswers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(verifiedAnswers)) {
+    storedAnswers[k] = typeof v === 'string' ? v : (v.spokenText ?? '');
+  }
+
+  return { speakingLogs, graded, scorePercent, storedAnswers };
 }

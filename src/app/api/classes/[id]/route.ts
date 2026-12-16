@@ -2,6 +2,18 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getBothSessions, getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord, transactFirebase } from '@/lib/db/firebase-store';
+import {
+  FirebaseDomainError,
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeAttendance,
+  normalizeClass,
+  normalizeSession,
+  normalizeStudent,
+  snapGet,
+  snapPut,
+} from '@/lib/db/firebase-utils';
 import { sanitizeText } from '@/lib/security';
 import {
   type ClassDbRow,
@@ -38,6 +50,96 @@ export async function GET(
 
   if (!teacher && !student) {
     return jsonError('Autentikasi diperlukan.', 401);
+  }
+
+  if (isFirebaseDataStore()) {
+    try {
+      const rawClass = await readFirebaseRecord<Record<string, unknown>>('classes', [id]);
+      if (!rawClass) {
+        return jsonError('Kelas tidak ditemukan.', 404);
+      }
+      const classRow = normalizeClass(rawClass);
+      const isOwner = Boolean(teacher && teacher.id === classRow.teacher_id);
+      const isClassStudent = Boolean(student && student.classId === classRow.id);
+
+      if (!isOwner && !isClassStudent) {
+        return jsonError('Anda tidak memiliki akses ke kelas ini.', 403);
+      }
+
+      const [rawSessions, rawAttendance, rawStudents] = await Promise.all([
+        listFirebaseTable<Record<string, unknown>>('sessions'),
+        listFirebaseTable<Record<string, unknown>>('attendance'),
+        listFirebaseTable<Record<string, unknown>>('students'),
+      ]);
+
+      const classSessions = rawSessions
+        .map(normalizeSession)
+        .filter((s) => s.class_id === classRow.id)
+        .sort((a, b) => b.is_active - a.is_active || b.started_at.localeCompare(a.started_at));
+
+      const attCounts = new Map<string, { present: number; absent: number }>();
+      for (const a of rawAttendance.map(normalizeAttendance)) {
+        const cur = attCounts.get(a.session_id) ?? { present: 0, absent: 0 };
+        if (a.status === 'present') cur.present += 1;
+        else cur.absent += 1;
+        attCounts.set(a.session_id, cur);
+      }
+
+      const sessions = classSessions.map((row) => {
+        const mapped = mapSessionRow(row as SessionDbRow);
+        if (!isOwner) {
+          mapped.boardState = mapped.boardState.filter((el) => !el.isDraft);
+          if (mapped.activeQuiz && mapped.activeQuiz.isOpen) {
+            mapped.activeQuiz = {
+              ...mapped.activeQuiz,
+              questions: stripQuizAnswers(
+                mapped.activeQuiz.questions
+              ) as typeof mapped.activeQuiz.questions,
+            };
+          }
+        }
+        const counts = attCounts.get(row.id) ?? { present: 0, absent: 0 };
+        return {
+          ...mapped,
+          presentCount: counts.present,
+          absentCount: counts.absent,
+          totalAttendance: counts.present + counts.absent,
+        };
+      });
+
+      const activeSession = sessions.find((s) => s.isActive) ?? sessions[0] ?? null;
+
+      const students = rawStudents
+        .map(normalizeStudent)
+        .filter((s) => s.class_id === classRow.id)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((s) => ({
+          id: s.id,
+          classId: s.class_id,
+          nickname: s.nickname,
+          hasPin: Boolean(s.pin_hash),
+          createdAt: s.created_at,
+          updatedAt: s.updated_at,
+        }));
+
+      const origin = getRequestOrigin(request);
+      const qr = await generateJoinQr(origin, classRow.class_code);
+
+      return NextResponse.json(
+        {
+          classRoom: mapClassRow(classRow as ClassDbRow),
+          activeSession,
+          sessions,
+          students,
+          ...qr,
+        },
+        { status: 200 }
+      );
+    } catch (err) {
+      const fbErr = handleFirebaseRouteError(err);
+      if (fbErr) return fbErr;
+      throw err;
+    }
   }
 
   const db = getDb();
@@ -140,6 +242,65 @@ export async function PATCH(
   const teacher = await getTeacherSession(request);
   if (!teacher) {
     return jsonError('Masuk sebagai guru untuk mengubah pengaturan kelas.', 401);
+  }
+
+  if (isFirebaseDataStore()) {
+    const parsed = await parseJsonBody(request, updateClassSchema);
+    if (!parsed.ok) return parsed.response;
+
+    try {
+      const now = new Date().toISOString();
+      const updated = await transactFirebase((snap) => {
+        const rawClass = snapGet<Record<string, unknown>>(snap, 'classes', [id]);
+        if (!rawClass) {
+          throw new FirebaseDomainError(404, 'CLASS_NOT_FOUND', 'Kelas tidak ditemukan.');
+        }
+        const classRow = normalizeClass(rawClass);
+        if (classRow.teacher_id !== teacher.id) {
+          throw new FirebaseDomainError(
+            403,
+            'FORBIDDEN',
+            'Anda tidak memiliki izin mengubah kelas ini.'
+          );
+        }
+
+        const nextName =
+          parsed.data.name !== undefined
+            ? sanitizeText(parsed.data.name, 100)
+            : classRow.name;
+        if (nextName.length < 2) {
+          throw new FirebaseDomainError(400, 'INVALID_NAME', 'Nama kelas minimal 2 karakter.');
+        }
+
+        const nextRow = normalizeClass({
+          ...classRow,
+          name: nextName,
+          description:
+            parsed.data.description !== undefined
+              ? sanitizeText(parsed.data.description, 400)
+              : classRow.description,
+          language: parsed.data.language ?? classRow.language,
+          leaderboard_enabled:
+            parsed.data.leaderboardEnabled !== undefined
+              ? parsed.data.leaderboardEnabled
+                ? 1
+                : 0
+              : classRow.leaderboard_enabled,
+          point_weights_json:
+            parsed.data.pointWeights !== undefined
+              ? JSON.stringify(parsed.data.pointWeights)
+              : classRow.point_weights_json,
+          updated_at: now,
+        });
+        snapPut(snap, 'classes', [classRow.id], nextRow as unknown as Record<string, unknown>);
+        return nextRow;
+      });
+      return NextResponse.json({ classRoom: mapClassRow(updated as ClassDbRow) }, { status: 200 });
+    } catch (err) {
+      const fbErr = handleFirebaseRouteError(err);
+      if (fbErr) return fbErr;
+      throw err;
+    }
   }
 
   const db = getDb();

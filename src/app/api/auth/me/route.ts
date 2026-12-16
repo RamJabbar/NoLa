@@ -1,9 +1,21 @@
 import { NextResponse } from 'next/server';
 import { getActiveJwtClaims } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import { getStudentPointsAndLevel } from '@/app/api/_lib/helpers';
+import { listFirebaseTable, readFirebaseRecord } from '@/lib/db/firebase-store';
+import {
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeAdminUser,
+  normalizeClass,
+  normalizeSession,
+  normalizeStudent,
+  normalizeStudentAccount,
+  normalizeTeacher,
+} from '@/lib/db/firebase-utils';
+import { getStudentPointsAndLevel, getStudentPointsAndLevelAsync } from '@/app/api/_lib/helpers';
 import {
   findLatestStudentEnrollment,
+  findLatestStudentEnrollmentAsync,
   toAdminSessionUser,
   toStudentSessionUser,
   toTeacherSessionUser,
@@ -15,7 +27,8 @@ import type { AdminSessionUser, StudentSessionUser, TeacherSessionUser } from '@
 
 export async function GET(request: Request): Promise<NextResponse> {
   const claims = await getActiveJwtClaims(request);
-  const db = getDb();
+  const useFirebase = isFirebaseDataStore();
+  const db = useFirebase ? null : getDb();
 
   let teacher: TeacherSessionUser | null = null;
   let admin: AdminSessionUser | null = null;
@@ -32,102 +45,144 @@ export async function GET(request: Request): Promise<NextResponse> {
       })
     | null = null;
 
-  if (claims?.user.role === 'admin' || claims?.user.role === 'superadmin') {
-    const row = db
-      .prepare('SELECT id, name, email, role FROM admin_users WHERE id = ?')
-      .get(claims.user.id) as
-      | Pick<AdminUserDbRow, 'id' | 'name' | 'email' | 'role'>
-      | undefined;
-    if (row) {
-      admin = toAdminSessionUser(row);
-    }
-  } else if (claims?.user.role === 'teacher') {
-    const row = db
-      .prepare('SELECT id, name, email, mapel, preferred_language FROM teachers WHERE id = ?')
-      .get(claims.user.id) as
-      | Pick<TeacherDbRow, 'id' | 'name' | 'email' | 'mapel' | 'preferred_language'>
-      | undefined;
-    if (row) {
-      teacher = toTeacherSessionUser(row);
-    }
-  } else if (claims?.user.role === 'student') {
-    const cookieStudent = claims.user;
-
-    // 1. Check registered student_accounts first when accountId is present
-    if (cookieStudent.accountId) {
-      const accountRow = db
-        .prepare('SELECT id, nama, kelas, email, nis FROM student_accounts WHERE id = ?')
-        .get(cookieStudent.accountId) as
-        | Pick<StudentAccountDbRow, 'id' | 'nama' | 'kelas' | 'email' | 'nis'>
-        | undefined;
-
-      if (accountRow) {
-        const enrollment = findLatestStudentEnrollment(db, accountRow.id);
-        const baseStudent = toStudentSessionUser(accountRow, enrollment);
-        const stats = enrollment
-          ? getStudentPointsAndLevel(enrollment.studentRecordId)
-          : {
-              totalPoints: 0,
-              completedChallenges: 0,
-              level: 1,
-              currentLevelMin: 0,
-              nextLevelMin: 500,
-              progressPercent: 0,
-            };
-
-        student = {
-          ...baseStudent,
-          className: enrollment?.className ?? accountRow.kelas,
-          activeSessionId: enrollment?.activeSessionId ?? null,
-          ...stats,
-        };
-      }
-    }
-
-    // 2. Fallback to class-participant students row (e.g. quick-join without registration)
-    if (!student) {
-      const row = db
-        .prepare(
-          `SELECT s.id, s.class_id, s.nickname, c.class_code, c.name AS class_name
-           FROM students s
-           JOIN classes c ON c.id = s.class_id
-           WHERE s.id = ?`
-        )
-        .get(cookieStudent.id) as
-        | {
-            id: string;
-            class_id: string;
-            nickname: string;
-            class_code: string;
-            class_name: string;
-          }
-        | undefined;
-
+  try {
+    if (claims?.user.role === 'admin' || claims?.user.role === 'superadmin') {
+      const row = useFirebase
+        ? await readFirebaseRecord<Record<string, unknown>>('admin_users', [claims.user.id])
+        : (db!
+            .prepare('SELECT id, name, email, role FROM admin_users WHERE id = ?')
+            .get(claims.user.id) as
+            | Pick<AdminUserDbRow, 'id' | 'name' | 'email' | 'role'>
+            | undefined);
       if (row) {
-        const activeSession = db
-          .prepare(
-            `SELECT id FROM sessions
-             WHERE class_id = ? AND is_active = 1
-             ORDER BY started_at DESC
-             LIMIT 1`
-          )
-          .get(row.class_id) as { id: string } | undefined;
+        admin = toAdminSessionUser(normalizeAdminUser(row as Record<string, unknown>));
+      }
+    } else if (claims?.user.role === 'teacher') {
+      const row = useFirebase
+        ? await readFirebaseRecord<Record<string, unknown>>('teachers', [claims.user.id])
+        : (db!
+            .prepare('SELECT id, name, email, mapel, preferred_language FROM teachers WHERE id = ?')
+            .get(claims.user.id) as
+            | Pick<TeacherDbRow, 'id' | 'name' | 'email' | 'mapel' | 'preferred_language'>
+            | undefined);
+      if (row) {
+        teacher = toTeacherSessionUser(normalizeTeacher(row as Record<string, unknown>));
+      }
+    } else if (claims?.user.role === 'student') {
+      const cookieStudent = claims.user;
 
-        const stats = getStudentPointsAndLevel(row.id);
+      if (cookieStudent.accountId) {
+        const rawAcct = useFirebase
+          ? await readFirebaseRecord<Record<string, unknown>>('student_accounts', [cookieStudent.accountId])
+          : (db!
+              .prepare('SELECT id, nama, kelas, email, nis FROM student_accounts WHERE id = ?')
+              .get(cookieStudent.accountId) as
+              | Pick<StudentAccountDbRow, 'id' | 'nama' | 'kelas' | 'email' | 'nis'>
+              | undefined);
 
-        student = {
-          role: 'student',
-          id: row.id,
-          classId: row.class_id,
-          classCode: row.class_code,
-          nickname: row.nickname,
-          className: row.class_name,
-          activeSessionId: activeSession?.id ?? null,
-          ...stats,
-          isGuru: false,
-        };
+        if (rawAcct) {
+          const accountRow = normalizeStudentAccount(rawAcct as Record<string, unknown>);
+          const enrollment = useFirebase
+            ? await findLatestStudentEnrollmentAsync(accountRow.id)
+            : findLatestStudentEnrollment(db!, accountRow.id);
+          const baseStudent = toStudentSessionUser(accountRow, enrollment);
+          const stats = enrollment
+            ? useFirebase
+              ? await getStudentPointsAndLevelAsync(enrollment.studentRecordId)
+              : getStudentPointsAndLevel(enrollment.studentRecordId)
+            : {
+                totalPoints: 0,
+                completedChallenges: 0,
+                level: 1,
+                currentLevelMin: 0,
+                nextLevelMin: 500,
+                progressPercent: 0,
+              };
+
+          student = {
+            ...baseStudent,
+            className: enrollment?.className ?? accountRow.kelas,
+            activeSessionId: enrollment?.activeSessionId ?? null,
+            ...stats,
+          };
+        }
+      }
+
+      if (!student) {
+        if (useFirebase) {
+          const rawSt = await readFirebaseRecord<Record<string, unknown>>('students', [cookieStudent.id]);
+          if (rawSt) {
+            const st = normalizeStudent(rawSt);
+            const rawCls = await readFirebaseRecord<Record<string, unknown>>('classes', [st.class_id]);
+            if (rawCls) {
+              const cls = normalizeClass(rawCls);
+              const sessions = (await listFirebaseTable<Record<string, unknown>>('sessions'))
+                .map(normalizeSession)
+                .filter((s) => s.class_id === cls.id && s.is_active === 1)
+                .sort((a, b) => b.started_at.localeCompare(a.started_at));
+              const stats = await getStudentPointsAndLevelAsync(st.id);
+              student = {
+                role: 'student',
+                id: st.id,
+                classId: st.class_id,
+                classCode: cls.class_code,
+                nickname: st.nickname,
+                className: cls.name,
+                activeSessionId: sessions[0]?.id ?? null,
+                ...stats,
+                isGuru: false,
+              };
+            }
+          }
+        } else {
+          const row = db!
+            .prepare(
+              `SELECT s.id, s.class_id, s.nickname, c.class_code, c.name AS class_name
+               FROM students s
+               JOIN classes c ON c.id = s.class_id
+               WHERE s.id = ?`
+            )
+            .get(cookieStudent.id) as
+            | {
+                id: string;
+                class_id: string;
+                nickname: string;
+                class_code: string;
+                class_name: string;
+              }
+            | undefined;
+
+          if (row) {
+            const activeSession = db!
+              .prepare(
+                `SELECT id FROM sessions
+                 WHERE class_id = ? AND is_active = 1
+                 ORDER BY started_at DESC
+                 LIMIT 1`
+              )
+              .get(row.class_id) as { id: string } | undefined;
+
+            const stats = getStudentPointsAndLevel(row.id);
+
+            student = {
+              role: 'student',
+              id: row.id,
+              classId: row.class_id,
+              classCode: row.class_code,
+              nickname: row.nickname,
+              className: row.class_name,
+              activeSessionId: activeSession?.id ?? null,
+              ...stats,
+              isGuru: false,
+            };
+          }
+        }
       }
     }
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
   }
 
   return NextResponse.json(

@@ -6,6 +6,16 @@ import {
   setSessionCookie,
 } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { transactFirebase } from '@/lib/db/firebase-store';
+import {
+  FirebaseDomainError,
+  eqNoCase,
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeTeacher,
+  snapPut,
+  snapRows,
+} from '@/lib/db/firebase-utils';
 import { generateId, sanitizeText } from '@/lib/security';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 import { mapelToLanguage, toTeacherSessionUser } from '@/app/api/_lib/auth-service';
@@ -33,14 +43,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError('Nama guru minimal 2 karakter.', 400);
   }
 
-  const db = getDb();
-  const existing = db
-    .prepare('SELECT id FROM teachers WHERE email = ? COLLATE NOCASE')
-    .get(normalizedEmail);
-  if (existing) {
-    return jsonError('Email sudah terdaftar. Silakan masuk dengan akun Anda.', 409);
-  }
-
   const mapel = (
     parsed.data.mapel ?? parsed.data.preferredLanguage.toUpperCase()
   ) as MapelCode;
@@ -50,10 +52,47 @@ export async function POST(request: Request): Promise<NextResponse> {
   const now = new Date().toISOString();
   const passwordHash = hashPassword(parsed.data.password);
 
-  db.prepare(
-    `INSERT INTO teachers (id, name, email, mapel, password_hash, preferred_language, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, cleanName, normalizedEmail, mapel, passwordHash, preferredLanguage, now, now);
+  try {
+    if (isFirebaseDataStore()) {
+      await transactFirebase((snap) => {
+        const teachers = snapRows<Record<string, unknown>>(snap, 'teachers').map(normalizeTeacher);
+        if (teachers.some((t) => eqNoCase(t.email, normalizedEmail))) {
+          throw new FirebaseDomainError(
+            409,
+            'EMAIL_EXISTS',
+            'Email sudah terdaftar. Silakan masuk dengan akun Anda.'
+          );
+        }
+        snapPut(snap, 'teachers', [id], {
+          id,
+          name: cleanName,
+          email: normalizedEmail,
+          mapel,
+          password_hash: passwordHash,
+          preferred_language: preferredLanguage,
+          created_at: now,
+          updated_at: now,
+        });
+      });
+    } else {
+      const db = getDb();
+      const existing = db
+        .prepare('SELECT id FROM teachers WHERE email = ? COLLATE NOCASE')
+        .get(normalizedEmail);
+      if (existing) {
+        return jsonError('Email sudah terdaftar. Silakan masuk dengan akun Anda.', 409);
+      }
+
+      db.prepare(
+        `INSERT INTO teachers (id, name, email, mapel, password_hash, preferred_language, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, cleanName, normalizedEmail, mapel, passwordHash, preferredLanguage, now, now);
+    }
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
+  }
 
   const teacherUser = toTeacherSessionUser({
     id,

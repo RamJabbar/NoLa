@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getBothSessions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, usesFirebaseDataStore } from '@/lib/db/firebase-store';
 import { interpretVoiceCommand } from '@/lib/ai/voice-parser';
 import {
   checkAiRateLimit,
@@ -19,8 +20,12 @@ const VoiceCommandRequestSchema = z.object({
   preferLlm: z.boolean().optional(),
 });
 
-function hasActiveEditLock(studentId: string): boolean {
+async function hasActiveEditLock(studentId: string): Promise<boolean> {
   try {
+    if (usesFirebaseDataStore()) {
+      const sessions = await listFirebaseTable<{ edit_lock_student_id?: string; is_active: number }>('sessions');
+      return sessions.some(session => session.is_active === 1 && session.edit_lock_student_id === studentId);
+    }
     const db = getDb();
     const row = db
       .prepare(
@@ -44,7 +49,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
     }
 
-    if (!teacher && student && !hasActiveEditLock(student.id)) {
+    if (!teacher && student && !(await hasActiveEditLock(student.id))) {
       return jsonError(
         'Hanya guru atau siswa dengan izin edit aktif yang dapat menggunakan perintah suara papan.',
         403,

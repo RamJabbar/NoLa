@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminSession } from '@/lib/auth';
-import { getDb } from '@/lib/db';
+import { handleFirebaseRouteError } from '@/lib/db/firebase-utils';
 import {
   ManagementError,
-  createManagedAccount,
-  createManagedClass,
-  deleteManagedEntity,
-  getAdminOverview,
+  createManagedAccountAsync,
+  createManagedClassAsync,
+  deleteManagedEntityAsync,
+  getAdminOverviewAsync,
 } from '@/lib/admin/provisioning';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 
@@ -43,9 +43,14 @@ export async function GET(request: Request): Promise<NextResponse> {
     return jsonError('Akses manajemen ditolak. Login sebagai Admin atau Superadmin.', 401);
   }
 
-  const db = getDb();
-  const overview = getAdminOverview(db, admin);
-  return NextResponse.json(overview, { status: 200 });
+  try {
+    const overview = await getAdminOverviewAsync(admin);
+    return NextResponse.json(overview, { status: 200 });
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
+  }
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -57,10 +62,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseJsonBody(request, managePostSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
   try {
     if (parsed.data.type === 'account') {
-      const result = createManagedAccount(db, admin, {
+      const result = await createManagedAccountAsync(admin, {
         role: parsed.data.role,
         nama: parsed.data.nama,
         email: parsed.data.email,
@@ -72,7 +76,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ ok: true, result }, { status: 201 });
     }
 
-    const result = createManagedClass(db, {
+    const result = await createManagedClassAsync({
       name: parsed.data.name,
       description: parsed.data.description,
       language: parsed.data.language,
@@ -84,6 +88,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (err instanceof ManagementError) {
       return jsonError(err.message, err.status);
     }
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
     throw err;
   }
 }
@@ -97,14 +103,15 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   const parsed = await parseJsonBody(request, manageDeleteSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
   try {
-    deleteManagedEntity(db, admin, parsed.data.entityType, parsed.data.id);
+    await deleteManagedEntityAsync(admin, parsed.data.entityType, parsed.data.id);
     return NextResponse.json({ ok: true }, { status: 200 });
   } catch (err) {
     if (err instanceof ManagementError) {
       return jsonError(err.message, err.status);
     }
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
     throw err;
   }
 }

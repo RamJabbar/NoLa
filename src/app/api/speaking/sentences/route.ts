@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import speakingSentencesData from '@/data/speaking-sentences.json';
 import { getBothSessions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { normalizeMaterial } from '@/lib/db/firebase-utils';
+import { firebasePublicationResponse } from '@/lib/db/publications';
 import { safeJsonParse } from '@/app/api/_lib/helpers';
 import type { BoardElement, Difficulty, LanguageCode, SpeakingSentence } from '@/types';
 
@@ -176,7 +179,18 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { teacher, student } = await getBothSessions(request);
   const resolvedClassId = classIdParam || student?.classId || null;
 
-  const teacherSentences: SourcedSpeakingSentence[] = [];
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const cls = resolvedClassId && teacher
+      ? await readFirebaseRecord<{ teacher_id: string }>('classes', [resolvedClassId])
+      : null;
+    const classAccess = Boolean(resolvedClassId && (student?.classId === resolvedClassId ||
+      (teacher && cls?.teacher_id === teacher.id)));
+    const materials = (await listFirebaseTable<Record<string, unknown>>('materials')).map(normalizeMaterial)
+      .filter(row => (!resolvedClassId || row.class_id === resolvedClassId) && (classAccess || row.is_published === 1))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, resolvedClassId ? 12 : 8);
+    return sentencesResponse(materials, langFilter, teacher?.id);
+  });
+
   const db = getDb();
 
   let materialRows: Array<{
@@ -184,6 +198,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     title: string;
     language: LanguageCode;
     board_elements_json: string;
+    teacher_id: string;
   }> = [];
 
   if (resolvedClassId) {
@@ -200,12 +215,12 @@ export async function GET(request: Request): Promise<NextResponse> {
     materialRows = db
       .prepare(
         hasClassAccess
-          ? `SELECT id, title, language, board_elements_json
+          ? `SELECT id, title, language, board_elements_json, teacher_id
              FROM materials
              WHERE class_id = ?
              ORDER BY created_at DESC
              LIMIT 12`
-          : `SELECT id, title, language, board_elements_json
+          : `SELECT id, title, language, board_elements_json, teacher_id
              FROM materials
              WHERE class_id = ? AND is_published = 1
              ORDER BY created_at DESC
@@ -216,7 +231,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     // Public fallback: pull published class materials so speaking practice shows live examples
     materialRows = db
       .prepare(
-        `SELECT id, title, language, board_elements_json
+        `SELECT id, title, language, board_elements_json, teacher_id
          FROM materials
          WHERE is_published = 1
          ORDER BY created_at DESC
@@ -225,8 +240,18 @@ export async function GET(request: Request): Promise<NextResponse> {
       .all() as typeof materialRows;
   }
 
+  return sentencesResponse(materialRows, langFilter, teacher?.id);
+}
+
+function sentencesResponse(
+  materialRows: Array<{ id: string; title: string; language: LanguageCode; board_elements_json: string; teacher_id?: string }>,
+  langFilter: LanguageCode | null,
+  teacherId?: string
+) {
+  const teacherSentences: SourcedSpeakingSentence[] = [];
   for (const mat of materialRows) {
-    const elements = safeJsonParse<BoardElement[]>(mat.board_elements_json, []);
+    const elements = safeJsonParse<BoardElement[]>(mat.board_elements_json, [])
+      .filter(element => !element.isDraft || (teacherId && mat.teacher_id === teacherId));
     const extracted = extractSentencesFromBoard(mat.id, mat.title, mat.language, elements);
     for (const s of extracted) {
       if (!langFilter || s.language === langFilter) {

@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { transactFirebase, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { FirebaseDomainError, normalizeChallenge, normalizeChallengeShare, snapGet, snapPut, snapRows } from '@/lib/db/firebase-utils';
+import { firebasePublicationResponse } from '@/lib/db/publications';
 import { generateId, generateShareCode } from '@/lib/security';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 import type { Difficulty, LanguageCode } from '@/types';
@@ -43,6 +46,45 @@ export async function PATCH(
   if (!parsed.ok) return parsed.response;
 
   const { id } = await context.params;
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const now = new Date().toISOString();
+    const clonedId = generateId('chal');
+    const candidates = Array.from({ length: 10 }, () => generateShareCode());
+    const result = await transactFirebase(data => {
+      const raw = snapGet(data, 'challenge_shares', [id]);
+      if (!raw) throw new FirebaseDomainError(404, 'NOT_FOUND', 'Permintaan berbagi challenge tidak ditemukan.');
+      const share = normalizeChallengeShare(raw);
+      const target = snapGet<{ teacher_id: string }>(data, 'classes', [share.target_class_id]);
+      if (!target || target.teacher_id !== teacher.id) {
+        throw new FirebaseDomainError(403, 'FORBIDDEN', 'Hanya guru pemilik kelas tujuan yang dapat memproses permintaan ini.');
+      }
+      if (share.status !== 'pending') {
+        throw new FirebaseDomainError(409, 'CONFLICT', `Permintaan ini sudah diproses (${share.status}).`);
+      }
+      const status = parsed.data.action === 'decline' ? 'declined' : 'accepted';
+      const response = { share: { id, status, updatedAt: now } };
+      snapPut(data, 'challenge_shares', [id], { ...share, status, updated_at: now });
+      if (status === 'declined') return response;
+      const source = snapGet(data, 'challenges', [share.challenge_id]);
+      if (!source) throw new FirebaseDomainError(404, 'NOT_FOUND', 'Challenge sumber sudah tidak tersedia.');
+      const row = normalizeChallenge(source);
+      const occupied = new Set(snapRows(data, 'challenges').map(item => String(item.share_code).toUpperCase()));
+      const code = candidates.find(candidate => !occupied.has(candidate));
+      if (!code || snapGet(data, 'challenges', [clonedId])) {
+        throw new FirebaseDomainError(409, 'CONFLICT', 'Tidak dapat membuat ID challenge unik.');
+      }
+      snapPut(data, 'challenges', [clonedId], {
+        ...row, id: clonedId, class_id: share.target_class_id, teacher_id: teacher.id,
+        share_code: code, is_active: 1, created_at: now, updated_at: now,
+      });
+      return { ...response, clonedChallenge: {
+        id: clonedId, classId: share.target_class_id, title: row.title, language: row.language,
+        difficulty: row.difficulty, shareCode: code, createdAt: now,
+      } };
+    });
+    return NextResponse.json(result);
+  });
+
   const db = getDb();
 
   const share = db

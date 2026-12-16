@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord, transactFirebase, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { FirebaseDomainError, normalizeMaterial, snapGet, snapPut, snapRows } from '@/lib/db/firebase-utils';
+import { firebasePublicationResponse, requireOwned } from '@/lib/db/publications';
 import {
   generateId,
   generateShareToken,
@@ -36,6 +39,21 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   const url = new URL(request.url);
   const classId = url.searchParams.get('classId')?.trim();
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    if (classId) {
+      requireOwned(await readFirebaseRecord<{ teacher_id: string }>('classes', [classId]),
+        teacher.id, 'Kelas tidak ditemukan.', 'Anda tidak memiliki akses ke materi kelas ini.');
+    }
+    const rows = (await listFirebaseTable<Record<string, unknown>>('materials')).map(normalizeMaterial)
+      .filter(row => row.teacher_id === teacher.id && (!classId || row.class_id === classId))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const origin = getRequestOrigin(request);
+    const materials = rows.map(row => {
+      const material = mapMaterialRow(row);
+      return { ...material, shareUrl: `${origin}/app/materials/${material.shareToken}` };
+    });
+    return NextResponse.json({ materials });
+  });
   const db = getDb();
 
   let rows: MaterialDbRow[];
@@ -78,6 +96,53 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const parsed = await parseJsonBody(request, createMaterialSchema);
   if (!parsed.ok) return parsed.response;
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const input = parsed.data;
+    const materialId = generateId('mat');
+    const madingId = generateId('mading');
+    const token = generateShareToken(18);
+    const now = new Date().toISOString();
+    const row = await transactFirebase(data => {
+      const cls = requireOwned(snapGet<{ id: string; teacher_id: string }>(data, 'classes', [input.classId]),
+        teacher.id, 'Kelas tidak ditemukan.', 'Anda tidak memiliki izin menyimpan materi di kelas ini.');
+      const session = input.sessionId
+        ? snapGet<{ id: string; class_id: string; board_state_json: string }>(data, 'sessions', [input.sessionId])
+        : null;
+      if (input.sessionId && session?.class_id !== cls.id) {
+        throw new FirebaseDomainError(404, 'NOT_FOUND', 'Sesi kelas tidak ditemukan.');
+      }
+      if (snapGet(data, 'materials', [materialId]) ||
+          snapRows(data, 'materials').some(row => row.share_token === token)) {
+        throw new FirebaseDomainError(409, 'CONFLICT', 'Gagal membuat tautan materi unik.');
+      }
+      if (input.publishToMading && snapGet(data, 'mading_entries', [madingId])) {
+        throw new FirebaseDomainError(409, 'CONFLICT', 'ID entri Mading sudah dipakai.');
+      }
+      const board = input.boardElements
+        ? sanitizeBoardElements(input.boardElements)
+        : safeJsonParse<BoardElement[]>(session?.board_state_json ?? '[]', []);
+      const row: MaterialDbRow = {
+        id: materialId, class_id: cls.id, session_id: session?.id ?? null, teacher_id: teacher.id,
+        title: sanitizeText(input.title, 150), summary: sanitizeText(input.summary, 1000),
+        language: input.language, board_elements_json: JSON.stringify(board), share_token: token,
+        is_published: input.publishToMading ? 1 : 0, created_at: now, updated_at: now,
+      };
+      snapPut(data, 'materials', [row.id], { ...row });
+      if (input.publishToMading) {
+        snapPut(data, 'mading_entries', [madingId], {
+          id: madingId, class_id: row.class_id, material_id: row.id, teacher_id: row.teacher_id,
+          title: row.title, summary: row.summary, language: row.language,
+          content_json: row.board_elements_json, pinned: 0, published_at: now, updated_at: now,
+        });
+      }
+      return row;
+    });
+    const material = mapMaterialRow(row);
+    return NextResponse.json({
+      material, shareUrl: `${getRequestOrigin(request)}/app/materials/${material.shareToken}`,
+    }, { status: 201 });
+  });
 
   const db = getDb();
   const cls = db

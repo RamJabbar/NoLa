@@ -2,9 +2,19 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { setSessionCookie, verifyPassword } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable } from '@/lib/db/firebase-store';
+import {
+  eqNoCase,
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeAdminUser,
+  normalizeStudentAccount,
+  normalizeTeacher,
+} from '@/lib/db/firebase-utils';
 import { jsonError } from '@/app/api/_lib/helpers';
 import {
   findLatestStudentEnrollment,
+  findLatestStudentEnrollmentAsync,
   toAdminSessionUser,
   toStudentSessionUser,
   toTeacherSessionUser,
@@ -45,10 +55,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError('Email / NIS dan password wajib diisi.', 400);
   }
 
-  const db = getDb();
+  const useFirebase = isFirebaseDataStore();
+  const db = useFirebase ? null : getDb();
   const explicitRole = data.isGuru ?? data.is_guru;
   const requestedRole = data.role;
 
+  try {
   // Management portal login (Superadmin or Admin ONLY)
   if (
     requestedRole === 'management' ||
@@ -56,14 +68,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     requestedRole === 'superadmin' ||
     (explicitRole === undefined && identifierRaw.includes('@'))
   ) {
-    const adminRow = db
-      .prepare(
-        `SELECT id, name, email, password_hash, role, created_by, created_at, updated_at
-         FROM admin_users
-         WHERE email = ? COLLATE NOCASE
-         LIMIT 1`
-      )
-      .get(identifierRaw.toLowerCase()) as AdminUserDbRow | undefined;
+    const adminRow = useFirebase
+      ? (await listFirebaseTable<Record<string, unknown>>('admin_users'))
+          .map(normalizeAdminUser)
+          .find((a) => eqNoCase(a.email, identifierRaw))
+      : (db!
+          .prepare(
+            `SELECT id, name, email, password_hash, role, created_by, created_at, updated_at
+             FROM admin_users
+             WHERE email = ? COLLATE NOCASE
+             LIMIT 1`
+          )
+          .get(identifierRaw.toLowerCase()) as AdminUserDbRow | undefined);
 
     if (adminRow && verifyPassword(rawPassword, adminRow.password_hash)) {
       const adminUser = toAdminSessionUser(adminRow);
@@ -106,14 +122,18 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   // Check teacher login when isGuru=true OR when no explicit role & email provided
   if (explicitRole === true || (explicitRole === undefined && identifierRaw.includes('@'))) {
-    const teacherRow = db
-      .prepare(
-        `SELECT id, name, email, mapel, password_hash, preferred_language, created_at, updated_at
-         FROM teachers
-         WHERE email = ? COLLATE NOCASE
-         LIMIT 1`
-      )
-      .get(identifierRaw.toLowerCase()) as TeacherDbRow | undefined;
+    const teacherRow = useFirebase
+      ? (await listFirebaseTable<Record<string, unknown>>('teachers'))
+          .map(normalizeTeacher)
+          .find((t) => eqNoCase(t.email, identifierRaw))
+      : (db!
+          .prepare(
+            `SELECT id, name, email, mapel, password_hash, preferred_language, created_at, updated_at
+             FROM teachers
+             WHERE email = ? COLLATE NOCASE
+             LIMIT 1`
+          )
+          .get(identifierRaw.toLowerCase()) as TeacherDbRow | undefined);
 
     if (teacherRow && verifyPassword(rawPassword, teacherRow.password_hash)) {
       const teacherUser = toTeacherSessionUser(teacherRow);
@@ -151,17 +171,27 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   // Student login by NIS or optional email
   const cleanNis = identifierRaw.replace(/\s+/g, '');
-  const studentRow = db
-    .prepare(
-      `SELECT id, nama, kelas, email, nis, password_hash, created_at, updated_at
-       FROM student_accounts
-       WHERE nis = ? COLLATE NOCASE OR email = ? COLLATE NOCASE
-       LIMIT 1`
-    )
-    .get(cleanNis, identifierRaw.toLowerCase()) as StudentAccountDbRow | undefined;
+  const studentRow = useFirebase
+    ? (await listFirebaseTable<Record<string, unknown>>('student_accounts'))
+        .map(normalizeStudentAccount)
+        .find(
+          (s) =>
+            eqNoCase(s.nis, cleanNis) ||
+            (s.email !== null && eqNoCase(s.email, identifierRaw))
+        )
+    : (db!
+        .prepare(
+          `SELECT id, nama, kelas, email, nis, password_hash, created_at, updated_at
+           FROM student_accounts
+           WHERE nis = ? COLLATE NOCASE OR email = ? COLLATE NOCASE
+           LIMIT 1`
+        )
+        .get(cleanNis, identifierRaw.toLowerCase()) as StudentAccountDbRow | undefined);
 
   if (studentRow && verifyPassword(rawPassword, studentRow.password_hash)) {
-    const enrollment = findLatestStudentEnrollment(db, studentRow.id);
+    const enrollment = useFirebase
+      ? await findLatestStudentEnrollmentAsync(studentRow.id)
+      : findLatestStudentEnrollment(db!, studentRow.id);
     const studentUser = toStudentSessionUser(studentRow, enrollment);
     const dummy = NextResponse.json({}, { status: 200 });
     const issued = setSessionCookie(dummy, studentUser, { request });
@@ -196,4 +226,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   return jsonError('Kredensial login tidak cocok. Periksa kembali Email/NIS dan password.', 401);
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
+  }
 }

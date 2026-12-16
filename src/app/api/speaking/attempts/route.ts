@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, transactFirebase, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { FirebaseDomainError, normalizeSpeakingAttempt, snapGet, snapPut } from '@/lib/db/firebase-utils';
+import { firebasePublicationResponse } from '@/lib/db/publications';
 import { compareSpokenSentence } from '@/lib/logic/speaking';
 import { generateId, sanitizeText } from '@/lib/security';
 import { jsonError, parseJsonBody, safeJsonParse } from '@/app/api/_lib/helpers';
@@ -24,6 +27,13 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (!student) {
     return NextResponse.json({ attempts: [] }, { status: 200 });
   }
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const rows = (await listFirebaseTable<Record<string, unknown>>('speaking_attempts'))
+      .map(normalizeSpeakingAttempt).filter(row => row.student_id === student.id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30);
+    return NextResponse.json({ attempts: mapAttempts(rows) });
+  });
 
   const db = getDb();
   const rows = db
@@ -51,7 +61,11 @@ export async function GET(request: Request): Promise<NextResponse> {
     created_at: string;
   }>;
 
-  const attempts = rows.map((r) => ({
+  return NextResponse.json({ attempts: mapAttempts(rows) });
+}
+
+function mapAttempts(rows: ReturnType<typeof normalizeSpeakingAttempt>[]) {
+  return rows.map((r) => ({
     id: r.id,
     classId: r.class_id,
     sessionId: r.session_id,
@@ -66,7 +80,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     createdAt: r.created_at,
   }));
 
-  return NextResponse.json({ attempts }, { status: 200 });
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -89,6 +102,34 @@ export async function POST(request: Request): Promise<NextResponse> {
   const student = await getStudentSession(request);
   let saved = false;
   let attemptId: string | null = null;
+
+  if (student && usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const input = parsed.data;
+    const id = generateId('spka');
+    const now = new Date().toISOString();
+    await transactFirebase(data => {
+      const enrollment = snapGet<{ class_id: string }>(data, 'students', [student.id]);
+      if (!enrollment || enrollment.class_id !== student.classId) {
+        throw new FirebaseDomainError(403, 'FORBIDDEN', 'Keanggotaan kelas belum tersedia.');
+      }
+      if (input.sessionId) {
+        const session = snapGet<{ class_id: string }>(data, 'sessions', [input.sessionId]);
+        if (session?.class_id !== student.classId) {
+          throw new FirebaseDomainError(400, 'INVALID_SESSION', 'Sesi kelas tidak ditemukan atau bukan milik kelas Anda.');
+        }
+      }
+      if (snapGet(data, 'speaking_attempts', [id])) {
+        throw new FirebaseDomainError(409, 'CONFLICT', 'ID latihan bicara sudah dipakai.');
+      }
+      snapPut(data, 'speaking_attempts', [id], {
+        id, class_id: student.classId, session_id: input.sessionId, student_id: student.id,
+        sentence_id: input.sentenceId, target_sentence: targetSentence, spoken_text: spokenText,
+        language: input.language, accuracy: evaluation.accuracy,
+        wrong_words_json: JSON.stringify(evaluation.wrongWords), feedback_key: evaluation.feedbackKey, created_at: now,
+      });
+    });
+    return NextResponse.json({ evaluation, saved: true, attemptId: id }, { status: 201 });
+  });
 
   if (student) {
     const db = getDb();

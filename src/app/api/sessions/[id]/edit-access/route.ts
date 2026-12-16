@@ -2,6 +2,17 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getBothSessions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { transactFirebase } from '@/lib/db/firebase-store';
+import {
+  FirebaseDomainError,
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeClass,
+  normalizeSession,
+  normalizeStudent,
+  snapGet,
+  snapPut,
+} from '@/lib/db/firebase-utils';
 import {
   emitToSession,
   jsonError,
@@ -34,6 +45,151 @@ export async function POST(
 
   const parsed = await parseJsonBody(request, editAccessSchema);
   if (!parsed.ok) return parsed.response;
+
+  if (isFirebaseDataStore()) {
+    try {
+      const now = new Date().toISOString();
+      const result = await transactFirebase((snap) => {
+        const rawSess = snapGet<Record<string, unknown>>(snap, 'sessions', [id]);
+        if (!rawSess) {
+          throw new FirebaseDomainError(404, 'SESSION_NOT_FOUND', 'Sesi kelas tidak ditemukan.');
+        }
+        const row = normalizeSession(rawSess);
+        const rawCls = snapGet<Record<string, unknown>>(snap, 'classes', [row.class_id]);
+        if (!rawCls) {
+          throw new FirebaseDomainError(404, 'SESSION_NOT_FOUND', 'Sesi kelas tidak ditemukan.');
+        }
+        const cls = normalizeClass(rawCls);
+
+        const existingRequests = safeJsonParse<EditAccessRequest[]>(row.edit_requests_json, []);
+        let nextLock = row.edit_lock_student_id;
+        let nextRequests = existingRequests;
+
+        if (parsed.data.action === 'request') {
+          if (!student) {
+            throw new FirebaseDomainError(
+              401,
+              'UNAUTHORIZED',
+              'Masuk sebagai siswa untuk meminta izin edit papan.'
+            );
+          }
+          if (student.classId !== row.class_id) {
+            throw new FirebaseDomainError(
+              403,
+              'FORBIDDEN',
+              'Anda tidak terdaftar di kelas untuk sesi ini.'
+            );
+          }
+          if (row.edit_lock_student_id !== student.id) {
+            const filtered = existingRequests.filter((r) => r.studentId !== student.id);
+            filtered.push({
+              studentId: student.id,
+              nickname: student.nickname,
+              requestedAt: now,
+            });
+            nextRequests = filtered.slice(-MAX_EDIT_REQUESTS);
+            snapPut(snap, 'sessions', [row.id], {
+              ...row,
+              edit_requests_json: JSON.stringify(nextRequests),
+              updated_at: now,
+            });
+          }
+        } else if (parsed.data.action === 'grant') {
+          if (!teacher) {
+            throw new FirebaseDomainError(
+              401,
+              'UNAUTHORIZED',
+              'Masuk sebagai guru untuk memberikan izin edit papan.'
+            );
+          }
+          if (teacher.id !== cls.teacher_id) {
+            throw new FirebaseDomainError(
+              403,
+              'FORBIDDEN',
+              'Hanya guru pemilik kelas yang dapat memberikan izin edit.'
+            );
+          }
+          if (!parsed.data.studentId) {
+            throw new FirebaseDomainError(
+              400,
+              'MISSING_STUDENT_ID',
+              'studentId wajib diisi untuk memberikan izin edit.'
+            );
+          }
+          const rawSt = snapGet<Record<string, unknown>>(snap, 'students', [parsed.data.studentId]);
+          const st = rawSt ? normalizeStudent(rawSt) : null;
+          if (!st || st.class_id !== row.class_id) {
+            throw new FirebaseDomainError(
+              404,
+              'STUDENT_NOT_FOUND',
+              'Siswa penerima izin edit tidak ditemukan di kelas ini.'
+            );
+          }
+          nextLock = parsed.data.studentId;
+          nextRequests = existingRequests.filter((r) => r.studentId !== parsed.data.studentId);
+          snapPut(snap, 'sessions', [row.id], {
+            ...row,
+            edit_lock_student_id: nextLock,
+            edit_requests_json: JSON.stringify(nextRequests),
+            updated_at: now,
+          });
+        } else {
+          if (!teacher) {
+            throw new FirebaseDomainError(
+              401,
+              'UNAUTHORIZED',
+              'Masuk sebagai guru untuk mencabut izin edit papan.'
+            );
+          }
+          if (teacher.id !== cls.teacher_id) {
+            throw new FirebaseDomainError(
+              403,
+              'FORBIDDEN',
+              'Hanya guru pemilik kelas yang dapat mencabut izin edit.'
+            );
+          }
+          const targetId = parsed.data.studentId;
+          nextLock =
+            !targetId || row.edit_lock_student_id === targetId
+              ? null
+              : row.edit_lock_student_id;
+          nextRequests = targetId
+            ? existingRequests.filter((r) => r.studentId !== targetId)
+            : existingRequests;
+          snapPut(snap, 'sessions', [row.id], {
+            ...row,
+            edit_lock_student_id: nextLock,
+            edit_requests_json: JSON.stringify(nextRequests),
+            updated_at: now,
+          });
+        }
+
+        return {
+          sessionId: row.id,
+          editLockStudentId: nextLock,
+          editRequests: nextRequests,
+        };
+      });
+
+      emitToSession(result.sessionId, 'edit_access_state', {
+        sessionId: result.sessionId,
+        editLockStudentId: result.editLockStudentId,
+        editRequests: result.editRequests,
+      });
+
+      return NextResponse.json(
+        {
+          editLockStudentId: result.editLockStudentId,
+          editRequests: result.editRequests,
+        },
+        { status: 200 }
+      );
+    } catch (err) {
+      const fbErr = handleFirebaseRouteError(err);
+      if (fbErr) return fbErr;
+      throw err;
+    }
+  }
 
   const db = getDb();
   const row = db

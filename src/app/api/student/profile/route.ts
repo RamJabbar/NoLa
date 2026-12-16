@@ -1,9 +1,20 @@
 import { NextResponse } from 'next/server';
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord } from '@/lib/db/firebase-store';
+import {
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeChallenge,
+  normalizeClass,
+  normalizeSpeakingAttempt,
+  normalizeStudent,
+  normalizeSubmission,
+} from '@/lib/db/firebase-utils';
 import { calculateStudentLevel } from '@/lib/logic/scoring';
 import {
   getStudentPointsAndLevel,
+  getStudentPointsAndLevelFromSubmissions,
   jsonError,
   safeJsonParse,
 } from '@/app/api/_lib/helpers';
@@ -13,6 +24,143 @@ export async function GET(request: Request): Promise<NextResponse> {
   const studentSession = await getStudentSession(request);
   if (!studentSession) {
     return jsonError('Masuk sebagai siswa untuk melihat profil progres.', 401);
+  }
+
+  if (isFirebaseDataStore()) {
+    try {
+      const rawSt = await readFirebaseRecord<Record<string, unknown>>('students', [studentSession.id]);
+      if (!rawSt) return jsonError('Profil siswa tidak ditemukan.', 404);
+      const st = normalizeStudent(rawSt);
+      const rawCls = await readFirebaseRecord<Record<string, unknown>>('classes', [st.class_id]);
+      if (!rawCls) return jsonError('Profil siswa tidak ditemukan.', 404);
+      const cls = normalizeClass(rawCls);
+
+      const [rawSubs, rawChallenges, rawSpeaking, rawClassStudents] = await Promise.all([
+        listFirebaseTable<Record<string, unknown>>('submissions'),
+        listFirebaseTable<Record<string, unknown>>('challenges'),
+        listFirebaseTable<Record<string, unknown>>('speaking_attempts'),
+        cls.leaderboard_enabled === 1
+          ? listFirebaseTable<Record<string, unknown>>('students')
+          : Promise.resolve([]),
+      ]);
+
+      const allSubmissions = rawSubs.map(normalizeSubmission);
+      const challengeMap = new Map(
+        rawChallenges.map((c) => {
+          const ch = normalizeChallenge(c);
+          return [ch.id, ch];
+        })
+      );
+
+      const stats = getStudentPointsAndLevelFromSubmissions(st.id, allSubmissions);
+      const levelInfo = calculateStudentLevel(stats.totalPoints);
+
+      const submissions = allSubmissions
+        .filter((s) => s.student_id === st.id && challengeMap.has(s.challenge_id))
+        .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
+        .slice(0, 50)
+        .map((s) => {
+          const ch = challengeMap.get(s.challenge_id)!;
+          return {
+            id: s.id,
+            challengeId: s.challenge_id,
+            challengeTitle: ch.title,
+            difficulty: ch.difficulty,
+            language: ch.language,
+            attemptNumber: s.attempt_number,
+            score: Math.round(Number(s.score)),
+            maxScore: Math.round(Number(s.max_score)),
+            pointsAwarded: s.points_awarded,
+            submittedAt: s.submitted_at,
+          };
+        });
+
+      const mySpeaking = rawSpeaking
+        .map(normalizeSpeakingAttempt)
+        .filter((r) => r.student_id === st.id)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      const totalSpeaking = mySpeaking.length;
+      const avgAccuracy =
+        totalSpeaking > 0
+          ? Math.round(
+              (mySpeaking.reduce((acc, r) => acc + Number(r.accuracy), 0) / totalSpeaking) * 100
+            )
+          : 0;
+      const recentAttempts = mySpeaking.slice(0, 20).map((r) => ({
+        id: r.id,
+        targetSentence: r.target_sentence,
+        spokenText: r.spoken_text,
+        language: r.language,
+        accuracy: Math.round(Number(r.accuracy) * 100),
+        wrongWords: safeJsonParse<string[]>(r.wrong_words_json, []),
+        feedbackKey: r.feedback_key,
+        createdAt: r.created_at,
+      }));
+
+      const leaderboardEnabled = cls.leaderboard_enabled === 1;
+      let leaderboard: Array<{
+        rank: number;
+        nickname: string;
+        level: number;
+        totalPoints: number;
+        isMe: boolean;
+      }> | null = null;
+
+      if (leaderboardEnabled) {
+        leaderboard = rawClassStudents
+          .map(normalizeStudent)
+          .filter((cs) => cs.class_id === st.class_id)
+          .map((cs) => {
+            const pts = getStudentPointsAndLevelFromSubmissions(cs.id, allSubmissions).totalPoints;
+            const lv = calculateStudentLevel(pts);
+            return {
+              id: cs.id,
+              nickname: cs.nickname,
+              level: lv.level,
+              totalPoints: pts,
+              isMe: cs.id === st.id,
+            };
+          })
+          .sort((a, b) => b.totalPoints - a.totalPoints || a.nickname.localeCompare(b.nickname))
+          .map((entry, idx) => ({
+            rank: idx + 1,
+            nickname: entry.nickname,
+            level: entry.level,
+            totalPoints: entry.totalPoints,
+            isMe: entry.isMe,
+          }));
+      }
+
+      return NextResponse.json(
+        {
+          student: {
+            id: st.id,
+            nickname: st.nickname,
+            classId: st.class_id,
+            className: cls.name,
+            classCode: cls.class_code,
+            totalPoints: stats.totalPoints,
+            level: levelInfo.level,
+            currentLevelMin: levelInfo.currentLevelMin,
+            nextLevelMin: levelInfo.nextLevelMin,
+            progressPercent: levelInfo.progressPercent,
+          },
+          submissions,
+          speakingSummary: {
+            totalAttempts: totalSpeaking,
+            avgAccuracy,
+            recentAttempts,
+          },
+          leaderboardEnabled,
+          leaderboard,
+        },
+        { status: 200 }
+      );
+    } catch (err) {
+      const fbErr = handleFirebaseRouteError(err);
+      if (fbErr) return fbErr;
+      throw err;
+    }
   }
 
   const db = getDb();

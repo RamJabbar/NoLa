@@ -2,6 +2,20 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStudentSession, hashPin, setSessionCookie, verifyPin } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, transactFirebase } from '@/lib/db/firebase-store';
+import {
+  FirebaseDomainError,
+  eqNoCase,
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeAttendance,
+  normalizeClass,
+  normalizeSession,
+  normalizeStudent,
+  normalizeStudentAccount,
+  snapPut,
+  snapRows,
+} from '@/lib/db/firebase-utils';
 import { generateId, normalizeClassCode, sanitizeNickname } from '@/lib/security';
 import {
   emitToSession,
@@ -11,10 +25,11 @@ import {
 } from '@/app/api/_lib/helpers';
 import {
   enrollStudentAccountInClass,
+  enrollStudentAccountInClassAsync,
   toStudentSessionUser,
   type StudentAccountDbRow,
 } from '@/app/api/_lib/auth-service';
-import type { StudentSessionUser } from '@/types';
+import type { AttendanceRecord, StudentSessionUser } from '@/types';
 
 const studentJoinSchema = z.object({
   classCode: z.string().trim().min(4, 'Kode kelas minimal 4 karakter').max(12),
@@ -38,57 +53,224 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError('Kode kelas tidak valid.', 400);
   }
 
-  const db = getDb();
+  const useFirebase = isFirebaseDataStore();
+  const db = useFirebase ? null : getDb();
   const existingSession = await getStudentSession(request);
 
-  // If authenticated via registered student account, enroll directly without needing re-registration
-  if (existingSession?.accountId) {
-    const accountRow = db
-      .prepare('SELECT id, nama, kelas, email, nis FROM student_accounts WHERE id = ?')
-      .get(existingSession.accountId) as
-      | Pick<StudentAccountDbRow, 'id' | 'nama' | 'kelas' | 'email' | 'nis'>
-      | undefined;
+  try {
+    // If authenticated via registered student account, enroll directly without needing re-registration
+    if (existingSession?.accountId) {
+      const accountRow = useFirebase
+        ? (await listFirebaseTable<Record<string, unknown>>('student_accounts'))
+            .map(normalizeStudentAccount)
+            .find((a) => a.id === existingSession.accountId)
+        : (db!
+            .prepare('SELECT id, nama, kelas, email, nis FROM student_accounts WHERE id = ?')
+            .get(existingSession.accountId) as
+            | Pick<StudentAccountDbRow, 'id' | 'nama' | 'kelas' | 'email' | 'nis'>
+            | undefined);
 
-    if (accountRow) {
-      const enrollment = enrollStudentAccountInClass(db, accountRow, classCode);
-      if (!enrollment) {
-        return jsonError('Kode kelas tidak ditemukan. Periksa kembali kode dari gurumu.', 404);
+      if (accountRow) {
+        const enrollment = useFirebase
+          ? await enrollStudentAccountInClassAsync(accountRow, classCode)
+          : enrollStudentAccountInClass(db!, accountRow, classCode);
+        if (!enrollment) {
+          return jsonError('Kode kelas tidak ditemukan. Periksa kembali kode dari gurumu.', 404);
+        }
+        const updatedUser = toStudentSessionUser(accountRow, enrollment);
+        const scratch = NextResponse.json({}, { status: 200 });
+        const issued = setSessionCookie(scratch, updatedUser, { request });
+
+        const response = NextResponse.json(
+          {
+            student: updatedUser,
+            isNewStudent: false,
+            classId: enrollment.classId,
+            className: enrollment.className,
+            classCode: enrollment.classCode,
+            activeSessionId: enrollment.activeSessionId,
+            token: issued.token,
+            tokenType: issued.tokenType,
+            expiresIn: issued.expiresIn,
+            expiresAt: issued.expiresAt,
+          },
+          { status: 200 }
+        );
+        setSessionCookie(response, updatedUser, {
+          request,
+          token: issued.token,
+          ttlSeconds: issued.expiresIn,
+        });
+        return response;
       }
-      const updatedUser = toStudentSessionUser(accountRow, enrollment);
-      const scratch = NextResponse.json({}, { status: 200 });
-      const issued = setSessionCookie(scratch, updatedUser, { request });
+    }
+
+    const nickname = sanitizeNickname(parsed.data.nickname);
+    const pin = parsed.data.pin;
+    if (!nickname) {
+      return jsonError('Nama panggilan siswa tidak valid.', 400);
+    }
+
+    if (useFirebase) {
+      const now = new Date().toISOString();
+      const candidatePinHash = pin ? hashPin(pin) : null;
+      const txResult = await transactFirebase<{
+        studentRow: { id: string; class_id: string; nickname: string };
+        cls: { id: string; name: string; class_code: string };
+        isNewStudent: boolean;
+        activeSessionId: string | null;
+        attendance: AttendanceRecord[];
+      }>((snap) => {
+        const cls = snapRows<Record<string, unknown>>(snap, 'classes')
+          .map(normalizeClass)
+          .find((c) => eqNoCase(c.class_code, classCode));
+        if (!cls) {
+          throw new FirebaseDomainError(
+            404,
+            'CLASS_NOT_FOUND',
+            'Kode kelas tidak ditemukan. Periksa kembali kode dari gurumu.'
+          );
+        }
+
+        const students = snapRows<Record<string, unknown>>(snap, 'students').map(normalizeStudent);
+        let studentRow = students.find(
+          (s) => s.class_id === cls.id && eqNoCase(s.nickname, nickname)
+        );
+        let isNewStudent = false;
+
+        if (studentRow) {
+          if (studentRow.pin_hash) {
+            if (!pin || !verifyPin(pin, studentRow.pin_hash)) {
+              throw new FirebaseDomainError(
+                401,
+                'PIN_REQUIRED',
+                'Nama panggilan ini dilindungi PIN 4 digit. Masukkan PIN yang benar atau gunakan nama panggilan lain.',
+                { requiresPin: true }
+              );
+            }
+          } else if (pin) {
+            if (existingSession?.id !== studentRow.id) {
+              throw new FirebaseDomainError(
+                409,
+                'NICKNAME_TAKEN',
+                'Nama panggilan ini sudah terdaftar tanpa PIN. Masuk tanpa PIN jika ini akun Anda, atau gunakan nama panggilan lain.'
+              );
+            }
+            studentRow = { ...studentRow, pin_hash: candidatePinHash, updated_at: now };
+            snapPut(snap, 'students', [studentRow.id], studentRow as unknown as Record<string, unknown>);
+          }
+        } else {
+          const studentId = generateId('student');
+          studentRow = {
+            id: studentId,
+            class_id: cls.id,
+            account_id: null,
+            nickname,
+            pin_hash: candidatePinHash,
+            created_at: now,
+            updated_at: now,
+          };
+          snapPut(snap, 'students', [studentId], studentRow as unknown as Record<string, unknown>);
+          isNewStudent = true;
+        }
+
+        const activeSession = snapRows<Record<string, unknown>>(snap, 'sessions')
+          .map(normalizeSession)
+          .filter((s) => s.class_id === cls.id && s.is_active === 1)
+          .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+
+        let attendance: AttendanceRecord[] = [];
+        if (activeSession) {
+          const allAtt = snapRows<Record<string, unknown>>(snap, 'attendance').map(
+            normalizeAttendance
+          );
+          const prevAtt = allAtt.find(
+            (a) => a.session_id === activeSession.id && a.student_id === studentRow!.id
+          );
+          const attRow = prevAtt
+            ? { ...prevAtt, status: 'present' as const, updated_at: now }
+            : {
+                id: generateId('att'),
+                session_id: activeSession.id,
+                student_id: studentRow.id,
+                status: 'present' as const,
+                joined_at: now,
+                updated_at: now,
+              };
+          snapPut(snap, 'attendance', [attRow.id], attRow as unknown as Record<string, unknown>);
+
+          const studentMap = new Map(
+            snapRows<Record<string, unknown>>(snap, 'students')
+              .map(normalizeStudent)
+              .map((st) => [st.id, st])
+          );
+          attendance = snapRows<Record<string, unknown>>(snap, 'attendance')
+            .map(normalizeAttendance)
+            .filter((a) => a.session_id === activeSession.id && studentMap.has(a.student_id))
+            .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+            .map((a) => ({
+              id: a.id,
+              sessionId: a.session_id,
+              studentId: a.student_id,
+              nickname: studentMap.get(a.student_id)!.nickname,
+              status: a.status,
+              joinedAt: a.joined_at,
+              updatedAt: a.updated_at,
+            }));
+        }
+
+        return {
+          studentRow: { id: studentRow.id, class_id: studentRow.class_id, nickname: studentRow.nickname },
+          cls: { id: cls.id, name: cls.name, class_code: cls.class_code },
+          isNewStudent,
+          activeSessionId: activeSession?.id ?? null,
+          attendance,
+        };
+      });
+
+      if (txResult.activeSessionId) {
+        emitToSession(txResult.activeSessionId, 'attendance_state', {
+          sessionId: txResult.activeSessionId,
+          attendance: txResult.attendance,
+        });
+      }
+
+      const studentUser: StudentSessionUser = {
+        role: 'student',
+        id: txResult.studentRow.id,
+        classId: txResult.cls.id,
+        classCode: txResult.cls.class_code,
+        nickname: txResult.studentRow.nickname,
+      };
+
+      const status = txResult.isNewStudent ? 201 : 200;
+      const scratch = NextResponse.json({}, { status });
+      const issued = setSessionCookie(scratch, studentUser, { request });
 
       const response = NextResponse.json(
         {
-          student: updatedUser,
-          isNewStudent: false,
-          classId: enrollment.classId,
-          className: enrollment.className,
-          classCode: enrollment.classCode,
-          activeSessionId: enrollment.activeSessionId,
+          student: studentUser,
+          isNewStudent: txResult.isNewStudent,
+          classId: txResult.cls.id,
+          className: txResult.cls.name,
+          classCode: txResult.cls.class_code,
+          activeSessionId: txResult.activeSessionId,
           token: issued.token,
           tokenType: issued.tokenType,
           expiresIn: issued.expiresIn,
           expiresAt: issued.expiresAt,
         },
-        { status: 200 }
+        { status }
       );
-      setSessionCookie(response, updatedUser, {
+      setSessionCookie(response, studentUser, {
         request,
         token: issued.token,
         ttlSeconds: issued.expiresIn,
       });
       return response;
     }
-  }
 
-  const nickname = sanitizeNickname(parsed.data.nickname);
-  const pin = parsed.data.pin;
-  if (!nickname) {
-    return jsonError('Nama panggilan siswa tidak valid.', 400);
-  }
-
-  const cls = db
+  const cls = db!
     .prepare('SELECT id, name, class_code, language FROM classes WHERE class_code = ? COLLATE NOCASE')
     .get(classCode) as
     | { id: string; name: string; class_code: string; language: string }
@@ -100,7 +282,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const now = new Date().toISOString();
 
-  let studentRow = db
+  let studentRow = db!
     .prepare(
       `SELECT id, class_id, nickname, pin_hash
        FROM students
@@ -129,7 +311,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         );
       }
       const nextPinHash = hashPin(pin);
-      db.prepare('UPDATE students SET pin_hash = ?, updated_at = ? WHERE id = ?').run(
+      db!.prepare('UPDATE students SET pin_hash = ?, updated_at = ? WHERE id = ?').run(
         nextPinHash,
         now,
         studentRow.id
@@ -139,7 +321,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   } else {
     const studentId = generateId('student');
     const pinHash = pin ? hashPin(pin) : null;
-    db.prepare(
+    db!.prepare(
       `INSERT INTO students (id, class_id, nickname, pin_hash, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(studentId, cls.id, nickname, pinHash, now, now);
@@ -153,7 +335,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     isNewStudent = true;
   }
 
-  const activeSession = db
+  const activeSession = db!
     .prepare(
       `SELECT id, title FROM sessions
        WHERE class_id = ? AND is_active = 1
@@ -163,7 +345,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     .get(cls.id) as { id: string; title: string } | undefined;
 
   if (activeSession) {
-    db.prepare(
+    db!.prepare(
       `INSERT INTO attendance (id, session_id, student_id, status, joined_at, updated_at)
        VALUES (?, ?, ?, 'present', ?, ?)
        ON CONFLICT(session_id, student_id)
@@ -210,4 +392,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     ttlSeconds: issued.expiresIn,
   });
   return response;
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
+  }
 }

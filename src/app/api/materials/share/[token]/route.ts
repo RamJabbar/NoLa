@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { firebasePublicationResponse, type NamedRow } from '@/lib/db/publications';
+import { normalizeMaterial } from '@/lib/db/firebase-utils';
 import { jsonError, safeJsonParse } from '@/app/api/_lib/helpers';
 import type { BoardElement, LanguageCode } from '@/types';
 
@@ -16,6 +19,19 @@ export async function GET(
   if (!cleanToken || cleanToken.length < 8) {
     return jsonError('Tautan materi tidak valid.', 400);
   }
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const raw = (await listFirebaseTable<Record<string, unknown>>('materials'))
+      .find(material => material.share_token === cleanToken);
+    if (!raw) return jsonError('Materi tidak ditemukan atau tautan sudah tidak berlaku.', 404);
+    const row = normalizeMaterial(raw);
+    const [cls, teacher] = await Promise.all([
+      readFirebaseRecord<NamedRow>('classes', [row.class_id]),
+      readFirebaseRecord<NamedRow>('teachers', [row.teacher_id]),
+    ]);
+    if (!cls || !teacher) return jsonError('Materi tidak ditemukan atau tautan sudah tidak berlaku.', 404);
+    return publicMaterial({ ...row, class_name: cls.name, teacher_name: teacher.name });
+  });
 
   const db = getDb();
   const row = db
@@ -47,7 +63,21 @@ export async function GET(
     return jsonError('Materi tidak ditemukan atau tautan sudah tidak berlaku.', 404);
   }
 
-  const boardElements = safeJsonParse<BoardElement[]>(row.board_elements_json, []);
+  return publicMaterial(row);
+}
+
+function publicMaterial(row: {
+  id: string;
+  title: string;
+  summary: string;
+  language: LanguageCode;
+  board_elements_json: string;
+  created_at: string;
+  updated_at: string;
+  class_name: string;
+  teacher_name: string;
+}) {
+  const boardElements = safeJsonParse<BoardElement[]>(row.board_elements_json, []).filter(element => !element.isDraft);
 
   return NextResponse.json(
     {

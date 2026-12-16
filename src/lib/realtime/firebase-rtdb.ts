@@ -17,11 +17,17 @@ const SESSION_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 
 let hasLoggedPublishWarning = false;
 
+export function getFirebaseRealtimeHeaders(): Record<string, string> {
+  const token = process.env.FIREBASE_DATABASE_ACCESS_TOKEN?.trim();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export function getFirebaseSessionUrl(sessionId: string, channel?: FirebaseSessionChannel): URL | null {
   const database = process.env.FIREBASE_DATABASE_URL?.trim();
   const secret = process.env.FIREBASE_DATABASE_SECRET?.trim();
+  const token = process.env.FIREBASE_DATABASE_ACCESS_TOKEN?.trim();
   if (
-    !database || !secret || !SESSION_ID_RE.test(sessionId) ||
+    !database || (!secret && !token) || !SESSION_ID_RE.test(sessionId) ||
     process.env.NOLA_DISABLE_FIREBASE === '1' ||
     process.env.NOLA_REALTIME_TRANSPORT === 'socketio' ||
     process.env.NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT === 'socketio'
@@ -35,7 +41,9 @@ export function getFirebaseSessionUrl(sessionId: string, channel?: FirebaseSessi
   url.pathname = `/nola_private_sessions/${sessionId}${channel ? `/${channel}` : ''}.json`;
   url.search = '';
   url.hash = '';
-  url.searchParams.set('auth', secret);
+  if (!token && secret) {
+    url.searchParams.set('auth', secret);
+  }
   return url;
 }
 
@@ -76,7 +84,10 @@ export async function publishSessionEventToFirebase(
   try {
     const res = await fetch(url, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getFirebaseRealtimeHeaders(),
+      },
       body: JSON.stringify(envelope),
       signal: AbortSignal.timeout(4000),
     });

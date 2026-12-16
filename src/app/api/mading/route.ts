@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { transactFirebase, usesFirebaseDataStore } from '@/lib/db/firebase-store';
+import { FirebaseDomainError, normalizeMaterial, snapGet, snapPut, snapRows } from '@/lib/db/firebase-utils';
+import {
+  firebasePublicationResponse, joinMading, listMading, mapMadingEntry, requireOwned,
+  type MadingJoinedRow, type MadingRow, type NamedRow,
+} from '@/lib/db/publications';
 import { generateId, sanitizeText } from '@/lib/security';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 import type { LanguageCode } from '@/types';
@@ -14,37 +20,11 @@ const createMadingSchema = z.object({
   pinned: z.boolean().optional().default(false),
 });
 
-interface MadingJoinedRow {
-  id: string;
-  class_id: string;
-  material_id: string | null;
-  teacher_id: string;
-  title: string;
-  summary: string;
-  language: LanguageCode;
-  pinned: number;
-  published_at: string;
-  updated_at: string;
-  share_token: string | null;
-  class_name: string;
-  teacher_name: string;
-}
-
-function mapMadingEntry(row: MadingJoinedRow) {
-  return {
-    id: row.id,
-    classId: row.class_id,
-    materialId: row.material_id,
-    title: row.title,
-    summary: row.summary,
-    language: row.language,
-    pinned: row.pinned === 1,
-    publishedAt: row.published_at,
-    updatedAt: row.updated_at,
-    shareToken: row.share_token,
-    className: row.class_name,
-    teacherName: row.teacher_name,
-  };
+function madingListResponse(rows: MadingJoinedRow[], query: string) {
+  const entries = rows.map(mapMadingEntry).filter(entry =>
+    !query || `${entry.title} ${entry.summary} ${entry.className} ${entry.teacherName}`.toLowerCase().includes(query)
+  );
+  return NextResponse.json({ entries });
 }
 
 /**
@@ -56,6 +36,15 @@ export async function GET(request: Request): Promise<NextResponse> {
   const languageParam = url.searchParams.get('language')?.trim();
   const classIdParam = url.searchParams.get('classId')?.trim();
   const qParam = url.searchParams.get('q')?.trim().toLowerCase() ?? '';
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const language = languageParam === 'id' || languageParam === 'en' || languageParam === 'de'
+      ? languageParam : null;
+    const rows = (await listMading()).filter(row =>
+      (!language || row.language === language) && (!classIdParam || row.class_id === classIdParam)
+    );
+    return madingListResponse(rows, qParam);
+  });
 
   const whereClauses: string[] = [];
   const params: unknown[] = [];
@@ -88,16 +77,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     )
     .all(...params) as MadingJoinedRow[];
 
-  let entries = rows.map(mapMadingEntry);
-
-  if (qParam) {
-    entries = entries.filter((e) => {
-      const haystack = `${e.title} ${e.summary} ${e.className} ${e.teacherName}`.toLowerCase();
-      return haystack.includes(qParam);
-    });
-  }
-
-  return NextResponse.json({ entries }, { status: 200 });
+  return madingListResponse(rows, qParam);
 }
 
 /**
@@ -111,6 +91,37 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const parsed = await parseJsonBody(request, createMadingSchema);
   if (!parsed.ok) return parsed.response;
+
+  if (usesFirebaseDataStore()) return firebasePublicationResponse(async () => {
+    const input = parsed.data;
+    const newEntryId = generateId('mading');
+    const now = new Date().toISOString();
+    const entry = await transactFirebase(data => {
+      const raw = requireOwned(snapGet<{ teacher_id: string }>(data, 'materials', [input.materialId]),
+        teacher.id, 'Materi sumber tidak ditemukan.', 'Anda tidak memiliki izin mempublikasikan materi ini.');
+      const material = normalizeMaterial(raw);
+      const current = snapRows<MadingRow>(data, 'mading_entries')
+        .find(row => row.material_id === material.id);
+      if (!current && snapGet(data, 'mading_entries', [newEntryId])) {
+        throw new FirebaseDomainError(409, 'CONFLICT', 'ID entri Mading sudah dipakai.');
+      }
+      const row: MadingRow = {
+        id: current?.id ?? newEntryId, class_id: material.class_id,
+        material_id: material.id, teacher_id: material.teacher_id,
+        title: sanitizeText(input.title ?? material.title, 150),
+        summary: sanitizeText(input.summary ?? material.summary, 1000),
+        language: input.language ?? material.language, pinned: input.pinned ? 1 : 0,
+        published_at: current?.published_at ?? now, updated_at: now,
+      };
+      const joined = joinMading(row, snapGet<NamedRow>(data, 'classes', [row.class_id]),
+        snapGet<NamedRow>(data, 'teachers', [row.teacher_id]), material);
+      if (!joined) throw new FirebaseDomainError(404, 'NOT_FOUND', 'Materi sumber tidak ditemukan.');
+      snapPut(data, 'mading_entries', [row.id], { ...row, content_json: material.board_elements_json });
+      snapPut(data, 'materials', [material.id], { ...material, is_published: 1, updated_at: now });
+      return mapMadingEntry(joined);
+    });
+    return NextResponse.json({ entry }, { status: 201 });
+  });
 
   const db = getDb();
   const material = db

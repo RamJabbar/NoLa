@@ -1,6 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getTeacherSession } from '@/lib/auth';
 import { DEFAULT_POINT_WEIGHTS, getDb } from '@/lib/db';
+import { listFirebaseTable, readFirebaseRecord } from '@/lib/db/firebase-store';
+import {
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizeChallenge,
+  normalizeClass,
+  normalizeSpeakingAttempt,
+  normalizeStudent,
+  normalizeSubmission,
+} from '@/lib/db/firebase-utils';
 import { calculateStudentLevel } from '@/lib/logic/scoring';
 import { aggregateFrequentMissedWords } from '@/lib/logic/speaking';
 import { jsonError, safeJsonParse } from '@/app/api/_lib/helpers';
@@ -14,110 +24,200 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   const url = new URL(request.url);
   const classIdParam = url.searchParams.get('classId')?.trim();
-  const db = getDb();
+  const useFirebase = isFirebaseDataStore();
 
-  let cls:
-    | {
-        id: string;
-        teacher_id: string;
-        name: string;
-        class_code: string;
-        language: LanguageCode;
-        leaderboard_enabled: number;
-        point_weights_json: string;
+  try {
+    let cls:
+      | {
+          id: string;
+          teacher_id: string;
+          name: string;
+          class_code: string;
+          language: LanguageCode;
+          leaderboard_enabled: number;
+          point_weights_json: string;
+        }
+      | undefined;
+
+    let studentRows: Array<{ id: string; nickname: string; created_at: string }>;
+    let challengeCount: number;
+    let submissionRows: Array<{
+      student_id: string;
+      challenge_id: string;
+      score: number;
+      points_awarded: number;
+    }>;
+    let speakingRows: Array<{
+      student_id: string | null;
+      language: LanguageCode;
+      wrong_words_json: string;
+      accuracy: number;
+    }>;
+
+    if (useFirebase) {
+      if (classIdParam) {
+        const rawCls = await readFirebaseRecord<Record<string, unknown>>('classes', [classIdParam]);
+        cls = rawCls ? normalizeClass(rawCls) : undefined;
+        if (!cls) return jsonError('Kelas tidak ditemukan.', 404);
+        if (cls.teacher_id !== teacher.id) {
+          return jsonError('Anda tidak memiliki izin mengakses dasbor kelas ini.', 403);
+        }
+      } else {
+        cls = (await listFirebaseTable<Record<string, unknown>>('classes'))
+          .map(normalizeClass)
+          .filter((c) => c.teacher_id === teacher.id)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+
+        if (!cls) {
+          return NextResponse.json(
+            {
+              classInfo: null,
+              summary: {
+                avgScore: 0,
+                activeStudentsCount: 0,
+                totalStudents: 0,
+                totalSubmissions: 0,
+                totalSpeakingAttempts: 0,
+                challengeCount: 0,
+              },
+              students: [],
+              topMissedWords: [],
+            },
+            { status: 200 }
+          );
+        }
       }
-    | undefined;
 
-  if (classIdParam) {
-    cls = db
-      .prepare(
-        `SELECT id, teacher_id, name, class_code, language, leaderboard_enabled, point_weights_json
-         FROM classes
-         WHERE id = ?`
-      )
-      .get(classIdParam) as typeof cls;
+      const [rawStudents, rawChallenges, rawSubmissions, rawSpeaking] = await Promise.all([
+        listFirebaseTable<Record<string, unknown>>('students'),
+        listFirebaseTable<Record<string, unknown>>('challenges'),
+        listFirebaseTable<Record<string, unknown>>('submissions'),
+        listFirebaseTable<Record<string, unknown>>('speaking_attempts'),
+      ]);
 
-    if (!cls) {
-      return jsonError('Kelas tidak ditemukan.', 404);
-    }
-    if (cls.teacher_id !== teacher.id) {
-      return jsonError('Anda tidak memiliki izin mengakses dasbor kelas ini.', 403);
-    }
-  } else {
-    cls = db
-      .prepare(
-        `SELECT id, teacher_id, name, class_code, language, leaderboard_enabled, point_weights_json
-         FROM classes
-         WHERE teacher_id = ?
-         ORDER BY created_at DESC
-         LIMIT 1`
-      )
-      .get(teacher.id) as typeof cls;
+      studentRows = rawStudents
+        .map(normalizeStudent)
+        .filter((s) => s.class_id === cls!.id)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((s) => ({ id: s.id, nickname: s.nickname, created_at: s.created_at }));
 
-    if (!cls) {
-      return NextResponse.json(
-        {
-          classInfo: null,
-          summary: {
-            avgScore: 0,
-            activeStudentsCount: 0,
-            totalStudents: 0,
-            totalSubmissions: 0,
-            totalSpeakingAttempts: 0,
-            challengeCount: 0,
-          },
-          students: [],
-          topMissedWords: [],
-        },
-        { status: 200 }
-      );
+      challengeCount = rawChallenges
+        .map(normalizeChallenge)
+        .filter((ch) => ch.class_id === cls!.id).length;
+
+      submissionRows = rawSubmissions
+        .map(normalizeSubmission)
+        .filter((s) => s.class_id === cls!.id)
+        .map((s) => ({
+          student_id: s.student_id,
+          challenge_id: s.challenge_id,
+          score: s.score,
+          points_awarded: s.points_awarded,
+        }));
+
+      speakingRows = rawSpeaking
+        .map(normalizeSpeakingAttempt)
+        .filter((r) => r.class_id === cls!.id)
+        .map((r) => ({
+          student_id: r.student_id,
+          language: r.language,
+          wrong_words_json: r.wrong_words_json,
+          accuracy: r.accuracy,
+        }));
+    } else {
+      const db = getDb();
+
+      if (classIdParam) {
+        cls = db
+          .prepare(
+            `SELECT id, teacher_id, name, class_code, language, leaderboard_enabled, point_weights_json
+             FROM classes
+             WHERE id = ?`
+          )
+          .get(classIdParam) as typeof cls;
+
+        if (!cls) {
+          return jsonError('Kelas tidak ditemukan.', 404);
+        }
+        if (cls.teacher_id !== teacher.id) {
+          return jsonError('Anda tidak memiliki izin mengakses dasbor kelas ini.', 403);
+        }
+      } else {
+        cls = db
+          .prepare(
+            `SELECT id, teacher_id, name, class_code, language, leaderboard_enabled, point_weights_json
+             FROM classes
+             WHERE teacher_id = ?
+             ORDER BY created_at DESC
+             LIMIT 1`
+          )
+          .get(teacher.id) as typeof cls;
+
+        if (!cls) {
+          return NextResponse.json(
+            {
+              classInfo: null,
+              summary: {
+                avgScore: 0,
+                activeStudentsCount: 0,
+                totalStudents: 0,
+                totalSubmissions: 0,
+                totalSpeakingAttempts: 0,
+                challengeCount: 0,
+              },
+              students: [],
+              topMissedWords: [],
+            },
+            { status: 200 }
+          );
+        }
+      }
+
+      studentRows = db
+        .prepare(
+          `SELECT id, nickname, created_at
+           FROM students
+           WHERE class_id = ?
+           ORDER BY created_at ASC`
+        )
+        .all(cls.id) as Array<{ id: string; nickname: string; created_at: string }>;
+
+      const challengeCountRow = db
+        .prepare('SELECT COUNT(*) AS cnt FROM challenges WHERE class_id = ?')
+        .get(cls.id) as { cnt: number };
+      challengeCount = Number(challengeCountRow?.cnt ?? 0);
+
+      submissionRows = db
+        .prepare(
+          `SELECT student_id, challenge_id, score, points_awarded
+           FROM submissions
+           WHERE class_id = ?`
+        )
+        .all(cls.id) as Array<{
+        student_id: string;
+        challenge_id: string;
+        score: number;
+        points_awarded: number;
+      }>;
+
+      speakingRows = db
+        .prepare(
+          `SELECT student_id, language, wrong_words_json, accuracy
+           FROM speaking_attempts
+           WHERE class_id = ?`
+        )
+        .all(cls.id) as Array<{
+        student_id: string | null;
+        language: LanguageCode;
+        wrong_words_json: string;
+        accuracy: number;
+      }>;
     }
-  }
 
   const pointWeights = safeJsonParse<PointWeights>(
     cls.point_weights_json,
     DEFAULT_POINT_WEIGHTS
   );
-
-  const studentRows = db
-    .prepare(
-      `SELECT id, nickname, created_at
-       FROM students
-       WHERE class_id = ?
-       ORDER BY created_at ASC`
-    )
-    .all(cls.id) as Array<{ id: string; nickname: string; created_at: string }>;
-
-  const challengeCountRow = db
-    .prepare('SELECT COUNT(*) AS cnt FROM challenges WHERE class_id = ?')
-    .get(cls.id) as { cnt: number };
-  const challengeCount = Number(challengeCountRow?.cnt ?? 0);
-
-  const submissionRows = db
-    .prepare(
-      `SELECT student_id, challenge_id, score, points_awarded
-       FROM submissions
-       WHERE class_id = ?`
-    )
-    .all(cls.id) as Array<{
-    student_id: string;
-    challenge_id: string;
-    score: number;
-    points_awarded: number;
-  }>;
-
-  const speakingRows = db
-    .prepare(
-      `SELECT student_id, language, wrong_words_json, accuracy
-       FROM speaking_attempts
-       WHERE class_id = ?`
-    )
-    .all(cls.id) as Array<{
-    student_id: string | null;
-    language: LanguageCode;
-    wrong_words_json: string;
-    accuracy: number;
-  }>;
 
   // Group submissions per student
   const subsByStudent = new Map<
@@ -247,4 +347,9 @@ export async function GET(request: Request): Promise<NextResponse> {
     },
     { status: 200 }
   );
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
+  }
 }

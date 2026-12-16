@@ -1,7 +1,19 @@
 import type Database from 'better-sqlite3';
+import { getDb } from '@/lib/db';
+import { listFirebaseTable, transactFirebase, type FirebaseSnapshot } from '@/lib/db/firebase-store';
+import {
+  eqNoCase,
+  isFirebaseDataStore,
+  normalizeAttendance,
+  normalizeClass,
+  normalizeSession,
+  normalizeStudent,
+  snapPut,
+  snapRows,
+} from '@/lib/db/firebase-utils';
 import { emitToSession, listSessionAttendance } from '@/app/api/_lib/helpers';
 import { generateId, normalizeClassCode, sanitizeNickname } from '@/lib/security';
-import type { AdminSessionUser, MapelCode, LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
+import type { AdminSessionUser, AttendanceRecord, MapelCode, LanguageCode, StudentSessionUser, TeacherSessionUser } from '@/types';
 
 export interface AdminUserDbRow {
   id: string;
@@ -223,4 +235,163 @@ export function toStudentSessionUser(
     email: account.email,
     isGuru: false,
   };
+}
+
+export async function findLatestStudentEnrollmentAsync(
+  accountId: string
+): Promise<EnrolledClassInfo | null> {
+  if (!isFirebaseDataStore()) {
+    return findLatestStudentEnrollment(getDb(), accountId);
+  }
+  const [studentRows, classRows, sessionRows] = await Promise.all([
+    listFirebaseTable<Record<string, unknown>>('students'),
+    listFirebaseTable<Record<string, unknown>>('classes'),
+    listFirebaseTable<Record<string, unknown>>('sessions'),
+  ]);
+  const classMap = new Map(classRows.map((c) => {
+    const cls = normalizeClass(c);
+    return [cls.id, cls];
+  }));
+  const students = studentRows
+    .map(normalizeStudent)
+    .filter((s) => s.account_id === accountId && classMap.has(s.class_id))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const latest = students[0];
+  if (!latest) return null;
+  const cls = classMap.get(latest.class_id)!;
+  const activeSession = sessionRows
+    .map(normalizeSession)
+    .filter((s) => s.class_id === cls.id && s.is_active === 1)
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+
+  return {
+    studentRecordId: latest.id,
+    classId: cls.id,
+    classCode: cls.class_code,
+    className: cls.name,
+    nickname: latest.nickname,
+    activeSessionId: activeSession?.id ?? null,
+  };
+}
+
+export function enrollStudentAccountInSnapshot(
+  data: FirebaseSnapshot,
+  account: { id: string; nama: string },
+  classCodeOrName: string,
+  now = new Date().toISOString()
+): { enrollment: EnrolledClassInfo; attendance: AttendanceRecord[] } | null {
+  const cleanCode = normalizeClassCode(classCodeOrName);
+  const rawName = classCodeOrName.trim();
+  if (!cleanCode && !rawName) return null;
+
+  const classes = snapRows<Record<string, unknown>>(data, 'classes').map(normalizeClass);
+  const cls = classes.find(
+    (c) =>
+      eqNoCase(c.class_code, cleanCode || rawName) ||
+      eqNoCase(c.name, rawName)
+  );
+  if (!cls) return null;
+
+  const nickname = sanitizeNickname(account.nama) || 'Siswa';
+  const students = snapRows<Record<string, unknown>>(data, 'students').map(normalizeStudent);
+  let existing = students.find(
+    (s) =>
+      s.class_id === cls.id &&
+      (s.account_id === account.id || eqNoCase(s.nickname, nickname))
+  );
+
+  if (existing) {
+    if (!existing.account_id) {
+      existing = { ...existing, account_id: account.id, updated_at: now };
+      snapPut(data, 'students', [existing.id], existing as unknown as Record<string, unknown>);
+    }
+  } else {
+    const studentRecordId = generateId('student');
+    existing = {
+      id: studentRecordId,
+      class_id: cls.id,
+      account_id: account.id,
+      nickname,
+      pin_hash: null,
+      created_at: now,
+      updated_at: now,
+    };
+    snapPut(data, 'students', [studentRecordId], existing as unknown as Record<string, unknown>);
+  }
+
+  const activeSession = snapRows<Record<string, unknown>>(data, 'sessions')
+    .map(normalizeSession)
+    .filter((s) => s.class_id === cls.id && s.is_active === 1)
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+
+  let attendance: AttendanceRecord[] = [];
+  if (activeSession) {
+    const allAtt = snapRows<Record<string, unknown>>(data, 'attendance').map(normalizeAttendance);
+    const prevAtt = allAtt.find(
+      (a) => a.session_id === activeSession.id && a.student_id === existing!.id
+    );
+    const attRow = prevAtt
+      ? { ...prevAtt, status: 'present' as const, updated_at: now }
+      : {
+          id: generateId('att'),
+          session_id: activeSession.id,
+          student_id: existing.id,
+          status: 'present' as const,
+          joined_at: now,
+          updated_at: now,
+        };
+    snapPut(data, 'attendance', [attRow.id], attRow as unknown as Record<string, unknown>);
+
+    const studentMap = new Map(
+      snapRows<Record<string, unknown>>(data, 'students')
+        .map(normalizeStudent)
+        .map((st) => [st.id, st])
+    );
+    attendance = snapRows<Record<string, unknown>>(data, 'attendance')
+      .map(normalizeAttendance)
+      .filter((a) => a.session_id === activeSession.id && studentMap.has(a.student_id))
+      .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+      .map((a) => ({
+        id: a.id,
+        sessionId: a.session_id,
+        studentId: a.student_id,
+        nickname: studentMap.get(a.student_id)!.nickname,
+        status: a.status,
+        joinedAt: a.joined_at,
+        updatedAt: a.updated_at,
+      }));
+  }
+
+  return {
+    enrollment: {
+      studentRecordId: existing.id,
+      classId: cls.id,
+      classCode: cls.class_code,
+      className: cls.name,
+      nickname: existing.nickname,
+      activeSessionId: activeSession?.id ?? null,
+    },
+    attendance,
+  };
+}
+
+export async function enrollStudentAccountInClassAsync(
+  account: { id: string; nama: string },
+  classCodeOrName: string
+): Promise<EnrolledClassInfo | null> {
+  if (!isFirebaseDataStore()) {
+    return enrollStudentAccountInClass(getDb(), account, classCodeOrName);
+  }
+  const now = new Date().toISOString();
+  const txResult = await transactFirebase((data) =>
+    enrollStudentAccountInSnapshot(data, account, classCodeOrName, now)
+  );
+  if (!txResult) return null;
+  if (txResult.enrollment.activeSessionId) {
+    emitToSession(txResult.enrollment.activeSessionId, 'attendance_state', {
+      sessionId: txResult.enrollment.activeSessionId,
+      attendance: txResult.attendance,
+    });
+  }
+  return txResult.enrollment;
 }

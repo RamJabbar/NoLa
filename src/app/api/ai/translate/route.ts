@@ -3,6 +3,8 @@ import { z } from 'zod';
 import dictionaryData from '@/data/dictionary.json';
 import { getBothSessions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { listCustomDictionaryRows } from '@/lib/db/dictionary';
+import { listFirebaseTable, usesFirebaseDataStore } from '@/lib/db/firebase-store';
 import { translateText, type TranslateOptions } from '@/lib/ai/translator';
 import {
   checkAiRateLimit,
@@ -81,30 +83,13 @@ function getBundledDictionaryGlossary(): ExtraGlossaryEntry[] {
   return expanded;
 }
 
-function getCustomDictionaryGlossary(
+async function getCustomDictionaryGlossary(
   teacherId?: string,
   classId?: string
-): ExtraGlossaryEntry[] {
+): Promise<ExtraGlossaryEntry[]> {
+  if (!teacherId && !classId) return [];
   try {
-    const db = getDb();
-    let rows: Array<{
-      article: 'der' | 'die' | 'das' | null;
-      translations_json: string;
-    }> = [];
-
-    if (teacherId) {
-      rows = db
-        .prepare(
-          'SELECT article, translations_json FROM custom_dictionary_entries WHERE teacher_id = ? LIMIT 300'
-        )
-        .all(teacherId) as typeof rows;
-    } else if (classId) {
-      rows = db
-        .prepare(
-          'SELECT article, translations_json FROM custom_dictionary_entries WHERE class_id = ? LIMIT 300'
-        )
-        .all(classId) as typeof rows;
-    }
+    const rows = await listCustomDictionaryRows({ teacherId, classId: teacherId ? undefined : classId, limit: 300 });
 
     const customEntries: ExtraGlossaryEntry[] = [];
     for (const row of rows) {
@@ -128,8 +113,12 @@ function getCustomDictionaryGlossary(
   }
 }
 
-function hasActiveEditLock(studentId: string): boolean {
+async function hasActiveEditLock(studentId: string): Promise<boolean> {
   try {
+    if (usesFirebaseDataStore()) {
+      const sessions = await listFirebaseTable<{ edit_lock_student_id?: string; is_active: number }>('sessions');
+      return sessions.some(session => session.is_active === 1 && session.edit_lock_student_id === studentId);
+    }
     const db = getDb();
     const row = db
       .prepare(
@@ -152,7 +141,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
     }
 
-    if (!teacher && student && !hasActiveEditLock(student.id)) {
+    if (!teacher && student && !(await hasActiveEditLock(student.id))) {
       return jsonError(
         'Hanya guru atau siswa dengan izin edit aktif yang dapat menerjemahkan elemen papan.',
         403,
@@ -193,7 +182,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
-    const customGlossary = getCustomDictionaryGlossary(
+    const customGlossary = await getCustomDictionaryGlossary(
       teacher?.id,
       student?.classId
     );

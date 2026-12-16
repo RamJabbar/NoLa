@@ -3,6 +3,19 @@ import nodemailer from 'nodemailer';
 import { z } from 'zod';
 import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { transactFirebase } from '@/lib/db/firebase-store';
+import {
+  eqNoCase,
+  handleFirebaseRouteError,
+  isFirebaseDataStore,
+  normalizePasswordResetCode,
+  normalizeStudentAccount,
+  normalizeTeacher,
+  snapDelete,
+  snapGet,
+  snapPut,
+  snapRows,
+} from '@/lib/db/firebase-utils';
 import { checkAiRateLimit, getClientIdentifier } from '@/lib/security';
 import { jsonError } from '@/app/api/_lib/helpers';
 
@@ -28,9 +41,123 @@ export async function POST(request: Request) {
   const rate = checkAiRateLimit('password-reset:' + getClientIdentifier(request));
   if (!rate.allowed) return jsonError('Terlalu banyak permintaan. Coba lagi nanti.', 429);
 
-  const db = getDb();
+  const useFirebase = isFirebaseDataStore();
   const email = parsed.data.email.toLowerCase();
   const now = Date.now();
+
+  try {
+    if (useFirebase) {
+      if (parsed.data.action === 'request') {
+        const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+        const codeHash = digest(email, code, secret);
+        const { stored, hasAccount } = await transactFirebase((snap) => {
+          const teacher = snapRows<Record<string, unknown>>(snap, 'teachers')
+            .map(normalizeTeacher)
+            .find((t) => eqNoCase(t.email, email));
+          const student = teacher
+            ? undefined
+            : snapRows<Record<string, unknown>>(snap, 'student_accounts')
+                .map(normalizeStudentAccount)
+                .find((s) => s.email && eqNoCase(s.email, email));
+          const rawOld = snapGet<Record<string, unknown>>(snap, 'password_reset_codes', [email]);
+          const old = rawOld ? normalizePasswordResetCode(rawOld) : null;
+          if (old && now - old.requested_at < 60000) {
+            return { stored: false, hasAccount: Boolean(teacher || student) };
+          }
+          snapPut(snap, 'password_reset_codes', [email], {
+            email,
+            code_hash: codeHash,
+            expires_at: now + 600000,
+            attempts: 0,
+            requested_at: now,
+          });
+          return { stored: true, hasAccount: Boolean(teacher || student) };
+        });
+
+        if (stored && hasAccount) {
+          try {
+            const transport = nodemailer.createTransport({
+              host: SMTP_HOST,
+              port,
+              secure: port === 465,
+              requireTLS: port !== 465,
+              auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
+              connectionTimeout: 10000,
+            });
+            await transport.sendMail({
+              from: SMTP_FROM,
+              to: email,
+              subject: 'Kode reset password NoLa',
+              text: `Kode reset password NoLa: ${code}\nBerlaku selama 10 menit. Abaikan jika Anda tidak meminta reset.`,
+            });
+          } catch {
+            await transactFirebase((snap) => {
+              const cur = snapGet<Record<string, unknown>>(snap, 'password_reset_codes', [email]);
+              if (cur && cur.code_hash === codeHash) {
+                snapDelete(snap, 'password_reset_codes', [email]);
+              }
+            }).catch(() => {});
+            return jsonError('Email tidak dapat dikirim. Coba lagi nanti.', 503);
+          }
+        }
+        return Response.json(
+          { ok: true, message: 'Jika email terdaftar, kode akan dikirim.' },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+
+      const token = parsed.data.token;
+      const newHash = hashPassword(parsed.data.password);
+      const updatedIso = new Date().toISOString();
+      const valid = await transactFirebase((snap) => {
+        const rawRow = snapGet<Record<string, unknown>>(snap, 'password_reset_codes', [email]);
+        const row = rawRow ? normalizePasswordResetCode(rawRow) : null;
+        const teacher = snapRows<Record<string, unknown>>(snap, 'teachers')
+          .map(normalizeTeacher)
+          .find((t) => eqNoCase(t.email, email));
+        const student = teacher
+          ? undefined
+          : snapRows<Record<string, unknown>>(snap, 'student_accounts')
+              .map(normalizeStudentAccount)
+              .find((s) => s.email && eqNoCase(s.email, email));
+        if (!row || row.expires_at <= now || row.attempts >= 5 || (!teacher && !student)) {
+          return false;
+        }
+        const a = Buffer.from(row.code_hash, 'hex');
+        const b = Buffer.from(digest(email, token, secret), 'hex');
+        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+          snapPut(snap, 'password_reset_codes', [email], {
+            ...row,
+            attempts: row.attempts + 1,
+          });
+          return false;
+        }
+        if (teacher) {
+          snapPut(snap, 'teachers', [teacher.id], {
+            ...teacher,
+            password_hash: newHash,
+            updated_at: updatedIso,
+          });
+        } else if (student) {
+          snapPut(snap, 'student_accounts', [student.id], {
+            ...student,
+            password_hash: newHash,
+            updated_at: updatedIso,
+          });
+        }
+        snapDelete(snap, 'password_reset_codes', [email]);
+        return true;
+      });
+      if (!valid) return jsonError('Kode tidak valid atau sudah kedaluwarsa.', 400);
+      return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    throw err;
+  }
+
+  const db = getDb();
   const account = db.prepare('SELECT id FROM teachers WHERE email = ? COLLATE NOCASE').get(email) as { id: string } | undefined;
   const student = account ? undefined : db.prepare('SELECT id FROM student_accounts WHERE email = ? COLLATE NOCASE').get(email) as { id: string } | undefined;
   if (parsed.data.action === 'request') {

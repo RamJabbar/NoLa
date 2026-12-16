@@ -3,6 +3,8 @@ import { z } from 'zod';
 import bundledDictionaryData from '@/data/dictionary.json';
 import { getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { insertCustomDictionaryRow, listCustomDictionaryRows, type CustomDictRow } from '@/lib/db/dictionary';
+import { FirebaseStoreError, readFirebaseRecord, usesFirebaseDataStore } from '@/lib/db/firebase-store';
 import { generateId, sanitizeText } from '@/lib/security';
 import { jsonError, parseJsonBody, safeJsonParse } from '@/app/api/_lib/helpers';
 import type { DictionaryEntry, LanguageCode } from '@/types';
@@ -30,22 +32,6 @@ const createCustomWordSchema = z.object({
   exampleEn: z.string().trim().max(400).optional(),
   exampleDe: z.string().trim().max(400).optional(),
 });
-
-interface CustomDictRow {
-  id: string;
-  teacher_id: string;
-  class_id: string | null;
-  word: string;
-  language: LanguageCode;
-  article: 'der' | 'die' | 'das' | null;
-  part_of_speech: string;
-  translations_json: string;
-  definition_json: string;
-  example_sentence: string;
-  example_translations_json: string;
-  created_at: string;
-  updated_at: string;
-}
 
 function mapCustomRow(row: CustomDictRow): DictionaryEntry & {
   isCustom: true;
@@ -115,28 +101,13 @@ export async function GET(request: Request): Promise<NextResponse> {
   const langFilter: LanguageCode | null =
     langParam === 'id' || langParam === 'en' || langParam === 'de' ? langParam : null;
 
-  const whereClauses: string[] = [];
-  const params: unknown[] = [];
-
-  if (langFilter) {
-    whereClauses.push('language = ?');
-    params.push(langFilter);
+  let rows: CustomDictRow[];
+  try {
+    rows = await listCustomDictionaryRows({ language: langFilter, classId: classIdParam, includeGlobal: true });
+  } catch (error) {
+    if (error instanceof FirebaseStoreError) return jsonError('Kamus kustom sedang tidak tersedia.', 503);
+    throw error;
   }
-  if (classIdParam) {
-    whereClauses.push('(class_id = ? OR class_id IS NULL)');
-    params.push(classIdParam);
-  }
-
-  const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
-  const db = getDb();
-
-  const rows = db
-    .prepare(
-      `SELECT * FROM custom_dictionary_entries
-       ${whereSql}
-       ORDER BY created_at DESC`
-    )
-    .all(...params) as CustomDictRow[];
 
   const customEntries = rows
     .map(mapCustomRow)
@@ -174,16 +145,21 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseJsonBody(request, createCustomWordSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = getDb();
   let validClassId: string | null = null;
   if (parsed.data.classId) {
-    const cls = db
-      .prepare('SELECT id FROM classes WHERE id = ? AND teacher_id = ?')
-      .get(parsed.data.classId, teacher.id) as { id: string } | undefined;
-    if (!cls) {
-      return jsonError('Kelas tidak ditemukan atau bukan milik Anda.', 404);
+    try {
+      const cls = usesFirebaseDataStore()
+        ? await readFirebaseRecord<{ id: string; teacher_id: string }>('classes', [parsed.data.classId])
+        : getDb().prepare('SELECT id, teacher_id FROM classes WHERE id = ?').get(parsed.data.classId) as
+          { id: string; teacher_id: string } | undefined;
+      if (!cls || cls.teacher_id !== teacher.id) {
+        return jsonError('Kelas tidak ditemukan atau bukan milik Anda.', 404);
+      }
+      validClassId = cls.id;
+    } catch (error) {
+      if (error instanceof FirebaseStoreError) return jsonError('Penyimpanan kelas sedang tidak tersedia.', 503);
+      throw error;
     }
-    validClassId = cls.id;
   }
 
   const word = sanitizeText(parsed.data.word, 120).normalize('NFC');
@@ -215,31 +191,27 @@ export async function POST(request: Request): Promise<NextResponse> {
   const id = generateId('cdict');
   const now = new Date().toISOString();
 
-  db.prepare(
-    `INSERT INTO custom_dictionary_entries (
-       id, teacher_id, class_id, word, language, article, part_of_speech,
-       translations_json, definition_json, example_sentence, example_translations_json,
-       created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+  const row: CustomDictRow = {
     id,
-    teacher.id,
-    validClassId,
+    teacher_id: teacher.id,
+    class_id: validClassId,
     word,
-    parsed.data.language,
+    language: parsed.data.language,
     article,
-    partOfSpeech,
-    JSON.stringify(translations),
-    JSON.stringify(definition),
-    exampleSentence,
-    JSON.stringify(exampleTranslations),
-    now,
-    now
-  );
+    part_of_speech: partOfSpeech,
+    translations_json: JSON.stringify(translations),
+    definition_json: JSON.stringify(definition),
+    example_sentence: exampleSentence,
+    example_translations_json: JSON.stringify(exampleTranslations),
+    created_at: now,
+    updated_at: now,
+  };
 
-  const inserted = db
-    .prepare('SELECT * FROM custom_dictionary_entries WHERE id = ?')
-    .get(id) as CustomDictRow;
-
-  return NextResponse.json({ entry: mapCustomRow(inserted) }, { status: 201 });
+  try {
+    await insertCustomDictionaryRow(row);
+  } catch (error) {
+    if (error instanceof FirebaseStoreError) return jsonError('Kamus kustom sedang tidak tersedia.', 503);
+    throw error;
+  }
+  return NextResponse.json({ entry: mapCustomRow(row) }, { status: 201 });
 }
