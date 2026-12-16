@@ -1,21 +1,6 @@
-import fs from 'node:fs';
+import './src/lib/server-bootstrap';
 import http from 'node:http';
-import path from 'node:path';
 import next from 'next';
-
-// Auto-load primary .env (and .env.local fallback) for tsx/node/bun without requiring --env-file flags
-for (const envFile of ['.env', '.env.local']) {
-  const envPath = path.resolve(process.cwd(), envFile);
-  if (fs.existsSync(envPath)) {
-    if (typeof process.loadEnvFile === 'function') {
-      try {
-        process.loadEnvFile(envPath);
-      } catch {
-        // Ignore parse errors; Next.js will also load env files
-      }
-    }
-  }
-}
 import { Server as SocketIOServer, type Socket } from 'socket.io';
 import {
   AUTH_COOKIE_NAME,

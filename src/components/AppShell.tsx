@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <PageTransition>{children}</PageTransition>
       </main>
       {!isLearningSession && !isManajemenConsole && (
-        <footer className="no-print mt-10 bg-[#0B1A33] pb-[calc(4.75rem+env(safe-area-inset-bottom))] text-white md:pb-0">
+        <footer className="no-print mt-10 bg-[#0B1A33] pb-[calc(5.75rem+env(safe-area-inset-bottom))] text-white md:pb-0">
           <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-sm text-slate-300 sm:px-6">
             <Link href="/" className="inline-flex items-center">
               <NolaLogo light />

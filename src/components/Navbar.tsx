@@ -787,7 +787,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
         </div>
       )}
 
-      {/* Native Mobile Bottom Tab Bar (< 768px only — zero impact on desktop) */}
+      {/* Native Mobile Floating Pill Bottom Nav (< 768px only — zero impact on desktop) */}
       {!auth.admin && (
         <nav
           aria-label={
@@ -797,9 +797,9 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 ? 'Bottom Navigation'
                 : 'Navigasi Bawah'
           }
-          className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[#E7DFD3] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(11,26,51,0.07)] backdrop-blur-lg md:hidden"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 px-3 md:hidden"
         >
-          <div className="mx-auto grid max-w-lg grid-cols-5">
+          <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-1 rounded-full border border-white/12 bg-[#0B1A33] p-1.5 shadow-[0_14px_34px_rgba(11,26,51,0.34),0_4px_12px_rgba(11,26,51,0.18)]">
             {(
               [
                 {
@@ -844,28 +844,26 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               <Link
                 key={href}
                 href={href}
+                aria-label={label}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 pt-2 pb-2 transition-transform duration-150 active:scale-[0.94] ${
-                  active ? 'text-[#0B1A33]' : 'text-[#64748B]'
+                className={`flex min-h-[44px] items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
+                  active
+                    ? 'gap-2 bg-white px-4 py-2 text-[#0B1A33] shadow-[0_2px_10px_rgba(0,0,0,0.16)]'
+                    : 'w-[44px] shrink-0 text-slate-300/80 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 h-[3px] w-8 rounded-b-full bg-[#FF6B1A]"
-                  />
-                )}
                 <Icon
-                  className={`h-5 w-5 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`}
+                  className={`shrink-0 ${
+                    active ? 'h-[18px] w-[18px] text-[#FF6B1A]' : 'h-[19px] w-[19px]'
+                  }`}
+                  strokeWidth={active ? 2.4 : 1.85}
                   aria-hidden="true"
                 />
-                <span
-                  className={`max-w-full truncate text-[10px] leading-tight ${
-                    active ? 'font-extrabold text-[#0B1A33]' : 'font-semibold text-[#64748B]'
-                  }`}
-                >
-                  {label}
-                </span>
+                {active && (
+                  <span className="whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
+                    {label}
+                  </span>
+                )}
               </Link>
             ))}
           </div>
