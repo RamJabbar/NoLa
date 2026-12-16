@@ -589,14 +589,14 @@ export default function TeacherHubPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <Link
                         href={`/app/teacher/dashboard?classId=${encodeURIComponent(cls.id)}`}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/80 px-3 text-xs font-bold text-[#4A5568] transition hover:border-[#165DFC]/40 hover:bg-[#EEF4FF] hover:text-[#165DFC]"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/80 px-3 text-xs font-bold text-[#4A5568] transition hover:border-[#165DFC]/40 hover:bg-[#EEF4FF] hover:text-[#165DFC] sm:min-h-0 sm:h-9"
                       >
                         <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{messages.nav.dashboard}</span>
                       </Link>
                       <Link
                         href={`/app/teacher/challenges?classId=${encodeURIComponent(cls.id)}`}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/80 px-3 text-xs font-bold text-[#4A5568] transition hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB] hover:text-[#B94100]"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/80 px-3 text-xs font-bold text-[#4A5568] transition hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB] hover:text-[#B94100] sm:min-h-0 sm:h-9"
                       >
                         <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{messages.nav.challenges}</span>
@@ -740,13 +740,14 @@ export default function TeacherHubPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-class-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
           onClick={() => setCreateOpen(false)}
         >
           <div
-            className="nola-card w-full max-w-md p-6 shadow-xl"
+            className="nola-sheet-up max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t-2 border-[var(--nola-border)] bg-[var(--nola-surface)] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-2 sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF] sm:hidden" aria-hidden="true" />
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="create-class-title"

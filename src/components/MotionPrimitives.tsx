@@ -210,15 +210,46 @@ export function useSlidingIndicator(
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(container);
+    if (!container) return;
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => measure());
+      ro.observe(container);
+      const target =
+        activeKey !== null && activeKey !== undefined && activeKey !== -1
+          ? container.querySelector<HTMLElement>(
+              `[data-slide-key="${CSS.escape(String(activeKey))}"]`
+            )
+          : null;
+      if (target) {
+        ro.observe(target);
+      }
+    }
+
+    let mo: MutationObserver | null = null;
+    let rafId: number | null = null;
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      mo = new MutationObserver(() => {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          measure();
+        });
+      });
+      mo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-font-scale', 'style'],
+      });
+    }
+
     window.addEventListener('resize', measure);
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
+      mo?.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', measure);
     };
-  }, [containerRef, measure]);
+  }, [activeKey, containerRef, measure]);
 
   return {
     ...rect,

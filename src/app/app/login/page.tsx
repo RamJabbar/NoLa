@@ -428,9 +428,9 @@ function UnifiedAuthContent() {
           : copy.studentTitleRegister;
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-lg px-4 py-6 sm:px-6 sm:py-10">
       {/* Header */}
-      <div className="mb-6 text-center">
+      <div className="mb-5 text-center sm:mb-6">
         <div
           className={`nola-float mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] text-white shadow-[0_4px_0_#0B1A33] ${
             isGuru ? 'bg-[var(--nola-primary)]' : 'bg-[#165DFC]'
@@ -557,11 +557,11 @@ function UnifiedAuthContent() {
               ref={tabTrackRef}
               role="tablist"
               aria-label={headingTitle}
-              className="relative grid grid-cols-2 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+              className="relative grid grid-cols-2 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 sm:rounded-full"
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+                className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#0B1A33] shadow-xs sm:rounded-full"
                 style={{
                   width: tabPill.width,
                   transform: `translate3d(${tabPill.left}px, 0, 0)`,
@@ -578,7 +578,7 @@ function UnifiedAuthContent() {
                   setTab('login');
                   setError(null);
                 }}
-                className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
+                className={`relative z-10 inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-xs font-bold leading-tight transition-colors sm:min-h-10 sm:gap-2 sm:rounded-full sm:px-3 sm:text-sm ${
                   tab === 'login'
                     ? tabPill.ready
                       ? 'text-white'
@@ -586,8 +586,8 @@ function UnifiedAuthContent() {
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>{isGuru ? messages.auth.loginButton : copy.studentLoginBtn}</span>
+                <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{isGuru ? messages.auth.loginButton : copy.studentLoginBtn}</span>
               </button>
 
               <button
@@ -599,7 +599,7 @@ function UnifiedAuthContent() {
                   setTab('register');
                   setError(null);
                 }}
-                className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${
+                className={`relative z-10 inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-xs font-bold leading-tight transition-colors sm:min-h-10 sm:gap-2 sm:rounded-full sm:px-3 sm:text-sm ${
                   tab === 'register'
                     ? tabPill.ready
                       ? 'text-white'
@@ -607,8 +607,8 @@ function UnifiedAuthContent() {
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>{isGuru ? messages.auth.registerButton : copy.studentRegisterBtn}</span>
+                <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{isGuru ? messages.auth.registerButton : copy.studentRegisterBtn}</span>
               </button>
             </div>
           </div>
@@ -696,7 +696,7 @@ function UnifiedAuthContent() {
             </div>
           </form>
         ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-6">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-4 sm:p-6">
             {resetSuccess && (
               <div
                 role="status"

@@ -342,10 +342,54 @@ export default function DictionaryPage() {
   const langTabsRef = useRef<HTMLDivElement | null>(null);
   const langPill = useSlidingIndicator(langTabsRef, filterLang, [lang]);
 
+  const mobileSearchPlaceholder =
+    lang === 'de'
+      ? 'Wort suchen (ID, EN, DE)...'
+      : lang === 'en'
+        ? 'Search word (ID, EN, DE)...'
+        : 'Cari kata (ID, EN, DE)...';
+
+  const shortAllLabel =
+    lang === 'de' ? 'Alle' : lang === 'en' ? 'All' : 'Semua';
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E7DFD3] pb-6">
+    <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 md:py-8">
+      {/* Mobile-First Compact Header (< 768px) — Puts Search & Results immediately above the fold */}
+      <div className="mb-3.5 md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="font-sans text-xl font-black leading-tight tracking-tight text-[#0B1A33]">
+              {t('dictionary.title')}
+            </h1>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-extrabold tabular-nums text-emerald-900">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+              <span>{allEntries.length.toLocaleString()}</span>
+            </span>
+            {teacher && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAddOpen(true);
+                  setModalError(null);
+                }}
+                aria-label={t('dictionary.addCustomWord')}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0B1A33] bg-[#FF6B1A] text-white shadow-[0_3px_0_#0B1A33] active:scale-[0.95]"
+              >
+                <Plus className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--nola-ink-secondary)]">
+          {t('dictionary.subtitle')}
+        </p>
+      </div>
+
+      {/* Desktop Header (>= 768px — preserved identically) */}
+      <div className="mb-6 hidden flex-wrap items-end justify-between gap-4 border-b border-[#E7DFD3] pb-6 md:flex">
         <div>
           <div className="mb-2.5 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-900">
@@ -383,7 +427,7 @@ export default function DictionaryPage() {
       {savedToast && (
         <div
           role="status"
-          className="nola-dropdown-in mb-5 flex items-center justify-between gap-2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950"
+          className="nola-dropdown-in mb-4 flex items-center justify-between gap-2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 md:mb-5"
         >
           <span className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
@@ -393,15 +437,15 @@ export default function DictionaryPage() {
             type="button"
             onClick={() => setSavedToast(null)}
             aria-label={t('common.close')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-100"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-emerald-100"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* Search Bar & Language Filters */}
-      <div className="nola-card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      {/* Search Bar & Single-Row Language Filters */}
+      <div className="mb-3.5 flex flex-col gap-2.5 md:mb-6 md:flex-row md:items-center md:justify-between md:gap-3 md:rounded-[1.5rem] md:border-2 md:border-[var(--nola-border)] md:bg-[var(--nola-surface)] md:p-5 md:shadow-[0_5px_0_rgba(11,26,51,0.07),0_12px_28px_rgba(11,26,51,0.05)]">
         <div className="relative flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
@@ -411,21 +455,32 @@ export default function DictionaryPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('dictionary.searchPlaceholder')}
+            placeholder={mobileSearchPlaceholder}
             aria-label={t('dictionary.searchPlaceholder')}
-            className="touch-target w-full rounded-full border-2 border-[#E7DFD3] bg-[#FBF6EE]/80 py-2 pr-4 pl-10 text-sm text-[var(--nola-ink)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
+            className="min-h-[48px] w-full rounded-2xl border-2 border-[#E7DFD3] bg-white py-2.5 pr-11 pl-11 text-base text-[var(--nola-ink)] shadow-2xs focus:border-[#165DFC] focus:bg-white focus:outline-none md:min-h-[2.75rem] md:rounded-full md:bg-[#FBF6EE]/80 md:py-2 md:pr-10 md:pl-10 md:text-sm md:shadow-none"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label={t('common.close')}
+              className="absolute top-1/2 right-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
+        {/* Single-Row Language Segmented Control (strictly grid-cols-4 on mobile: zero wrap / zero black-blob bug) */}
         <div
           ref={langTabsRef}
           role="group"
           aria-label={t('dictionary.filterLanguage')}
-          className="relative inline-flex flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+          className="relative grid w-full grid-cols-4 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 md:inline-flex md:w-auto md:flex-nowrap md:rounded-full"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#0B1A33] shadow-xs md:rounded-full"
             style={{
               width: langPill.width,
               transform: `translate3d(${langPill.left}px, 0, 0)`,
@@ -435,10 +490,10 @@ export default function DictionaryPage() {
           />
           {(
             [
-              { value: 'all', label: t('dictionary.allLanguages') },
-              { value: 'id', label: 'ID' },
-              { value: 'en', label: 'EN' },
-              { value: 'de', label: 'DE' },
+              { value: 'all', mobileLabel: shortAllLabel, desktopLabel: t('dictionary.allLanguages') },
+              { value: 'id', mobileLabel: 'ID', desktopLabel: 'ID' },
+              { value: 'en', mobileLabel: 'EN', desktopLabel: 'EN' },
+              { value: 'de', mobileLabel: 'DE', desktopLabel: 'DE' },
             ] as const
           ).map((pill) => {
             const active = filterLang === pill.value;
@@ -447,8 +502,9 @@ export default function DictionaryPage() {
                 key={pill.value}
                 type="button"
                 data-slide-key={pill.value}
+                aria-pressed={active}
                 onClick={() => setFilterLang(pill.value)}
-                className={`relative z-10 min-h-9 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                className={`relative z-10 flex min-h-[44px] min-w-0 items-center justify-center whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-bold transition-colors md:min-h-9 md:rounded-full md:px-4 ${
                   active
                     ? langPill.ready
                       ? 'text-white'
@@ -456,25 +512,44 @@ export default function DictionaryPage() {
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >
-                {pill.label}
+                <span className="truncate md:hidden">{pill.mobileLabel}</span>
+                <span className="hidden md:inline">{pill.desktopLabel}</span>
               </button>
             );
           })}
         </div>
+
+        {/* Mobile Quick German Umlaut Chips when DE filter is active */}
+        {filterLang === 'de' && (
+          <div className="flex items-center gap-1.5 md:hidden">
+            <span className="text-[11px] font-bold text-[#64748B]">DE:</span>
+            {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => setQuery((prev) => prev + ch)}
+                className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-xl border border-[#E7DFD3] bg-white text-sm font-extrabold text-[#0B1A33] shadow-2xs active:scale-[0.95] active:bg-[#EEF4FF]"
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Results Count + License Attribution Link */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--nola-ink-muted)]">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--nola-ink-muted)] md:mb-4">
         <p className="font-bold text-[#0B1A33] tabular-nums">
-          {filteredEntries.length} / {allEntries.length}
+          {filteredEntries.length.toLocaleString()} / {allEntries.length.toLocaleString()}
         </p>
         <p>
-          {t('dictionary.sourceLabel')}:{' '}
+          <span className="hidden sm:inline">{t('dictionary.sourceLabel')}: </span>
           <Link
             href="/app/credits"
             className="font-bold text-[#165DFC] underline underline-offset-2 hover:text-[#FF6B1A]"
           >
-            NoLa CC0 · Langle / Wiktionary CC BY-SA 4.0
+            <span className="sm:hidden">NoLa CC0 · Wiktionary</span>
+            <span className="hidden sm:inline">NoLa CC0 · Langle / Wiktionary CC BY-SA 4.0</span>
           </Link>
         </p>
       </div>
@@ -497,7 +572,7 @@ export default function DictionaryPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
           {filteredEntries.slice(0, visibleCount).map((entry) => {
             const defText =
               entry.definition[lang] ||
@@ -511,22 +586,22 @@ export default function DictionaryPage() {
             return (
               <article
                 key={entry.id}
-                className="nola-card-interactive group flex flex-col justify-between p-5 sm:p-6"
+                className="nola-card-interactive group flex min-w-0 flex-col justify-between p-4 sm:p-6"
               >
-                <div>
+                <div className="min-w-0">
                   {/* Word Header */}
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       {entry.article && (
                         <span
-                          className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${ARTICLE_STYLES[entry.article]}`}
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${ARTICLE_STYLES[entry.article]}`}
                         >
                           {entry.article}
                         </span>
                       )}
                       <h2
                         lang={entry.language}
-                        className="text-xl font-extrabold text-[#0B1A33] transition-colors group-hover:text-[#165DFC]"
+                        className="break-words text-lg font-extrabold text-[#0B1A33] transition-colors group-hover:text-[#165DFC] sm:text-xl"
                       >
                         {entry.word}
                       </h2>
@@ -537,7 +612,7 @@ export default function DictionaryPage() {
                         type="button"
                         onClick={() => handleSpeakWord(entry)}
                         aria-label={`${t('speaking.listenExample')}: ${entry.word}`}
-                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-[0.94] sm:h-10 sm:w-10 ${
                           speakingId === entry.id
                             ? 'border-[#FF6B1A] bg-[#FFF3EB] text-[#FF6B1A] shadow-[0_3px_0_rgba(255,107,26,0.22)]'
                             : 'border-[#E7DFD3] bg-white text-[#4A5568] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC]'
@@ -549,7 +624,7 @@ export default function DictionaryPage() {
                   </div>
 
                   {/* Badges */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-2.5">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${LANG_BADGE_STYLES[entry.language]}`}
                     >
@@ -567,22 +642,22 @@ export default function DictionaryPage() {
                   </div>
 
                   {/* Trilingual Translations */}
-                  <dl className="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl border border-[#E7DFD3]/80 bg-[#FBF6EE]/90 p-3 text-xs">
-                    <div>
+                  <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-[#E7DFD3]/80 bg-[#FBF6EE]/90 p-2.5 text-xs sm:mt-3.5 sm:p-3">
+                    <div className="min-w-0">
                       <dt className="font-extrabold text-[#64748B]">ID</dt>
-                      <dd className="mt-0.5 font-bold text-[#0B1A33]">
+                      <dd className="mt-0.5 break-words font-bold text-[#0B1A33]">
                         {entry.translations.id || '—'}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="font-extrabold text-[#64748B]">EN</dt>
-                      <dd className="mt-0.5 font-bold text-[#0B1A33]">
+                      <dd className="mt-0.5 break-words font-bold text-[#0B1A33]">
                         {entry.translations.en || '—'}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="font-extrabold text-[#64748B]">DE</dt>
-                      <dd lang="de" className="mt-0.5 font-bold text-[#0B1A33]">
+                      <dd lang="de" className="mt-0.5 break-words font-bold text-[#0B1A33]">
                         {entry.translations.de || entry.machineTranslation || '—'}
                       </dd>
                     </div>
@@ -654,7 +729,7 @@ export default function DictionaryPage() {
         </div>
       )}
 
-      {/* Teacher Modal: Add Custom Vocabulary Word */}
+      {/* Teacher Modal: Add Custom Vocabulary Word (Bottom Sheet on mobile, centered dialog on sm+) */}
       {addOpen && (
         <div
           role="dialog"
@@ -663,9 +738,10 @@ export default function DictionaryPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setAddOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B1A33]/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
+          <div className="nola-sheet-up max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t-2 border-[var(--nola-border)] bg-[var(--nola-surface)] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-lg sm:rounded-3xl sm:border-2 sm:p-6">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF] sm:hidden" aria-hidden="true" />
             <div className="mb-4 flex items-center justify-between">
               <h2
                 id="add-custom-word-title"
@@ -677,7 +753,7 @@ export default function DictionaryPage() {
                 type="button"
                 onClick={() => setAddOpen(false)}
                 aria-label={t('common.close')}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33] sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

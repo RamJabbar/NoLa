@@ -291,10 +291,46 @@ export default function MadingPage() {
   const langTabsRef = useRef<HTMLDivElement | null>(null);
   const langPill = useSlidingIndicator(langTabsRef, filterLang, [lang]);
 
+  const mobileSearchPlaceholder =
+    lang === 'de'
+      ? 'Mading durchsuchen...'
+      : lang === 'en'
+        ? 'Search class wall...'
+        : 'Cari materi mading...';
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E7DFD3] pb-6">
+    <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 md:py-8">
+      {/* Mobile-First Compact Header (< 768px) */}
+      <div className="mb-3.5 md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="font-sans text-xl font-black leading-tight tracking-tight text-[#0B1A33]">
+              {t('mading.title')}
+            </h1>
+          </div>
+          {teacher ? (
+            <button
+              type="button"
+              onClick={openPublishModal}
+              aria-label={t('mading.publishFromMaterial')}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#0B1A33] bg-[#FF6B1A] text-white shadow-[0_3px_0_#0B1A33] active:scale-[0.95]"
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-2.5 py-1 text-[11px] font-bold text-[#4A5568]">
+              <BookOpen className="h-3 w-3 text-[#FF6B1A]" aria-hidden="true" />
+              <span>{lang === 'de' ? 'Nur Lesen' : lang === 'en' ? 'Read-only' : 'Baca Saja'}</span>
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--nola-ink-secondary)]">
+          {t('mading.subtitle')}
+        </p>
+      </div>
+
+      {/* Desktop Header (>= 768px — preserved identically) */}
+      <div className="mb-6 hidden flex-wrap items-end justify-between gap-4 border-b border-[#E7DFD3] pb-6 md:flex">
         <div>
           <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#165DFC]/25 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC]">
             <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
@@ -329,8 +365,8 @@ export default function MadingPage() {
         </div>
       </div>
 
-      {/* Search & Language Filters */}
-      <div className="nola-card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      {/* Search & Single-Row Language Filters */}
+      <div className="mb-4 flex flex-col gap-2.5 md:mb-6 md:flex-row md:items-center md:justify-between md:gap-3 md:rounded-[1.5rem] md:border-2 md:border-[var(--nola-border)] md:bg-[var(--nola-surface)] md:p-5 md:shadow-[0_5px_0_rgba(11,26,51,0.07),0_12px_28px_rgba(11,26,51,0.05)]">
         <div className="relative flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--nola-ink-muted)]"
@@ -340,21 +376,32 @@ export default function MadingPage() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('mading.searchPlaceholder')}
+            placeholder={mobileSearchPlaceholder}
             aria-label={t('mading.searchPlaceholder')}
-            className="touch-target w-full rounded-full border-2 border-[#E7DFD3] bg-[#FBF6EE]/80 py-2 pr-4 pl-10 text-sm text-[var(--nola-ink)] focus:border-[#165DFC] focus:bg-white focus:outline-none"
+            className="min-h-[48px] w-full rounded-2xl border-2 border-[#E7DFD3] bg-white py-2.5 pr-11 pl-11 text-base text-[var(--nola-ink)] shadow-2xs focus:border-[#165DFC] focus:bg-white focus:outline-none md:min-h-[2.75rem] md:rounded-full md:bg-[#FBF6EE]/80 md:py-2 md:pr-10 md:pl-10 md:text-sm md:shadow-none"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label={t('common.close')}
+              className="absolute top-1/2 right-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
+        {/* Single-Row Language Filter Track (strictly grid-cols-4 on mobile: zero wrap / zero black-blob bug) */}
         <div
           ref={langTabsRef}
           role="group"
           aria-label={t('mading.filterLanguage')}
-          className="relative inline-flex flex-wrap items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+          className="relative grid w-full grid-cols-4 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 md:inline-flex md:w-auto md:flex-nowrap md:rounded-full"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#0B1A33] shadow-xs"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#0B1A33] shadow-xs md:rounded-full"
             style={{
               width: langPill.width,
               transform: `translate3d(${langPill.left}px, 0, 0)`,
@@ -376,8 +423,9 @@ export default function MadingPage() {
                 key={pill.value}
                 type="button"
                 data-slide-key={pill.value}
+                aria-pressed={active}
                 onClick={() => setFilterLang(pill.value)}
-                className={`relative z-10 min-h-9 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                className={`relative z-10 flex min-h-[44px] min-w-0 items-center justify-center whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-bold transition-colors md:min-h-9 md:rounded-full md:px-4 ${
                   active
                     ? langPill.ready
                       ? 'text-white'
@@ -385,7 +433,7 @@ export default function MadingPage() {
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >
-                {pill.label}
+                <span className="truncate">{pill.label}</span>
               </button>
             );
           })}
@@ -477,11 +525,11 @@ export default function MadingPage() {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DFD3]/70 pt-4">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DFD3]/70 pt-3.5 sm:mt-5 sm:pt-4">
                   {entry.shareToken ? (
                     <Link
                       href={`/app/materials/${entry.shareToken}`}
-                      className="nola-btn-primary !min-h-10 !px-5 !text-xs sm:!text-sm"
+                      className="nola-btn-primary !min-h-[44px] flex-1 !px-5 !text-xs sm:!min-h-10 sm:flex-none sm:!text-sm"
                     >
                       <span>{t('materials.openMaterial')}</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -498,7 +546,7 @@ export default function MadingPage() {
                         type="button"
                         onClick={() => openEditModal(entry)}
                         aria-label={t('mading.editEntry')}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E7DFD3] bg-white text-[#4A5568] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC]"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#E7DFD3] bg-white text-[#4A5568] hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC] sm:h-10 sm:w-10"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -506,7 +554,7 @@ export default function MadingPage() {
                         type="button"
                         onClick={() => void handleDeleteEntry(entry)}
                         aria-label={t('mading.deleteEntry')}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-red-200 bg-red-50 text-red-700 hover:border-red-500 hover:bg-red-100"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-red-200 bg-red-50 text-red-700 hover:border-red-500 hover:bg-red-100 sm:h-10 sm:w-10"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -528,9 +576,10 @@ export default function MadingPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setPublishOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B1A33]/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
+          <div className="nola-sheet-up max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t-2 border-[var(--nola-border)] bg-[var(--nola-surface)] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-lg sm:rounded-3xl sm:border-2 sm:p-6">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF] sm:hidden" aria-hidden="true" />
             <div className="mb-4 flex items-center justify-between">
               <h2
                 id="publish-mading-title"
@@ -542,7 +591,7 @@ export default function MadingPage() {
                 type="button"
                 onClick={() => setPublishOpen(false)}
                 aria-label={t('common.close')}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33] sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -676,9 +725,10 @@ export default function MadingPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setEditingEntry(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1A33]/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B1A33]/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="nola-dropdown-in nola-card w-full max-w-lg p-6">
+          <div className="nola-sheet-up max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t-2 border-[var(--nola-border)] bg-[var(--nola-surface)] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-lg sm:rounded-3xl sm:border-2 sm:p-6">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF] sm:hidden" aria-hidden="true" />
             <div className="mb-4 flex items-center justify-between">
               <h2
                 id="edit-mading-title"
@@ -690,7 +740,7 @@ export default function MadingPage() {
                 type="button"
                 onClick={() => setEditingEntry(null)}
                 aria-label={t('common.close')}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#4A5568] hover:text-[#0B1A33] sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

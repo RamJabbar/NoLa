@@ -96,17 +96,17 @@ export default function WorkspacePage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-10 sm:px-10 sm:py-14">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-10 sm:py-14">
       <ScrollReveal>
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B1A]/25 bg-[#FFF3EB] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#B94100] shadow-2xs">
             <Sparkles className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
             NoLa App
           </span>
-          <h1 className="mt-3 font-sans text-4xl font-black tracking-tight text-[#0B1A33] sm:text-5xl">
+          <h1 className="mt-2.5 font-sans text-3xl font-black tracking-tight text-[#0B1A33] sm:mt-3 sm:text-5xl">
             {m.landing.workspace}
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#4A5568] sm:text-base">
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#4A5568] sm:mt-2 sm:text-base">
             {m.landing.heroSubtitle}
           </p>
         </div>

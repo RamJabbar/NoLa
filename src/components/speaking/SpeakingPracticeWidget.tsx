@@ -103,8 +103,12 @@ export function SpeakingPracticeWidget({
   classId,
   onEvaluated,
 }: SpeakingPracticeWidgetProps) {
-  const { t, isOnline } = useI18n();
+  const { lang: uiLang, t, isOnline } = useI18n();
   const fallbackInputId = useId();
+  const mobileListenLabel =
+    uiLang === 'de' ? 'Anhören' : uiLang === 'en' ? 'Listen' : 'Dengarkan';
+  const mobileTypeLabel =
+    uiLang === 'de' ? 'Tippen' : uiLang === 'en' ? 'Type Text' : 'Ketik Teks';
 
   const [speechSupported, setSpeechSupported] = useState<boolean>(true);
   const [ttsSupported, setTtsSupported] = useState<boolean>(false);
@@ -392,10 +396,10 @@ export function SpeakingPracticeWidget({
   return (
     <div
       className={`nola-card ${
-        compact ? 'p-4' : 'p-5 sm:p-6'
+        compact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-6'
       }`}
     >
-      {/* Header strip: target language badge + zero-audio privacy reminder */}
+      {/* Header strip: target language badge + zero-audio privacy reminder (compact on mobile) */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -407,22 +411,22 @@ export function SpeakingPracticeWidget({
             {t('speaking.targetSentenceLabel')}
           </span>
         </div>
-        <span className="inline-flex items-start gap-1.5 rounded-2xl bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--nola-ink-secondary)] sm:items-center sm:rounded-full">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)] sm:mt-0" aria-hidden="true" />
+        <span className="hidden items-center gap-1.5 rounded-full bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--nola-ink-secondary)] sm:inline-flex">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)]" aria-hidden="true" />
           <span>{t('speaking.privacyReminder')}</span>
         </span>
       </div>
 
       {/* Target Sentence Card */}
       <div
-        className={`rounded-xl border border-[var(--nola-border)] bg-[var(--nola-bg)] ${
+        className={`rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-bg)] sm:rounded-xl ${
           compact ? 'p-3.5' : 'p-4 sm:p-5'
         }`}
       >
         <p
           lang={language}
-          className={`font-semibold leading-relaxed text-[var(--nola-ink)] ${
-            compact ? 'text-base sm:text-lg' : 'text-lg sm:text-2xl'
+          className={`font-bold leading-snug text-[var(--nola-ink)] sm:font-semibold sm:leading-relaxed ${
+            compact ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'
           }`}
         >
           {sentence}
@@ -434,42 +438,13 @@ export function SpeakingPracticeWidget({
         )}
       </div>
 
-      {/* Primary Action Controls */}
-      <div className="mt-4 flex flex-wrap items-center gap-2.5">
-        {ttsSupported && (
-          <button
-            type="button"
-            onClick={handleListenExample}
-            className={isListeningTts ? 'nola-btn-accent' : 'nola-btn-secondary'}
-          >
-            {isListeningTts ? (
-              <>
-                <VolumeX className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
-                <span>{t('speaking.listening')}</span>
-                <span className="ml-1 inline-flex h-3.5 items-end gap-0.5" aria-hidden="true">
-                  {[0, 120, 240].map((d) => (
-                    <span
-                      key={d}
-                      style={{ animationDelay: `${d}ms` }}
-                      className="nola-eq-bar h-3.5 w-0.5 rounded-full bg-[#FF6B1A]"
-                    />
-                  ))}
-                </span>
-              </>
-            ) : (
-              <>
-                <Volume2 className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
-                <span>{t('speaking.listenExample')}</span>
-              </>
-            )}
-          </button>
-        )}
-
+      {/* Primary Action Controls (Mobile: prominent thumb-zone primary CTA + 2-col secondary; Desktop: inline row) */}
+      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
         {isRecording ? (
           <button
             type="button"
             onClick={handleStopRecording}
-            className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border-2 border-[#0B1A33] bg-red-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_4px_0_#0B1A33] hover:bg-red-700"
+            className="order-first inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#0B1A33] bg-red-600 px-5 py-2.5 text-base font-extrabold text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_4px_0_#0B1A33] hover:bg-red-700 active:scale-[0.98] sm:order-2 sm:min-h-[2.75rem] sm:w-auto sm:text-sm"
           >
             <Square className="h-4 w-4 fill-current" aria-hidden="true" />
             <span>{t('speaking.recordStop')}</span>
@@ -479,7 +454,7 @@ export function SpeakingPracticeWidget({
             type="button"
             onClick={handleStartRecording}
             disabled={!speechSupported}
-            className="nola-btn-primary"
+            className="nola-btn-primary order-first !min-h-[52px] w-full !text-base sm:order-2 sm:!min-h-[2.75rem] sm:w-auto sm:!text-[0.9375rem]"
           >
             {speechSupported ? (
               <Mic className="h-4 w-4" aria-hidden="true" />
@@ -494,24 +469,57 @@ export function SpeakingPracticeWidget({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={() => setShowTextFallback((prev) => !prev)}
-          className={`inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-full border-2 px-4 py-2.5 text-sm font-bold transition ${
-            showTextFallback
-              ? 'border-[#165DFC] bg-[#EEF4FF] text-[#165DFC] shadow-[0_3px_0_rgba(22,93,252,0.18)]'
-              : 'border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:border-[#165DFC]/50 hover:bg-[#EEF4FF] hover:text-[#165DFC]'
-          }`}
-        >
-          <Keyboard className="h-4 w-4" aria-hidden="true" />
-          <span>{t('speaking.fallbackTextLabel')}</span>
-        </button>
+        <div className={`grid w-full gap-2 sm:contents ${ttsSupported ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {ttsSupported && (
+            <button
+              type="button"
+              onClick={handleListenExample}
+              className={`${isListeningTts ? 'nola-btn-accent' : 'nola-btn-secondary'} w-full !px-3 !text-xs sm:order-1 sm:w-auto sm:!px-[1.45rem] sm:!text-[0.9375rem]`}
+            >
+              {isListeningTts ? (
+                <>
+                  <VolumeX className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+                  <span className="truncate">{t('speaking.listening')}</span>
+                  <span className="ml-0.5 inline-flex h-3.5 items-end gap-0.5" aria-hidden="true">
+                    {[0, 120, 240].map((d) => (
+                      <span
+                        key={d}
+                        style={{ animationDelay: `${d}ms` }}
+                        className="nola-eq-bar h-3.5 w-0.5 rounded-full bg-[#FF6B1A]"
+                      />
+                    ))}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-4 w-4 shrink-0 text-[#165DFC]" aria-hidden="true" />
+                  <span className="sm:hidden">{mobileListenLabel}</span>
+                  <span className="hidden sm:inline">{t('speaking.listenExample')}</span>
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowTextFallback((prev) => !prev)}
+            className={`inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-full border-2 px-3 py-2.5 text-xs font-bold transition sm:order-3 sm:w-auto sm:px-4 sm:text-sm ${
+              showTextFallback
+                ? 'border-[#165DFC] bg-[#EEF4FF] text-[#165DFC] shadow-[0_3px_0_rgba(22,93,252,0.18)]'
+                : 'border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:border-[#165DFC]/50 hover:bg-[#EEF4FF] hover:text-[#165DFC]'
+            }`}
+          >
+            <Keyboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">{mobileTypeLabel}</span>
+            <span className="hidden sm:inline">{t('speaking.fallbackTextLabel')}</span>
+          </button>
+        </div>
 
         {evaluation && (
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-4 py-2.5 text-sm font-bold text-[#4A5568] hover:border-[#0B1A33] hover:text-[#0B1A33]"
+            className="inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-4 py-2.5 text-sm font-bold text-[#4A5568] hover:border-[#0B1A33] hover:text-[#0B1A33] sm:order-4 sm:w-auto"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{t('speaking.practiceAgain')}</span>
@@ -704,6 +712,12 @@ export function SpeakingPracticeWidget({
           </div>
         </div>
       )}
+
+      {/* Compact mobile zero-audio privacy caption at bottom (keeps sentence front-and-center above) */}
+      <p className="mt-3.5 flex items-start gap-1.5 border-t border-[var(--nola-border)]/70 pt-2.5 text-[11px] leading-snug text-[var(--nola-ink-muted)] sm:hidden">
+        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)]" aria-hidden="true" />
+        <span>{t('speaking.privacyReminder')}</span>
+      </p>
     </div>
   );
 }

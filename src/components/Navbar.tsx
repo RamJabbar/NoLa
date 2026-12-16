@@ -512,7 +512,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{label}</span>
+                    <span className="leading-tight">{label}</span>
                   </Link>
                 );
               })}
@@ -785,6 +785,91 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Native Mobile Bottom Tab Bar (< 768px only — zero impact on desktop) */}
+      {!auth.admin && (
+        <nav
+          aria-label={
+            lang === 'de'
+              ? 'Schnellnavigation'
+              : lang === 'en'
+                ? 'Bottom Navigation'
+                : 'Navigasi Bawah'
+          }
+          className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[#E7DFD3] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(11,26,51,0.07)] backdrop-blur-lg md:hidden"
+        >
+          <div className="mx-auto grid max-w-lg grid-cols-5">
+            {(
+              [
+                {
+                  href: '/app',
+                  label: lang === 'de' ? 'Start' : lang === 'en' ? 'Home' : 'Ruang',
+                  icon: Home,
+                  active: pathname === '/app',
+                },
+                {
+                  href: auth.teacher
+                    ? '/app/teacher'
+                    : auth.student?.classCode
+                      ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
+                      : '/app/join',
+                  label: lang === 'de' ? 'Klasse' : lang === 'en' ? 'Class' : 'Kelas',
+                  icon: auth.teacher ? LayoutDashboard : QrCode,
+                  active:
+                    Boolean(pathname?.startsWith('/app/teacher')) ||
+                    Boolean(pathname?.startsWith('/app/join')) ||
+                    Boolean(pathname?.startsWith('/app/student')),
+                },
+                {
+                  href: '/app/speaking',
+                  label: lang === 'de' ? 'Üben' : lang === 'en' ? 'Speak' : 'Bicara',
+                  icon: Mic,
+                  active: Boolean(pathname?.startsWith('/app/speaking')),
+                },
+                {
+                  href: '/app/dictionary',
+                  label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
+                  icon: BookOpen,
+                  active: Boolean(pathname?.startsWith('/app/dictionary')),
+                },
+                {
+                  href: '/app/mading',
+                  label: lang === 'de' ? 'Wand' : lang === 'en' ? 'Wall' : 'Mading',
+                  icon: Newspaper,
+                  active: Boolean(pathname?.startsWith('/app/mading')),
+                },
+              ] as const
+            ).map(({ href, label, icon: Icon, active }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 pt-2 pb-2 transition-transform duration-150 active:scale-[0.94] ${
+                  active ? 'text-[#0B1A33]' : 'text-[#64748B]'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 h-[3px] w-8 rounded-b-full bg-[#FF6B1A]"
+                  />
+                )}
+                <Icon
+                  className={`h-5 w-5 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`}
+                  aria-hidden="true"
+                />
+                <span
+                  className={`max-w-full truncate text-[10px] leading-tight ${
+                    active ? 'font-extrabold text-[#0B1A33]' : 'font-semibold text-[#64748B]'
+                  }`}
+                >
+                  {label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </nav>
       )}
 
       {/* Honest Offline Banner (PRD 7 / PWA Offline Scope) */}
