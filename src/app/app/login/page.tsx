@@ -76,8 +76,8 @@ function UnifiedAuthContent() {
 
   const roleTrackRef = useRef<HTMLDivElement | null>(null);
   const tabTrackRef = useRef<HTMLDivElement | null>(null);
-  const rolePill = useSlidingIndicator(roleTrackRef, roleMode, [lang]);
-  const tabPill = useSlidingIndicator(tabTrackRef, tab === 'reset' ? 'login' : tab, [lang, roleMode]);
+  const rolePill = useSlidingIndicator(roleTrackRef, tab === 'reset' ? null : roleMode, [lang, tab]);
+  const tabPill = useSlidingIndicator(tabTrackRef, tab === 'reset' ? null : tab, [lang, roleMode, tab]);
 
   useEffect(() => {
     const qRole = searchParams.get('role');
@@ -123,6 +123,9 @@ function UnifiedAuthContent() {
       resetConfirmBtn: 'Simpan Password Baru',
       backToLogin: 'Kembali ke halaman Masuk',
       demoStudentBtn: 'Masuk Cepat Siswa Demo (Raka · NIS 20260001)',
+      resetSuccessMsg: 'Password berhasil diperbarui. Silakan login kembali.',
+      showPasswordLabel: 'Tampilkan password',
+      hidePasswordLabel: 'Sembunyikan password',
     },
     en: {
       studentRole: 'Student',
@@ -154,6 +157,9 @@ function UnifiedAuthContent() {
       resetConfirmBtn: 'Update Password',
       backToLogin: 'Back to Sign In',
       demoStudentBtn: 'Quick Demo Student Login (Raka · NIS 20260001)',
+      resetSuccessMsg: 'Password updated successfully. Please sign in again.',
+      showPasswordLabel: 'Show password',
+      hidePasswordLabel: 'Hide password',
     },
     de: {
       studentRole: 'Schüler',
@@ -185,6 +191,9 @@ function UnifiedAuthContent() {
       resetConfirmBtn: 'Passwort speichern',
       backToLogin: 'Zurück zur Anmeldung',
       demoStudentBtn: 'Demo-Schüler Schnell-Login (Raka · NIS 20260001)',
+      resetSuccessMsg: 'Passwort erfolgreich aktualisiert. Bitte melde dich erneut an.',
+      showPasswordLabel: 'Passwort anzeigen',
+      hidePasswordLabel: 'Passwort verbergen',
     },
   }[lang];
 
@@ -346,7 +355,7 @@ function UnifiedAuthContent() {
         setError(data.error ?? messages.common.error);
         return;
       }
-      setResetSuccess('Password berhasil diperbarui. Silakan login kembali.');
+      setResetSuccess(copy.resetSuccessMsg);
       setResetStep('request');
       setResetNewPassword('');
       setTab('login');
@@ -901,7 +910,7 @@ function UnifiedAuthContent() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? messages.common.close : 'Show password'}
+                  aria-label={showPassword ? copy.hidePasswordLabel : copy.showPasswordLabel}
                   className="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
                 >
                   {showPassword ? (
@@ -974,6 +983,20 @@ function UnifiedAuthContent() {
         >
           <QrCode className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
           <span>{messages.landing.joinAsStudent}</span>
+        </Link>
+      </div>
+
+      {/* Subtle Management Portal Link */}
+      <div className="mt-4 text-center">
+        <Link
+          href="/app/manajemen/login"
+          className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#64748B] transition-colors hover:text-[#0B1A33] hover:underline"
+        >
+          {lang === 'de'
+            ? 'Admin / Superadmin? Verwaltungsportal →'
+            : lang === 'en'
+              ? 'Admin / Superadmin? Management Portal →'
+              : 'Admin / Superadmin? Portal Manajemen →'}
         </Link>
       </div>
     </div>

@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  BarChart3,
   BookOpen,
-  Bot,
+  ChevronDown,
+  Globe,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -15,10 +17,11 @@ import {
   Newspaper,
   QrCode,
   ShieldCheck,
+  Trophy,
   User,
-  Users,
   WifiOff,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import {
@@ -45,6 +48,13 @@ interface AuthMeResponse {
       })
     | null;
   admin: AdminSessionUser | null;
+}
+
+interface NavLinkItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: string;
 }
 
 const FONT_SCALE_OPTIONS: Array<{ value: FontScale; label: string; aria: string }> = [
@@ -74,14 +84,14 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   const { lang, setLang, messages, fontScale, setFontScale, isOnline } = useI18n();
   const navLinkSizeClass =
     fontScale === 'xlarge'
-      ? 'px-1.5 py-1 text-[11px] min-h-7'
+      ? 'px-[8px] py-[4px] text-[11px] min-h-[28px] xl:px-[10px]'
       : fontScale === 'large'
-        ? 'px-1.5 py-1 text-[11px] xl:px-2 xl:text-[11.5px] min-h-8'
-        : 'px-2 py-1 text-[11.5px] xl:px-2.5 xl:text-xs min-h-8';
-  const utilityPillTextClass =
-    fontScale === 'xlarge' || fontScale === 'large' ? 'text-[11px] min-h-7' : 'text-[11px] min-h-7';
+        ? 'px-[8px] py-[4px] text-[11px] xl:px-[10px] xl:text-[11.5px] min-h-[32px]'
+        : 'px-[8px] py-[4px] text-[11.5px] xl:px-[10px] xl:text-xs min-h-[32px]';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [appearanceMenuOpen, setAppearanceMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [auth, setAuth] = useState<AuthMeResponse>({
     teacher: null,
@@ -89,21 +99,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
     admin: null,
   });
   const [loggingOut, setLoggingOut] = useState(false);
-  const [currentTabParam, setCurrentTabParam] = useState<string>('');
 
-  useEffect(() => {
-    const syncSearch = () => {
-      const sp = new URLSearchParams(window.location.search);
-      setCurrentTabParam(sp.get('tab') ?? '');
-    };
-    syncSearch();
-    window.addEventListener('popstate', syncSearch);
-    window.addEventListener('nola-manajemen-tab-changed', syncSearch);
-    return () => {
-      window.removeEventListener('popstate', syncSearch);
-      window.removeEventListener('nola-manajemen-tab-changed', syncSearch);
-    };
-  }, [pathname]);
+  const headerRef = useRef<HTMLElement>(null);
+  const navContainerRef = useRef<HTMLDivElement>(null);
+  const appearanceMenuRef = useRef<HTMLDivElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -145,13 +145,75 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
     };
   }, [fetchAuth]);
 
-  // Close mobile menu when navigating
+  // Close menus on route change
   useEffect(() => {
     setMobileMenuOpen(false);
+    setAppearanceMenuOpen(false);
+    setAccountMenuOpen(false);
   }, [pathname]);
+
+  // Close floating popovers and tablet drawer on Escape or outside pointer click
+  useEffect(() => {
+    if (!appearanceMenuOpen && !accountMenuOpen && !mobileMenuOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAppearanceMenuOpen(false);
+        setAccountMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (
+        appearanceMenuOpen &&
+        appearanceMenuRef.current &&
+        !appearanceMenuRef.current.contains(target)
+      ) {
+        setAppearanceMenuOpen(false);
+      }
+      if (
+        accountMenuOpen &&
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(target)
+      ) {
+        setAccountMenuOpen(false);
+      }
+      if (
+        mobileMenuOpen &&
+        window.innerWidth >= 768 &&
+        headerRef.current &&
+        !headerRef.current.contains(target)
+      ) {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [appearanceMenuOpen, accountMenuOpen, mobileMenuOpen]);
+
+  // Close tablet/mobile menu when crossing into desktop breakpoint (>= 1024px)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    if (mq.matches) setMobileMenuOpen(false);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const handleLogout = async (role: 'teacher' | 'student' | 'all' = 'all') => {
     setLoggingOut(true);
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
     try {
       await fetch('/api/auth/logout', {
         method: 'POST',
@@ -181,40 +243,131 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
     }
   };
 
-  const navLinks = auth.admin
-    ? [
-        { href: '/app/manajemen', label: 'AI Agent & Overview', icon: Bot },
-        { href: '/app/manajemen?tab=teachers', label: 'Kelola Guru', icon: GraduationCap },
-        { href: '/app/manajemen?tab=students', label: 'Kelola Siswa', icon: Users },
-        { href: '/app/manajemen?tab=classes', label: 'Kelola Kelas', icon: BookOpen },
-        ...(auth.admin.isSuperAdmin
-          ? [{ href: '/app/manajemen?tab=admins', label: 'Kelola Admin', icon: ShieldCheck }]
-          : []),
-      ]
-    : [
-        { href: '/app', label: messages.landing.workspace, icon: Home },
-        { href: '/app/teacher', label: messages.roles.teacher, icon: LayoutDashboard },
-        { href: '/app/join', label: messages.nav.joinClass, icon: QrCode },
-        { href: '/app/mading', label: messages.nav.mading, icon: Newspaper },
-        { href: '/app/speaking', label: messages.nav.speaking, icon: Mic },
-        { href: '/app/dictionary', label: messages.nav.dictionary, icon: BookOpen },
-      ];
+  const shortDictLabel =
+    lang === 'de' ? 'Wörterbuch' : lang === 'en' ? 'Dictionary' : 'Kamus';
+  const shortSpeakLabel =
+    lang === 'de' ? 'Sprechen' : lang === 'en' ? 'Speaking' : 'Bicara';
+  const shortMadingLabel =
+    lang === 'de' ? 'Mading' : lang === 'en' ? 'Wall' : 'Mading';
 
-  const navContainerRef = useRef<HTMLDivElement>(null);
-  const langContainerRef = useRef<HTMLDivElement>(null);
-  const fontContainerRef = useRef<HTMLDivElement>(null);
+  const navLinks: NavLinkItem[] = auth.admin
+    ? [
+        {
+          href: '/app/manajemen',
+          label:
+            lang === 'de'
+              ? 'Verwaltung'
+              : lang === 'en'
+                ? 'Management Console'
+                : 'Konsol Manajemen',
+          icon: ShieldCheck,
+        },
+      ]
+    : auth.teacher
+      ? [
+          {
+            href: '/app/teacher',
+            label:
+              lang === 'de'
+                ? 'Meine Klassen'
+                : lang === 'en'
+                  ? 'My Classes'
+                  : 'Kelas Saya',
+            icon: LayoutDashboard,
+          },
+          {
+            href: '/app/teacher/challenges',
+            label: messages.nav.challenges,
+            icon: Trophy,
+          },
+          {
+            href: '/app/teacher/dashboard',
+            label:
+              lang === 'de'
+                ? 'Fortschritt'
+                : lang === 'en'
+                  ? 'Progress'
+                  : 'Progres',
+            icon: BarChart3,
+          },
+          {
+            href: '/app/mading',
+            label: shortMadingLabel,
+            icon: Newspaper,
+          },
+          {
+            href: '/app/dictionary',
+            label: shortDictLabel,
+            icon: BookOpen,
+          },
+        ]
+      : auth.student
+        ? [
+            auth.student.classCode
+              ? {
+                  href: `/app/class/${encodeURIComponent(auth.student.classCode)}`,
+                  label:
+                    lang === 'de'
+                      ? 'Meine Klasse'
+                      : lang === 'en'
+                        ? 'My Class'
+                        : 'Kelasku',
+                  icon: GraduationCap,
+                  badge: auth.student.classCode,
+                }
+              : {
+                  href: '/app/join',
+                  label: messages.nav.joinClass,
+                  icon: QrCode,
+                },
+            {
+              href: '/app/student/challenges',
+              label: messages.nav.challenges,
+              icon: Trophy,
+            },
+            {
+              href: '/app/speaking',
+              label: shortSpeakLabel,
+              icon: Mic,
+            },
+            {
+              href: '/app/dictionary',
+              label: shortDictLabel,
+              icon: BookOpen,
+            },
+            {
+              href: '/app/mading',
+              label: shortMadingLabel,
+              icon: Newspaper,
+            },
+          ]
+        : [
+            {
+              href: '/app/dictionary',
+              label: shortDictLabel,
+              icon: BookOpen,
+            },
+            {
+              href: '/app/speaking',
+              label: shortSpeakLabel,
+              icon: Mic,
+            },
+            {
+              href: '/app/mading',
+              label: shortMadingLabel,
+              icon: Newspaper,
+            },
+          ];
 
   const isActive = (href: string) => {
-    if (auth.admin && pathname === '/app/manajemen') {
-      if (href === '/app/manajemen') return !currentTabParam;
-      const qIdx = href.indexOf('?tab=');
-      if (qIdx >= 0) {
-        return currentTabParam === href.slice(qIdx + 5);
-      }
-      return false;
+    if (href === '/app/teacher') {
+      return (
+        pathname === '/app/teacher' ||
+        Boolean(pathname?.startsWith('/app/teacher/class/'))
+      );
     }
     if (href === '/app') return pathname === '/app';
-    return pathname === href || pathname?.startsWith(`${href}/`);
+    return pathname === href || Boolean(pathname?.startsWith(`${href}/`));
   };
 
   const activeNavHref = navLinks.find((item) => isActive(item.href))?.href ?? null;
@@ -222,11 +375,142 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
     lang,
     fontScale,
     pathname,
-    currentTabParam,
+    auth.teacher?.id,
+    auth.student?.id,
+    auth.student?.classCode,
     auth.admin?.role,
   ]);
-  const langPill = useSlidingIndicator(langContainerRef, lang, [fontScale, pathname]);
-  const fontPill = useSlidingIndicator(fontContainerRef, fontScale, [lang, pathname]);
+
+  const currentFontLabel =
+    FONT_SCALE_OPTIONS.find((opt) => opt.value === fontScale)?.label ?? 'A';
+
+  const brandHref = auth.admin
+    ? '/app/manajemen'
+    : auth.teacher
+      ? '/app/teacher'
+      : auth.student
+        ? '/app'
+        : '/';
+
+  const switchClassLabel =
+    lang === 'de'
+      ? 'Klasse wechseln'
+      : lang === 'en'
+        ? 'Switch / Join Class'
+        : 'Ganti / Gabung Kelas';
+
+  const teacherPillLabel =
+    lang === 'de' ? 'LEHRER' : lang === 'en' ? 'TEACHER' : 'GURU';
+  const studentPillLabel =
+    lang === 'de' ? 'SCHÜLER' : lang === 'en' ? 'STUDENT' : 'SISWA';
+
+  const mobileBottomLinks = auth.teacher
+    ? [
+        {
+          href: '/app/teacher',
+          label: lang === 'de' ? 'Klassen' : lang === 'en' ? 'Classes' : 'Kelas',
+          icon: LayoutDashboard,
+          active:
+            pathname === '/app/teacher' ||
+            Boolean(pathname?.startsWith('/app/teacher/class/')),
+        },
+        {
+          href: '/app/teacher/challenges',
+          label:
+            lang === 'de' ? 'Aufgaben' : lang === 'en' ? 'Tasks' : 'Tantangan',
+          icon: Trophy,
+          active: Boolean(pathname?.startsWith('/app/teacher/challenges')),
+        },
+        {
+          href: '/app/teacher/dashboard',
+          label: lang === 'de' ? 'Stand' : lang === 'en' ? 'Stats' : 'Progres',
+          icon: BarChart3,
+          active: Boolean(pathname?.startsWith('/app/teacher/dashboard')),
+        },
+        {
+          href: '/app/mading',
+          label: lang === 'de' ? 'Wand' : lang === 'en' ? 'Wall' : 'Mading',
+          icon: Newspaper,
+          active: Boolean(pathname?.startsWith('/app/mading')),
+        },
+        {
+          href: '/app/dictionary',
+          label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
+          icon: BookOpen,
+          active: Boolean(pathname?.startsWith('/app/dictionary')),
+        },
+      ]
+    : auth.student
+      ? [
+          {
+            href: auth.student.classCode
+              ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
+              : '/app/join',
+            label:
+              lang === 'de' ? 'Klasse' : lang === 'en' ? 'Class' : 'Kelasku',
+            icon: auth.student.classCode ? GraduationCap : QrCode,
+            active: auth.student.classCode
+              ? Boolean(pathname?.startsWith('/app/class/'))
+              : Boolean(pathname?.startsWith('/app/join')),
+          },
+          {
+            href: '/app/student/challenges',
+            label:
+              lang === 'de' ? 'Aufgaben' : lang === 'en' ? 'Tasks' : 'Tantangan',
+            icon: Trophy,
+            active: Boolean(pathname?.startsWith('/app/student/challenges')),
+          },
+          {
+            href: '/app/speaking',
+            label: lang === 'de' ? 'Üben' : lang === 'en' ? 'Speak' : 'Bicara',
+            icon: Mic,
+            active: Boolean(pathname?.startsWith('/app/speaking')),
+          },
+          {
+            href: '/app/dictionary',
+            label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
+            icon: BookOpen,
+            active: Boolean(pathname?.startsWith('/app/dictionary')),
+          },
+          {
+            href: '/app/student/profile',
+            label: lang === 'de' ? 'Profil' : lang === 'en' ? 'Profile' : 'Profil',
+            icon: User,
+            active: Boolean(pathname?.startsWith('/app/student/profile')),
+          },
+        ]
+      : [
+          {
+            href: '/app',
+            label: lang === 'de' ? 'Start' : lang === 'en' ? 'Home' : 'Beranda',
+            icon: Home,
+            active: pathname === '/app',
+          },
+          {
+            href: '/app/join',
+            label: lang === 'de' ? 'Beitritt' : lang === 'en' ? 'Join' : 'Gabung',
+            icon: QrCode,
+            active: Boolean(pathname?.startsWith('/app/join')),
+          },
+          {
+            href: '/app/speaking',
+            label: lang === 'de' ? 'Üben' : lang === 'en' ? 'Speak' : 'Bicara',
+            icon: Mic,
+            active: Boolean(pathname?.startsWith('/app/speaking')),
+          },
+          {
+            href: '/app/dictionary',
+            label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
+            icon: BookOpen,
+            active: Boolean(pathname?.startsWith('/app/dictionary')),
+          },
+          {
+            href: '/app/mading',
+            label: lang === 'de' ? 'Wand' : lang === 'en' ? 'Wall' : 'Mading',
+            icon: Newspaper,
+            active: Boolean(pathname?.startsWith('/app/mading')),
+          },
+        ];
 
   return (
     <>
@@ -239,29 +523,30 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       </a>
 
       <header
-        className={`no-print pointer-events-none sticky z-40 px-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-5 ${
+        ref={headerRef}
+        className={`no-print pointer-events-none sticky z-50 px-[12px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-[16px] ${
           scrolled ? 'top-2.5' : 'top-3.5'
         }`}
       >
         <div
-          className={`pointer-events-auto mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 overflow-hidden rounded-full border px-3.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-5 ${
+          className={`pointer-events-auto mx-auto flex w-full max-w-[1600px] items-center justify-between gap-[6px] rounded-full border px-[12px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-[16px] ${
             scrolled
               ? 'min-h-[56px] border-[#D5CBBF] bg-white/98 py-1.5 shadow-[0_12px_32px_rgba(11,26,51,0.10)] backdrop-blur-lg'
               : 'min-h-[60px] border-[#E7DFD3] bg-white/95 py-2 shadow-[0_4px_20px_rgba(11,26,51,0.05)] backdrop-blur-md'
           }`}
         >
-          {/* Brand Logo + Distinct Role Console Badge (Top-Left) */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Brand Logo + Distinct Role Pill (Top-Left) */}
+          <div className="flex shrink-0 items-center gap-[8px]">
             <Link
-              href={auth.admin ? '/app/manajemen' : '/'}
+              href={brandHref}
               className="flex shrink-0 items-center rounded-full py-0.5 pr-1 transition-opacity hover:opacity-90"
               aria-label={`${messages.common.appName} — ${messages.common.appTagline}`}
             >
               <NolaLogo />
             </Link>
-            {auth.admin && (
+            {auth.admin ? (
               <span
-                className={`hidden items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider sm:inline-flex ${
+                className={`hidden items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider xl:inline-flex ${
                   auth.admin.isSuperAdmin
                     ? 'border border-[#FF6B1A]/40 bg-[#0B1A33] text-[#FF6B1A]'
                     : 'border border-[#BFDBFE] bg-[#EEF4FF] text-[#165DFC]'
@@ -270,7 +555,17 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                 {auth.admin.isSuperAdmin ? 'SUPERADMIN' : 'ADMIN'}
               </span>
-            )}
+            ) : auth.teacher ? (
+              <span className="hidden items-center gap-1 rounded-full border border-[#FF6B1A]/35 bg-[#FFF3EB] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#B94100] xl:inline-flex">
+                <GraduationCap className="h-3 w-3" aria-hidden="true" />
+                {teacherPillLabel}
+              </span>
+            ) : auth.student ? (
+              <span className="hidden items-center gap-1 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#165DFC] xl:inline-flex">
+                <User className="h-3 w-3" aria-hidden="true" />
+                {studentPillLabel}
+              </span>
+            ) : null}
           </div>
 
           {/* Desktop Navigation — px breakpoint immune to A+/A++ root font-size scaling */}
@@ -278,7 +573,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             aria-label="Primary Navigation"
             className="hidden min-w-0 flex-1 items-center justify-center min-[1024px]:flex"
           >
-            <div ref={navContainerRef} className="relative flex items-center gap-0.5">
+            <div ref={navContainerRef} className="relative flex items-center gap-[2px]">
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#0B1A33] shadow-xs"
@@ -289,7 +584,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   transition: navPill.transition,
                 }}
               />
-              {navLinks.map(({ href, label, icon: Icon }) => {
+              {navLinks.map(({ href, label, icon: Icon, badge }) => {
                 const active = isActive(href);
                 return (
                   <Link
@@ -297,105 +592,146 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                     href={href}
                     data-slide-key={href}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative z-10 inline-flex items-center gap-1.5 rounded-full font-semibold transition-colors duration-200 ${navLinkSizeClass} ${active
+                    className={`relative z-10 inline-flex items-center gap-1.5 rounded-full font-semibold transition-colors duration-200 ${navLinkSizeClass} ${
+                      active
                         ? navPill.ready
                           ? 'text-white'
                           : 'bg-[#0B1A33] text-white'
                         : 'text-[#4A5568] hover:text-[#0B1A33]'
-                      }`}
+                    }`}
                   >
-                    <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline" aria-hidden="true" />
+                    <Icon
+                      className="hidden h-3.5 w-3.5 shrink-0 2xl:inline"
+                      aria-hidden="true"
+                    />
                     <span className="whitespace-nowrap">{label}</span>
+                    {badge && (
+                      <span
+                        className={`hidden rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-wide xl:inline-block ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#EEF4FF] text-[#165DFC]'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
             </div>
           </nav>
 
-          {/* Right Utilities: Language, Font Size, Auth Badge, Mobile Menu Button */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            {/* Language Switcher — sliding pill */}
-            <div
-              ref={langContainerRef}
-              role="group"
-              aria-label={messages.nav.languageSwitcher}
-              className="relative hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 sm:inline-flex"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs"
-                style={{
-                  width: langPill.width,
-                  transform: `translate3d(${langPill.left}px, 0, 0)`,
-                  opacity: langPill.ready ? 1 : 0,
-                  transition: langPill.transition,
+          {/* Right Utilities: Compact Appearance Popover, Role Account Dropdown / CTAs, Mobile Menu */}
+          <div className="flex shrink-0 items-center gap-[6px]">
+            {/* Compact Appearance Popover (ID · A) */}
+            <div ref={appearanceMenuRef} className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => {
+                  setAppearanceMenuOpen((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      setAccountMenuOpen(false);
+                      setMobileMenuOpen(false);
+                    }
+                    return next;
+                  });
                 }}
-              />
-              {SUPPORTED_LANGUAGES.map((item) => {
-                const selected = item.code === lang;
-                return (
-                  <button
-                    key={item.code}
-                    type="button"
-                    data-slide-key={item.code}
-                    onClick={() => setLang(item.code as LanguageCode)}
-                    aria-pressed={selected}
-                    aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
-                    className={`relative z-10 rounded-full px-2 py-1 font-bold uppercase transition-colors duration-200 ${utilityPillTextClass} ${selected
-                        ? langPill.ready
-                          ? 'text-white'
-                          : 'bg-[#0B1A33] text-white'
-                        : 'text-[#5A6577] hover:text-[#0B1A33]'
-                      }`}
-                  >
-                    {item.flagCode ?? item.code.toUpperCase()}
-                  </button>
-                );
-              })}
+                aria-expanded={appearanceMenuOpen}
+                aria-haspopup="true"
+                aria-controls="navbar-appearance-popover"
+                aria-label={`${messages.nav.languageSwitcher} & ${messages.whiteboard.fontSizeLabel}`}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  appearanceMenuOpen
+                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
+                    : 'border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:border-[#D5CBBF] hover:bg-[#EFE6D7]'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="whitespace-nowrap">
+                  {lang.toUpperCase()} · {currentFontLabel}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                    appearanceMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {appearanceMenuOpen && (
+                <div
+                  id="navbar-appearance-popover"
+                  className="nola-dropdown-in absolute top-full right-0 z-50 mt-2 w-60 rounded-2xl border border-[#E7DFD3] bg-white p-3 shadow-[0_14px_34px_rgba(11,26,51,0.14)]"
+                >
+                  <div>
+                    <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                      {messages.nav.languageSwitcher}
+                    </p>
+                    <div
+                      role="group"
+                      aria-label={messages.nav.languageSwitcher}
+                      className="grid grid-cols-3 gap-1 rounded-xl border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+                    >
+                      {SUPPORTED_LANGUAGES.map((item) => {
+                        const selected = item.code === lang;
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            onClick={() => setLang(item.code as LanguageCode)}
+                            aria-pressed={selected}
+                            aria-label={`${messages.nav.languageSwitcher}: ${item.nativeLabel}`}
+                            className={`min-h-8 rounded-lg px-2 py-1 text-xs font-bold uppercase transition-colors ${
+                              selected
+                                ? 'bg-[#0B1A33] text-white shadow-xs'
+                                : 'text-[#4A5568] hover:text-[#0B1A33]'
+                            }`}
+                          >
+                            {item.flagCode ?? item.code.toUpperCase()}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 border-t border-[#E7DFD3] pt-2.5">
+                    <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                      {messages.whiteboard.fontSizeLabel}
+                    </p>
+                    <div
+                      role="group"
+                      aria-label={messages.whiteboard.fontSizeLabel}
+                      className="grid grid-cols-3 gap-1 rounded-xl border border-[#E7DFD3] bg-[#F7F1E6] p-1"
+                    >
+                      {FONT_SCALE_OPTIONS.map((opt) => {
+                        const selected = fontScale === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setFontScale(opt.value)}
+                            aria-pressed={selected}
+                            aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
+                            title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
+                            className={`min-h-8 rounded-lg px-2 py-1 text-xs font-bold transition-colors ${
+                              selected
+                                ? 'bg-[#0B1A33] text-white shadow-xs'
+                                : 'text-[#4A5568] hover:text-[#0B1A33]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Font Size Switcher — sliding pill */}
-            <div
-              ref={fontContainerRef}
-              role="group"
-              aria-label={messages.whiteboard.fontSizeLabel}
-              className="relative hidden items-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 md:inline-flex"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-[#0B1A33] shadow-xs"
-                style={{
-                  width: fontPill.width,
-                  transform: `translate3d(${fontPill.left}px, 0, 0)`,
-                  opacity: fontPill.ready ? 1 : 0,
-                  transition: fontPill.transition,
-                }}
-              />
-              {FONT_SCALE_OPTIONS.map((opt) => {
-                const selected = fontScale === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    data-slide-key={opt.value}
-                    onClick={() => setFontScale(opt.value)}
-                    aria-pressed={selected}
-                    aria-label={`${messages.whiteboard.fontSizeLabel}: ${opt.aria}`}
-                    title={`${messages.whiteboard.fontSizeLabel} (${opt.aria})`}
-                    className={`relative z-10 rounded-full px-2 py-1 font-bold transition-colors duration-200 ${utilityPillTextClass} ${selected
-                        ? fontPill.ready
-                          ? 'text-white'
-                          : 'bg-[#0B1A33] text-white'
-                        : 'text-[#5A6577] hover:text-[#0B1A33]'
-                      }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Signed-in Single Account Badge OR Login CTA (Desktop) */}
+            {/* Role-Aware Desktop Right Actions (sm:flex) */}
             {auth.admin ? (
               <div className="hidden items-center gap-1.5 sm:flex">
                 <Link
@@ -403,9 +739,13 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#0B1A33] bg-[#0B1A33] px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-[#172C52]"
                   title={`${auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}: ${auth.admin.name}`}
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
-                  <span className="max-w-28 xl:max-w-36 truncate">
-                    {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'} · {auth.admin.name}
+                  <ShieldCheck
+                    className="h-3.5 w-3.5 shrink-0 text-[#FF6B1A]"
+                    aria-hidden="true"
+                  />
+                  <span className="max-w-[96px] truncate xl:max-w-[140px]">
+                    {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'} ·{' '}
+                    {auth.admin.name}
                   </span>
                 </Link>
                 <button
@@ -420,64 +760,196 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 </button>
               </div>
             ) : auth.teacher ? (
-              <div className="hidden items-center gap-1.5 sm:flex">
-                <Link
-                  href="/app/teacher"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3 py-1 text-xs font-bold text-[#B94100] transition-colors hover:bg-[#FF6B1A] hover:text-white"
-                  title={`${messages.roles.teacher}: ${auth.teacher.name}`}
+              <div ref={accountMenuRef} className="relative hidden sm:block">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountMenuOpen((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        setAppearanceMenuOpen(false);
+                        setMobileMenuOpen(false);
+                      }
+                      return next;
+                    });
+                  }}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-controls="navbar-account-menu"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FF6B1A]/35 bg-[#FFF3EB] px-3 py-1 text-xs font-bold text-[#B94100] transition-colors hover:bg-[#FFE6D4]"
                 >
                   <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="max-w-28 xl:max-w-36 truncate">{auth.teacher.name}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout('all')}
-                  disabled={loggingOut}
-                  aria-label={messages.nav.logout}
-                  title={messages.nav.logout}
-                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-white px-2 text-xs font-semibold text-[#4A5568] transition-colors hover:border-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span className="max-w-[96px] truncate xl:max-w-[140px]">
+                    {auth.teacher.name}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      accountMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
+
+                {accountMenuOpen && (
+                  <div
+                    id="navbar-account-menu"
+                    role="menu"
+                    className="nola-dropdown-in absolute top-full right-0 z-50 mt-2 w-56 rounded-2xl border border-[#E7DFD3] bg-white p-1.5 shadow-[0_14px_34px_rgba(11,26,51,0.14)]"
+                  >
+                    <Link
+                      href="/app/speaking"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#0B1A33] transition-colors hover:bg-[#FBF6EE]"
+                    >
+                      <Mic className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+                      <span>{messages.nav.speaking}</span>
+                    </Link>
+                    <Link
+                      href="/app"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#0B1A33] transition-colors hover:bg-[#FBF6EE]"
+                    >
+                      <Home className="h-4 w-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+                      <span>{messages.landing.workspace}</span>
+                    </Link>
+                    <div className="my-1 border-t border-[#E7DFD3]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleLogout('all')}
+                      disabled={loggingOut}
+                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#4A5568] transition-colors hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
+                    >
+                      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{messages.nav.logout}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : auth.student ? (
-              <div className="hidden items-center gap-1.5 sm:flex">
-                <Link
-                  href={
-                    auth.student.classCode
-                      ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
-                      : '/app/join'
-                  }
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC] transition-colors hover:bg-[#165DFC] hover:text-white"
-                  title={`${messages.roles.student}: ${auth.student.nickname}`}
-                >
-                  <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="max-w-28 xl:max-w-36 truncate">{auth.student.nickname}</span>
-                </Link>
+              <div ref={accountMenuRef} className="relative hidden sm:block">
                 <button
                   type="button"
-                  onClick={() => void handleLogout('all')}
-                  disabled={loggingOut}
-                  aria-label={messages.nav.logout}
-                  title={messages.nav.logout}
-                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-white px-2 text-xs font-semibold text-[#4A5568] transition-colors hover:border-[var(--nola-danger)] hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
+                  onClick={() => {
+                    setAccountMenuOpen((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        setAppearanceMenuOpen(false);
+                        setMobileMenuOpen(false);
+                      }
+                      return next;
+                    });
+                  }}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-controls="navbar-account-menu"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1 text-xs font-bold text-[#165DFC] transition-colors hover:bg-[#DCE8FF]"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="max-w-[96px] truncate xl:max-w-[140px]">
+                    {auth.student.nickname}
+                  </span>
+                  {auth.student.level !== undefined && (
+                    <span className="rounded-full bg-[#165DFC] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                      Lv.{auth.student.level}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      accountMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
+
+                {accountMenuOpen && (
+                  <div
+                    id="navbar-account-menu"
+                    role="menu"
+                    className="nola-dropdown-in absolute top-full right-0 z-50 mt-2 w-60 rounded-2xl border border-[#E7DFD3] bg-white p-1.5 shadow-[0_14px_34px_rgba(11,26,51,0.14)]"
+                  >
+                    <Link
+                      href="/app/student/profile"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#0B1A33] transition-colors hover:bg-[#FBF6EE]"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <User
+                          className="h-4 w-4 shrink-0 text-[#165DFC]"
+                          aria-hidden="true"
+                        />
+                        <span>{messages.nav.profile}</span>
+                      </span>
+                      {(auth.student.level !== undefined ||
+                        auth.student.totalPoints !== undefined) && (
+                        <span className="rounded-full bg-[#EEF4FF] px-2 py-0.5 text-[10px] font-extrabold text-[#165DFC]">
+                          {auth.student.level !== undefined
+                            ? `Lv.${auth.student.level}`
+                            : ''}
+                          {auth.student.level !== undefined &&
+                          auth.student.totalPoints !== undefined
+                            ? ' · '
+                            : ''}
+                          {auth.student.totalPoints !== undefined
+                            ? `${auth.student.totalPoints} pts`
+                            : ''}
+                        </span>
+                      )}
+                    </Link>
+                    <Link
+                      href="/app/join"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#0B1A33] transition-colors hover:bg-[#FBF6EE]"
+                    >
+                      <QrCode
+                        className="h-4 w-4 shrink-0 text-[#64748B]"
+                        aria-hidden="true"
+                      />
+                      <span>{switchClassLabel}</span>
+                    </Link>
+                    <div className="my-1 border-t border-[#E7DFD3]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleLogout('all')}
+                      disabled={loggingOut}
+                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#4A5568] transition-colors hover:bg-[var(--nola-danger-soft)] hover:text-[var(--nola-danger)]"
+                    >
+                      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{messages.nav.logout}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <Link
-                href="/app/login"
-                className="hidden min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B1A33] px-3.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-[#162D54] sm:inline-flex"
-              >
-                {messages.nav.login}
-              </Link>
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <Link
+                  href="/app/join"
+                  className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D5CBBF] bg-white px-3 py-1.5 text-[12px] font-bold text-[#0B1A33] transition hover:border-[#0B1A33] hover:bg-[#FBF6EE]"
+                >
+                  {messages.nav.joinClass}
+                </Link>
+                <Link
+                  href="/app/login"
+                  className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B1A33] px-3.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-[#162D54]"
+                >
+                  {messages.nav.login}
+                </Link>
+              </div>
             )}
 
             {/* Mobile Hamburger Button (44x44 ergonomic target on < 1024px) */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
+              onClick={() => {
+                setAppearanceMenuOpen(false);
+                setAccountMenuOpen(false);
+                setMobileMenuOpen((open) => !open);
+              }}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
@@ -499,27 +971,40 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             className="nola-dropdown-in pointer-events-auto mx-auto mt-2 hidden max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl md:block min-[1024px]:hidden"
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
-              {navLinks.map(({ href, label, icon: Icon }) => {
+              {navLinks.map(({ href, label, icon: Icon, badge }) => {
                 const active = isActive(href);
                 return (
                   <Link
                     key={href}
                     href={href}
                     aria-current={active ? 'page' : undefined}
-                    className={`touch-target flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-semibold transition-colors ${active
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`touch-target flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                      active
                         ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
                         : 'border-[#E7DFD3] bg-[#FBF6EE] text-[#0B1A33]'
-                      }`}
+                    }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="leading-tight">{label}</span>
+                    <span className="truncate leading-tight">{label}</span>
+                    {badge && (
+                      <span
+                        className={`ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#EEF4FF] text-[#165DFC]'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
             </nav>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--nola-border)] pt-3">
-              {/* Mobile Language Switcher */}
+              {/* Tablet Language Switcher */}
               <div
                 role="group"
                 aria-label={messages.nav.languageSwitcher}
@@ -533,10 +1018,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       type="button"
                       onClick={() => setLang(item.code as LanguageCode)}
                       aria-pressed={selected}
-                      className={`min-h-9 rounded-md px-3 py-1 text-xs font-bold uppercase ${selected
+                      className={`min-h-9 rounded-md px-3 py-1 text-xs font-bold uppercase ${
+                        selected
                           ? 'bg-[var(--nola-ink)] text-white'
                           : 'text-[var(--nola-ink-secondary)]'
-                        }`}
+                      }`}
                     >
                       {item.flagCode ?? item.code.toUpperCase()}
                     </button>
@@ -544,7 +1030,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 })}
               </div>
 
-              {/* Mobile Font Size Switcher */}
+              {/* Tablet Font Size Switcher */}
               <div
                 role="group"
                 aria-label={messages.whiteboard.fontSizeLabel}
@@ -558,10 +1044,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       type="button"
                       onClick={() => setFontScale(opt.value)}
                       aria-pressed={selected}
-                      className={`min-h-9 rounded-md px-3 py-1 text-xs font-bold ${selected
+                      className={`min-h-9 rounded-md px-3 py-1 text-xs font-bold ${
+                        selected
                           ? 'bg-[var(--nola-ink)] text-white'
                           : 'text-[var(--nola-ink-secondary)]'
-                        }`}
+                      }`}
                     >
                       {opt.label}
                     </button>
@@ -570,44 +1057,65 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               </div>
             </div>
 
-            {/* Mobile Signed-in Single Account Badge & Logout */}
-            {(auth.teacher || auth.student || auth.admin) && (
+            {/* Tablet Account Shortcut & Logout / Guest CTAs */}
+            {auth.teacher || auth.student || auth.admin ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--nola-border)] pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {auth.admin ? (
                     <Link
                       href="/app/manajemen"
+                      onClick={() => setMobileMenuOpen(false)}
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#0B1A33] px-3 py-1 text-xs font-bold text-white"
                     >
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
+                      <ShieldCheck
+                        className="h-3.5 w-3.5 text-[#FF6B1A]"
+                        aria-hidden="true"
+                      />
                       <span>
-                        {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}: {auth.admin.name}
+                        {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}:{' '}
+                        {auth.admin.name}
                       </span>
                     </Link>
                   ) : auth.teacher ? (
-                    <Link
-                      href="/app/teacher"
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]"
-                    >
-                      <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {messages.roles.teacher}: {auth.teacher.name}
-                      </span>
-                    </Link>
+                    <>
+                      <Link
+                        href="/app/teacher"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-primary-ink)]"
+                      >
+                        <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{auth.teacher.name}</span>
+                      </Link>
+                      <Link
+                        href="/app/speaking"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-1 text-xs font-bold text-[#0B1A33]"
+                      >
+                        <Mic className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
+                        <span>{messages.nav.speaking}</span>
+                      </Link>
+                    </>
                   ) : auth.student ? (
-                    <Link
-                      href={
-                        auth.student.classCode
-                          ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
-                          : '/app/join'
-                      }
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-accent-soft)] px-3 py-1 text-xs font-bold text-[var(--nola-ink)]"
-                    >
-                      <User className="h-3.5 w-3.5 text-[var(--nola-accent)]" aria-hidden="true" />
-                      <span>
-                        {messages.roles.student}: {auth.student.nickname}
-                      </span>
-                    </Link>
+                    <>
+                      <Link
+                        href="/app/student/profile"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--nola-accent-soft)] px-3 py-1 text-xs font-bold text-[#165DFC]"
+                      >
+                        <User className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {messages.nav.profile} ({auth.student.nickname})
+                        </span>
+                      </Link>
+                      <Link
+                        href="/app/join"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-3 py-1 text-xs font-bold text-[#0B1A33]"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+                        <span>{switchClassLabel}</span>
+                      </Link>
+                    </>
                   ) : null}
                 </div>
                 <button
@@ -619,6 +1127,24 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{messages.nav.logout}</span>
                 </button>
+              </div>
+            ) : (
+              <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--nola-border)] pt-3">
+                <Link
+                  href="/app/join"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[#D5CBBF] bg-[#FBF6EE] px-4 text-xs font-bold text-[#0B1A33]"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-[#165DFC]" aria-hidden="true" />
+                  <span>{messages.nav.joinClass}</span>
+                </Link>
+                <Link
+                  href="/app/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#0B1A33] px-5 text-xs font-bold text-white"
+                >
+                  {messages.nav.login}
+                </Link>
               </div>
             )}
           </div>
@@ -634,7 +1160,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
-          className="no-print fixed inset-0 z-50 flex items-end bg-[#0F172A]/45 backdrop-blur-xs md:hidden"
+          className="no-print fixed inset-0 z-[60] flex items-end bg-[#0F172A]/45 backdrop-blur-xs md:hidden"
         >
           <div className="nola-sheet-up max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[#EBE3D9] bg-white px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl">
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF]" aria-hidden="true" />
@@ -651,7 +1177,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             </div>
 
             <nav aria-label="Navigasi Mobile" className="grid grid-cols-2 gap-2.5">
-              {navLinks.map(({ href, label, icon: Icon }) => {
+              {navLinks.map(({ href, label, icon: Icon, badge }) => {
                 const active = isActive(href);
                 return (
                   <Link
@@ -659,7 +1185,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                     href={href}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex min-h-[48px] items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-sm font-bold transition-transform duration-150 active:scale-[0.97] ${
+                    className={`flex min-h-[48px] items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm font-bold transition-transform duration-150 active:scale-[0.97] ${
                       active
                         ? 'border-[#0F172A] bg-[#0F172A] text-white shadow-xs'
                         : 'border-[#EBE3D9] bg-[#FDF8F2] text-[#0F172A]'
@@ -669,11 +1195,56 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`}
                       aria-hidden="true"
                     />
-                    <span className="leading-tight">{label}</span>
+                    <span className="truncate leading-tight">{label}</span>
+                    {badge && (
+                      <span
+                        className={`ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#EEF4FF] text-[#165DFC]'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
             </nav>
+
+            {/* Role-specific quick shortcuts in mobile sheet */}
+            {auth.teacher && (
+              <div className="mt-2.5">
+                <Link
+                  href="/app/speaking"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] px-3.5 py-2 text-sm font-bold text-[#0F172A] active:scale-[0.98]"
+                >
+                  <Mic className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+                  <span>{messages.nav.speaking}</span>
+                </Link>
+              </div>
+            )}
+            {auth.student && (
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                <Link
+                  href="/app/student/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-[#165DFC]/25 bg-[#EEF4FF] px-3.5 py-2 text-xs font-bold text-[#165DFC] active:scale-[0.98]"
+                >
+                  <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{messages.nav.profile}</span>
+                </Link>
+                <Link
+                  href="/app/join"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] px-3.5 py-2 text-xs font-bold text-[#0F172A] active:scale-[0.98]"
+                >
+                  <QrCode className="h-4 w-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+                  <span className="truncate">{switchClassLabel}</span>
+                </Link>
+              </div>
+            )}
 
             {/* Language & Font Controls (44px targets) */}
             <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#EBE3D9] pt-4">
@@ -736,7 +1307,8 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                     >
                       <ShieldCheck className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
                       <span className="truncate">
-                        {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}: {auth.admin.name}
+                        {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}:{' '}
+                        {auth.admin.name}
                       </span>
                     </Link>
                   ) : auth.teacher ? (
@@ -750,16 +1322,17 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                     </Link>
                   ) : auth.student ? (
                     <Link
-                      href={
-                        auth.student.classCode
-                          ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
-                          : '/app/join'
-                      }
+                      href="/app/student/profile"
                       onClick={() => setMobileMenuOpen(false)}
                       className="flex min-h-[48px] flex-1 items-center gap-2 rounded-2xl border border-[#165DFC]/30 bg-[#EEF4FF] px-3.5 text-xs font-bold text-[#165DFC] active:scale-[0.98]"
                     >
                       <User className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{auth.student.nickname}</span>
+                      <span className="truncate">
+                        {auth.student.nickname}
+                        {auth.student.level !== undefined
+                          ? ` · Lv.${auth.student.level}`
+                          : ''}
+                      </span>
                     </Link>
                   ) : null}
 
@@ -774,13 +1347,23 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   </button>
                 </div>
               ) : (
-                <Link
-                  href="/app/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#0F172A] text-sm font-bold text-white transition-transform duration-150 active:scale-[0.98]"
-                >
-                  {messages.nav.login}
-                </Link>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/app/join"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl border border-[#D5CBBF] bg-[#FDF8F2] text-sm font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.98]"
+                  >
+                    <QrCode className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
+                    <span>{messages.nav.joinClass}</span>
+                  </Link>
+                  <Link
+                    href="/app/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-[48px] items-center justify-center rounded-2xl bg-[#0F172A] text-sm font-bold text-white transition-transform duration-150 active:scale-[0.98]"
+                  >
+                    {messages.nav.login}
+                  </Link>
+                </div>
               )}
             </div>
           </div>
@@ -797,50 +1380,10 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 ? 'Bottom Navigation'
                 : 'Navigasi Bawah'
           }
-          className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 px-3 md:hidden"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 px-[8px] md:hidden"
         >
-          <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-1 rounded-full border border-white/12 bg-[#0B1A33] p-1.5 shadow-[0_14px_34px_rgba(11,26,51,0.34),0_4px_12px_rgba(11,26,51,0.18)]">
-            {(
-              [
-                {
-                  href: '/app',
-                  label: lang === 'de' ? 'Start' : lang === 'en' ? 'Home' : 'Ruang',
-                  icon: Home,
-                  active: pathname === '/app',
-                },
-                {
-                  href: auth.teacher
-                    ? '/app/teacher'
-                    : auth.student?.classCode
-                      ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
-                      : '/app/join',
-                  label: lang === 'de' ? 'Klasse' : lang === 'en' ? 'Class' : 'Kelas',
-                  icon: auth.teacher ? LayoutDashboard : QrCode,
-                  active:
-                    Boolean(pathname?.startsWith('/app/teacher')) ||
-                    Boolean(pathname?.startsWith('/app/join')) ||
-                    Boolean(pathname?.startsWith('/app/student')),
-                },
-                {
-                  href: '/app/speaking',
-                  label: lang === 'de' ? 'Üben' : lang === 'en' ? 'Speak' : 'Bicara',
-                  icon: Mic,
-                  active: Boolean(pathname?.startsWith('/app/speaking')),
-                },
-                {
-                  href: '/app/dictionary',
-                  label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
-                  icon: BookOpen,
-                  active: Boolean(pathname?.startsWith('/app/dictionary')),
-                },
-                {
-                  href: '/app/mading',
-                  label: lang === 'de' ? 'Wand' : lang === 'en' ? 'Wall' : 'Mading',
-                  icon: Newspaper,
-                  active: Boolean(pathname?.startsWith('/app/mading')),
-                },
-              ] as const
-            ).map(({ href, label, icon: Icon, active }) => (
+          <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-[2px] rounded-full border border-white/12 bg-[#0B1A33] p-[5px] shadow-[0_14px_34px_rgba(11,26,51,0.34),0_4px_12px_rgba(11,26,51,0.18)]">
+            {mobileBottomLinks.map(({ href, label, icon: Icon, active }) => (
               <Link
                 key={href}
                 href={href}
@@ -848,7 +1391,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-[44px] items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
                   active
-                    ? 'gap-2 bg-white px-4 py-2 text-[#0B1A33] shadow-[0_2px_10px_rgba(0,0,0,0.16)]'
+                    ? 'gap-[6px] bg-white px-[12px] py-[8px] text-[#0B1A33] shadow-[0_2px_10px_rgba(0,0,0,0.16)]'
                     : 'w-[44px] shrink-0 text-slate-300/80 hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -860,7 +1403,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   aria-hidden="true"
                 />
                 {active && (
-                  <span className="whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
+                  <span className="max-w-[104px] truncate whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
                     {label}
                   </span>
                 )}

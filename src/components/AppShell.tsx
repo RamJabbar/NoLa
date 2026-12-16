@@ -9,7 +9,7 @@ import { Navbar } from '@/components/Navbar';
 import { NolaLogo } from '@/components/NolaLogo';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { messages } = useI18n();
+  const { lang, messages } = useI18n();
   const pathname = usePathname();
   const isLearningSession =
     Boolean(pathname?.startsWith('/app/teacher/class/')) ||
@@ -45,6 +45,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
               <Link href="/app/credits" className="py-1.5 hover:text-white hover:underline">
                 {messages.nav.credits}
+              </Link>
+              <Link href="/app/manajemen/login" className="py-1.5 text-slate-400 hover:text-white hover:underline">
+                {lang === 'de' ? 'Verwaltung' : lang === 'en' ? 'Management' : 'Portal Manajemen'}
               </Link>
             </div>
           </nav>

@@ -4,13 +4,16 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   GraduationCap,
+  LayoutDashboard,
   Mic,
   Newspaper,
   QrCode,
   ShieldCheck,
   Sparkles,
+  Trophy,
   User,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
@@ -47,13 +50,24 @@ export default function WorkspacePage() {
     window.addEventListener('nola-auth-changed', syncAuth);
     return () => window.removeEventListener('nola-auth-changed', syncAuth);
   }, []);
-  const studyCopy = {
+
+  const copy = {
     id: {
       dictDesc: '186+ entri trilingual ID / EN / DE siap offline',
       speakingDesc: 'Latihan membaca & koreksi per kata tanpa simpan audio',
       madingDesc: 'Arsip materi baca-saja yang dipublikasikan guru',
       teacherHint: 'Kelola kelas, papan suara live, kuis, dan materi',
       studentHint: 'Masuk kelas cepat lewat kode atau scan QR tanpa email',
+      teacherClassesTitle: 'Kelas Saya',
+      teacherClassesDesc: 'Buka kelas aktif, papan tulis live, dan sesi belajar',
+      teacherChallengesDesc: 'Buat & bagikan tantangan kosakata atau kalimat ke kelas',
+      teacherProgressTitle: 'Dasbor Progres',
+      teacherProgressDesc: 'Pantau analitik kelas, skor siswa, & kata yang sering salah',
+      studentClassTitle: 'Kelasku',
+      studentClassDesc: 'Masuk ke papan tulis live dan aktivitas kelas aktif',
+      studentChallengesDesc: 'Kerjakan tugas kelas & kumpulkan poin pengalaman',
+      studentProfileTitle: 'Profil & Progres',
+      studentProfileDesc: 'Lihat level, total poin, dan riwayat belajarmu',
     },
     en: {
       dictDesc: '186+ trilingual ID / EN / DE entries ready offline',
@@ -61,6 +75,16 @@ export default function WorkspacePage() {
       madingDesc: 'Read-only class material archive published by teachers',
       teacherHint: 'Manage classes, live voice whiteboard, quizzes, and materials',
       studentHint: 'Join any classroom fast via code or QR scan—no email required',
+      teacherClassesTitle: 'My Classes',
+      teacherClassesDesc: 'Open your classes, live whiteboard, and active sessions',
+      teacherChallengesDesc: 'Create & share vocabulary or speaking challenges',
+      teacherProgressTitle: 'Progress Dashboard',
+      teacherProgressDesc: 'Review class analytics, student scores, & missed words',
+      studentClassTitle: 'My Class',
+      studentClassDesc: 'Open your live whiteboard and classroom activities',
+      studentChallengesDesc: 'Complete class assignments & earn experience points',
+      studentProfileTitle: 'Profile & Progress',
+      studentProfileDesc: 'View your level, points, and learning history',
     },
     de: {
       dictDesc: '186+ dreisprachige ID / EN / DE-Einträge offline verfügbar',
@@ -68,6 +92,16 @@ export default function WorkspacePage() {
       madingDesc: 'Schreibgeschütztes Materialarchiv deiner Lehrkräfte',
       teacherHint: 'Klassen, Live-Sprachtafel, Quizze und Materialien verwalten',
       studentHint: 'Schnell per Code oder QR-Scan beitreten – ohne E-Mail',
+      teacherClassesTitle: 'Meine Klassen',
+      teacherClassesDesc: 'Aktive Klassen, Live-Tafel und Lernsitzungen öffnen',
+      teacherChallengesDesc: 'Aufgaben erstellen & mit deinen Klassen teilen',
+      teacherProgressTitle: 'Fortschritts-Dashboard',
+      teacherProgressDesc: 'Klassenanalysen, Ergebnisse & schwierige Wörter prüfen',
+      studentClassTitle: 'Meine Klasse',
+      studentClassDesc: 'Live-Tafel und aktuelle Klassenaktivitäten öffnen',
+      studentChallengesDesc: 'Klassenaufgaben lösen & Erfahrungspunkte sammeln',
+      studentProfileTitle: 'Profil & Fortschritt',
+      studentProfileDesc: 'Level, Punkte und deinen Lernverlauf ansehen',
     },
   }[lang];
 
@@ -75,21 +109,21 @@ export default function WorkspacePage() {
     {
       href: '/app/dictionary',
       label: m.nav.dictionary,
-      desc: studyCopy.dictDesc,
+      desc: copy.dictDesc,
       icon: BookOpen,
       tone: 'bg-[#EEF4FF] text-[#165DFC]',
     },
     {
       href: '/app/speaking',
       label: m.nav.speaking,
-      desc: studyCopy.speakingDesc,
+      desc: copy.speakingDesc,
       icon: Mic,
       tone: 'bg-[#FFF3EB] text-[#FF6B1A]',
     },
     {
       href: '/app/mading',
       label: m.nav.mading,
-      desc: studyCopy.madingDesc,
+      desc: copy.madingDesc,
       icon: Newspaper,
       tone: 'bg-[#EEF4FF] text-[#0B1A33]',
     },
@@ -125,10 +159,19 @@ export default function WorkspacePage() {
               </span>
               <div className="min-w-0 flex-1">
                 <span className="block text-base font-extrabold sm:text-lg">
-                  {admin.isSuperAdmin ? 'Superadmin' : 'Admin'} ({admin.name}) — Dasbor Manajemen
+                  {admin.isSuperAdmin ? 'Superadmin' : 'Admin'} ({admin.name}) —{' '}
+                  {lang === 'de'
+                    ? 'Verwaltungskonsole'
+                    : lang === 'en'
+                      ? 'Management Console'
+                      : 'Dasbor Manajemen'}
                 </span>
                 <span className="mt-0.5 block text-xs font-medium text-slate-300">
-                  Kelola kelas, akun guru, siswa, admin, dan AI Agent JS Sandbox
+                  {lang === 'de'
+                    ? 'Klassen, Lehrkräfte, Schüler, Admins und AI Agent verwalten'
+                    : lang === 'en'
+                      ? 'Manage classes, teachers, students, admins, and AI Agent sandbox'
+                      : 'Kelola kelas, akun guru, siswa, admin, dan AI Agent JS Sandbox'}
                 </span>
               </div>
               <ArrowRight aria-hidden="true" size={18} className="ml-auto shrink-0" />
@@ -136,53 +179,187 @@ export default function WorkspacePage() {
           </ScrollReveal>
         </div>
       ) : teacher ? (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          <ScrollReveal delay={50} className="h-full sm:col-span-2">
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <ScrollReveal delay={50} className="h-full">
             <Link
               href="/app/teacher"
-              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] px-6 py-6 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-all duration-200 hover:-translate-y-1 active:translate-y-0.5"
+              className="group relative flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] p-5 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_8px_0_#0B1A33,0_18px_34px_rgba(255,107,26,0.3)] active:translate-y-0.5"
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/20 backdrop-blur-xs">
-                <GraduationCap aria-hidden="true" size={24} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <span className="block text-base font-extrabold sm:text-lg">
-                  {teacher.name} — {m.landing.startAsTeacher}
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/20 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+                  <LayoutDashboard aria-hidden="true" size={22} />
                 </span>
-                <span className="mt-0.5 block text-xs font-medium text-orange-50/90">
-                  {studyCopy.teacherHint}
+                <span className="max-w-[9rem] truncate rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  {teacher.name}
                 </span>
               </div>
-              <ArrowRight aria-hidden="true" size={18} className="ml-auto shrink-0" />
+              <div>
+                <span className="block text-base font-extrabold sm:text-lg">
+                  {copy.teacherClassesTitle}
+                </span>
+                <span className="mt-1 block text-xs font-medium leading-relaxed text-orange-50/90">
+                  {copy.teacherClassesDesc}
+                </span>
+              </div>
+              <div className="flex items-center justify-end">
+                <ArrowRight
+                  aria-hidden="true"
+                  size={18}
+                  className="transition-transform duration-200 group-hover:translate-x-1"
+                />
+              </div>
+            </Link>
+          </ScrollReveal>
+
+          <ScrollReveal delay={90} className="h-full">
+            <Link
+              href="/app/teacher/challenges"
+              className="nola-card-interactive group flex h-full flex-col justify-between gap-4 p-5 text-[#0B1A33]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A] transition-transform duration-200 group-hover:scale-105">
+                <Trophy aria-hidden="true" size={22} />
+              </span>
+              <div>
+                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
+                  {m.nav.challenges}
+                </span>
+                <span className="mt-1 block text-xs font-medium leading-relaxed text-[#64748B]">
+                  {copy.teacherChallengesDesc}
+                </span>
+              </div>
+              <div className="flex items-center justify-end">
+                <ArrowRight
+                  aria-hidden="true"
+                  size={18}
+                  className="text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#165DFC]"
+                />
+              </div>
+            </Link>
+          </ScrollReveal>
+
+          <ScrollReveal delay={130} className="h-full">
+            <Link
+              href="/app/teacher/dashboard"
+              className="nola-card-interactive group flex h-full flex-col justify-between gap-4 p-5 text-[#0B1A33]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EEF4FF] text-[#165DFC] transition-transform duration-200 group-hover:scale-105">
+                <BarChart3 aria-hidden="true" size={22} />
+              </span>
+              <div>
+                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
+                  {copy.teacherProgressTitle}
+                </span>
+                <span className="mt-1 block text-xs font-medium leading-relaxed text-[#64748B]">
+                  {copy.teacherProgressDesc}
+                </span>
+              </div>
+              <div className="flex items-center justify-end">
+                <ArrowRight
+                  aria-hidden="true"
+                  size={18}
+                  className="text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#165DFC]"
+                />
+              </div>
             </Link>
           </ScrollReveal>
         </div>
       ) : student ? (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          <ScrollReveal delay={50} className="h-full sm:col-span-2">
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <ScrollReveal delay={50} className="h-full">
             <Link
               href={
                 student.classCode
                   ? `/app/class/${encodeURIComponent(student.classCode)}`
                   : '/app/join'
               }
-              className="nola-card-interactive group flex h-full items-center gap-4 px-6 py-6 text-[#0B1A33]"
+              className="group relative flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#2563EB] via-[#165DFC] to-[#1D4ED8] p-5 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_6px_0_#0B1A33,0_14px_28px_rgba(22,93,252,0.24)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_8px_0_#0B1A33,0_18px_34px_rgba(22,93,252,0.3)] active:translate-y-0.5"
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#165DFC] text-white">
-                <User aria-hidden="true" size={24} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
-                  {student.nickname} —{' '}
-                  {student.classCode
-                    ? `${m.nav.joinClass} (${student.classCode})`
-                    : m.landing.joinAsStudent}
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+                  {student.classCode ? (
+                    <GraduationCap aria-hidden="true" size={22} />
+                  ) : (
+                    <QrCode aria-hidden="true" size={22} />
+                  )}
                 </span>
-                <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
-                  {studyCopy.studentHint}
+                {student.classCode && (
+                  <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 font-mono text-[11px] font-extrabold tracking-wide text-white">
+                    {student.classCode}
+                  </span>
+                )}
+              </div>
+              <div>
+                <span className="block text-base font-extrabold sm:text-lg">
+                  {student.classCode ? copy.studentClassTitle : m.nav.joinClass}
+                </span>
+                <span className="mt-1 block text-xs font-medium leading-relaxed text-blue-50/90">
+                  {student.classCode ? copy.studentClassDesc : copy.studentHint}
                 </span>
               </div>
-              <ArrowRight aria-hidden="true" size={18} className="ml-auto shrink-0 text-[#64748B] group-hover:text-[#165DFC]" />
+              <div className="flex items-center justify-end">
+                <ArrowRight
+                  aria-hidden="true"
+                  size={18}
+                  className="transition-transform duration-200 group-hover:translate-x-1"
+                />
+              </div>
+            </Link>
+          </ScrollReveal>
+
+          <ScrollReveal delay={90} className="h-full">
+            <Link
+              href="/app/student/challenges"
+              className="nola-card-interactive group flex h-full flex-col justify-between gap-4 p-5 text-[#0B1A33]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A] transition-transform duration-200 group-hover:scale-105">
+                <Trophy aria-hidden="true" size={22} />
+              </span>
+              <div>
+                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
+                  {m.nav.challenges}
+                </span>
+                <span className="mt-1 block text-xs font-medium leading-relaxed text-[#64748B]">
+                  {copy.studentChallengesDesc}
+                </span>
+              </div>
+              <div className="flex items-center justify-end">
+                <ArrowRight
+                  aria-hidden="true"
+                  size={18}
+                  className="text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#165DFC]"
+                />
+              </div>
+            </Link>
+          </ScrollReveal>
+
+          <ScrollReveal delay={130} className="h-full">
+            <Link
+              href="/app/student/profile"
+              className="nola-card-interactive group flex h-full flex-col justify-between gap-4 p-5 text-[#0B1A33]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EEF4FF] text-[#165DFC] transition-transform duration-200 group-hover:scale-105">
+                  <User aria-hidden="true" size={22} />
+                </span>
+                <span className="max-w-[9rem] truncate rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-[11px] font-bold text-[#165DFC]">
+                  {student.nickname}
+                </span>
+              </div>
+              <div>
+                <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">
+                  {copy.studentProfileTitle}
+                </span>
+                <span className="mt-1 block text-xs font-medium leading-relaxed text-[#64748B]">
+                  {copy.studentProfileDesc}
+                </span>
+              </div>
+              <div className="flex items-center justify-end">
+                <ArrowRight
+                  aria-hidden="true"
+                  size={18}
+                  className="text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#165DFC]"
+                />
+              </div>
             </Link>
           </ScrollReveal>
         </div>
@@ -201,7 +378,7 @@ export default function WorkspacePage() {
                   {m.landing.startAsTeacher}
                 </span>
                 <span className="mt-0.5 block text-xs font-medium text-orange-50/90">
-                  {studyCopy.teacherHint}
+                  {copy.teacherHint}
                 </span>
               </div>
               <ArrowRight
@@ -214,7 +391,7 @@ export default function WorkspacePage() {
 
           <ScrollReveal delay={110} className="h-full">
             <Link
-              href="/app/login?role=student"
+              href="/app/join"
               className="nola-card-interactive group flex h-full items-center gap-4 px-6 py-6 text-[#0B1A33]"
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0B1A33] text-white transition-all duration-200 group-hover:scale-105 group-hover:rotate-3 group-hover:bg-[#165DFC]">
@@ -225,7 +402,7 @@ export default function WorkspacePage() {
                   {m.landing.joinAsStudent}
                 </span>
                 <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
-                  {studyCopy.studentHint}
+                  {copy.studentHint}
                 </span>
               </div>
               <ArrowRight
@@ -236,43 +413,6 @@ export default function WorkspacePage() {
             </Link>
           </ScrollReveal>
         </div>
-      )}
-
-      {/* Masuk Sebagai Manajemen (WAJIB Login Email & Password — Superadmin / Admin) */}
-      {!admin && (
-        <ScrollReveal delay={140}>
-          <div className="mt-4">
-            <Link
-              href="/app/manajemen/login"
-              className="nola-card-interactive group flex items-center gap-4 border-2 border-[#EBE3D9] bg-white/95 px-6 py-4 text-[#0B1A33]"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A] transition-colors group-hover:bg-[#FF6B1A] group-hover:text-white">
-                <ShieldCheck aria-hidden="true" size={22} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold sm:text-base group-hover:text-[#FF6B1A]">
-                  {lang === 'de'
-                    ? 'Als Management anmelden'
-                    : lang === 'en'
-                      ? 'Sign In as Management'
-                      : 'Masuk Sebagai Manajemen'}
-                </span>
-                <span className="mt-0.5 block text-xs font-medium text-[#64748B]">
-                  {lang === 'de'
-                    ? 'Nur für Superadmin & Admin (E-Mail- & Passwort-Login erforderlich)'
-                    : lang === 'en'
-                      ? 'Superadmin & Admin portal (Email & Password login required)'
-                      : 'Portal khusus Superadmin & Admin (Wajib login Email & Password)'}
-                </span>
-              </div>
-              <ArrowRight
-                aria-hidden="true"
-                size={18}
-                className="ml-auto shrink-0 text-[#64748B] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#FF6B1A]"
-              />
-            </Link>
-          </div>
-        </ScrollReveal>
       )}
 
       {/* Self-Study Tools */}
@@ -288,7 +428,9 @@ export default function WorkspacePage() {
                   href={href}
                   className="group flex min-h-16 items-center gap-4 px-5 py-4 transition-colors hover:bg-[#FBF6EE]"
                 >
-                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone} transition-transform duration-200 group-hover:scale-105`}>
+                  <span
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone} transition-transform duration-200 group-hover:scale-105`}
+                  >
                     <Icon aria-hidden="true" size={20} />
                   </span>
                   <div className="min-w-0 flex-1">

@@ -1,351 +1,369 @@
-# AGENT.md — NoLa Codebase Guide
+# AGENT.md — NoLa AI Engineering & Design Handbook
 
-> **NoLa** (*kNOwledge LAnguage* — *Papan Tulis Pintar untuk Pembelajaran Bahasa*) is a zero-config, privacy-first interactive language whiteboard web application for **Indonesian (`id`)**, **English (`en`)**, and **German (`de`)** classrooms.
+> **NoLa** (*kNOwledge LAnguage* — *Papan Tulis Pintar untuk Pembelajaran Bahasa*) is a privacy-first interactive language classroom web application for **Indonesian (`id`)**, **English (`en`)**, and **German (`de`)**.
 
-Use this document as the authoritative technical reference before planning, modifying, or extending any part of this repository.
+Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `097b69f`+) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **unified JWT auth & RBAC**, **private Firebase RTDB SSE + Socket.IO sync**, **ADK board agent**, and **improvement priorities**.
 
 ---
 
-## 1. Core Architecture & Tech Stack
+## 1. Project Overview & Core Workflows
 
-- **Framework:** Next.js 15 (`15.3.0`, App Router), React 19, TypeScript (`strict: true`), Tailwind CSS v4 (`@tailwindcss/postcss`), Lucide icons (`lucide-react`).
-- **Real-Time Sync:** Hybrid REST-verified mutations + **Firebase Realtime Database (RTDB)** WebSocket push (`src/lib/realtime/firebase-rtdb.ts` & `src/lib/firebase-client.ts`), with automatic fallback to Socket.IO (`4.8.1` via `server.ts` on `/socket.io`) when RTDB is disabled or rejects connections.
-- **Database:** Local SQLite via `better-sqlite3` (`13.2.0`), WAL mode (for file DBs), `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`, idempotent demo seed on boot.
-- **Validation:** `zod` (`3.24.2`) via `parseJsonBody()` in `src/app/api/_lib/helpers.ts`.
-- **Speech & Audio:** 100% client-side W3C Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition` & `SpeechSynthesis`) with mandatory text-input fallbacks. **Zero audio is ever uploaded or stored.**
-- **AI Engine:** Hybrid deterministic local fast-path (`< 50 ms`, works with **zero API keys**) + optional server-side OpenAI / Gemini enhancement (4-second `AbortController` timeout, sliding-window rate limit, automatic fallback).
-- **Testing:** Vitest (`3.0.0`, `environment: 'node'`, path alias `@ -> ./src`).
+NoLa separates its public showcase landing page at **`/`** (`src/app/page.tsx`) from the interactive core application under **`/app/*`** (`src/app/app/*`):
 
-### Commands
+1. **Mode Kelas (Live Classroom Studio):**
+   - **Teacher Studio (`/app/teacher/class/[id]`):** Pan/zoom dot-grid whiteboard with **9 structured element types** (`vocab_card`, `sentence_analysis` SPOK/SVO/V2, `language_compare`, `concept_map`, `table`, `list`, `text`, `translation`, `groups`), voice/text commands (`< 50ms` deterministic fast-path + optional LLM), experimental **ADK Whiteboard Agent** (`POST /api/ai/board-agent`), inline trilingual translation, undo/redo, 2× high-DPI PNG & print-to-PDF export, attendance tracking, present-only spin wheel & balanced group splitter, AI-assisted live board quizzes, single-student P2 edit lock, and 1-click board snapshots saved as Materials / Mading entries.
+   - **Student Live View (`/app/class/[code]`):** Joins via 6-char class code or QR (`/app/join?code=...`) + nickname + optional 4-digit PIN (or unified student account via `/app/login`). Receives `< 1s` live board updates (excluding unpublished teacher drafts), live quiz modals (answers stripped while open), spin wheel announcements, mobile auto-fit canvas, fullscreen view, and P2 edit-access requests.
+2. **Mode Mandiri (Self-Study & Review):**
+   - **Mading Digital (`/app/mading`):** Read-only class bulletin published by teachers from saved whiteboard snapshots.
+   - **Latihan Bicara (`/app/speaking`):** Browser-side W3C Web Speech API pronunciation practice + text fallback with honest word-by-word Needleman-Wunsch alignment (**zero audio storage, zero accent scoring**).
+   - **Kamus Offline (`/app/dictionary`):** Bundled CC0 trilingual dictionary (`src/data/dictionary.json` + expanded `public/data/langle.json` with related word suggestions & machine translations) merged with custom teacher class vocabulary.
+   - **Tantangan & Progres (`/app/student/challenges`, `/app/student/profile`, `/app/teacher/challenges`, `/app/teacher/dashboard`):** Practice challenges (`mcq`, `fill_blank`, `speaking`), transparent retry point decay (`100% -> 75% -> 50% -> 25%`), progressive levels, frequent missed-word analytics, and opt-in class leaderboard (**OFF by default**).
+3. **Manajemen Console (`/app/manajemen/*`):**
+   - Modular left-sidebar RBAC console for **Superadmin** and **Admin** accounts (`/app/manajemen/login`, `/app/manajemen/admin`, `/app/manajemen/guru`, `/app/manajemen/siswa`, `/app/manajemen/kelas`, `/app/manajemen/scripting`) backed by `src/lib/admin/provisioning.ts` and `/api/admin/manage`.
+
+### Built-in Demo Credentials (Idempotent Auto-Seed)
+- **Demo Teacher (1-click via `/app/login` or `POST /api/auth/teacher/demo`):** `guru@nola.edu` / `nola2026` (`teacher-demo-1`)
+- **Demo Class:** `Bahasa Jerman & Inggris 10A`, join code **`NOLA26`** (`class-demo-1`), active session `session-demo-1`, demo students `Raka` & `Alya`, saved material `material-demo-1` (`/app/materials/nola-demo-siklus-air`), Mading entry `mading-demo-1`, live quiz `quiz-demo-1`, challenge `challenge-demo-1` (share code `ALAM2026`).
+
+---
+
+## 2. Codebase Navigation with Graphify (`graphify-out/`)
+
+> **API Protocol Clarification:** NoLa does **NOT** use GraphQL — it uses **Next.js App Router REST APIs** (`src/app/api/**`) paired with **server-proxied Firebase RTDB SSE** and **Socket.IO**. When prompts mention "graph" or "graphql" in this repo, they refer to the local **Graphify AST knowledge graph** in `graphify-out/`.
+
+Always query **Graphify** before doing broad file searches or reading large files so you save context tokens and immediately inspect cross-file impact:
 
 ```bash
-npm run dev        # Runs `tsx server.ts` (Next.js dev + Socket.IO on http://localhost:3000)
-npm run build      # Runs `next build`
-npm start          # Runs `NODE_ENV=production tsx server.ts`
-npm run typecheck  # Runs `tsc --noEmit`
-npm test           # Runs `vitest run` (all 8 test suites in tests/)
+# Fast structural lookups (terse file:line output, tens of tokens)
+graphify def <SymbolName>              # Exact definition location (e.g. graphify def emitBoardState)
+graphify callers <SymbolName>          # All call sites into a function (cross-checked with rg)
+graphify callees <SymbolName>          # Functions called by a symbol
+graphify callers <SymbolName> --depth 3 # Blast-radius trace ("what breaks if I change X?")
+graphify chain <FromSymbol> <ToSymbol> # Hop-by-hop call path between two symbols
+graphify importers <FileOrModule>      # Files importing a module
+graphify tests <SymbolName>            # Test files exercising a symbol
+graphify outline <FilePath>            # Symbol outline with line numbers before reading whole file
+
+# Broad concept / cross-file traversal
+graphify query "<question>"            # BFS subgraph traversal
+graphify query "<question>" --dfs --budget 1500
+graphify path "<ConceptA>" "<ConceptB>"
+graphify explain "<NodeName>"
 ```
 
-### Critical Runtime Rules
-
-1. **Running Live Features (`server.ts` vs Vercel Serverless):** `server.ts` initializes Socket.IO and stores the singleton on `globalThis.__nolaIo`, which Next.js API routes read via `getIo()` / `emitToSession()` (`src/app/api/_lib/helpers.ts`). All API route broadcasters also publish student-safe updates unconditionally to Firebase RTDB (`nola_sessions/<sessionId>/*`), so live sync works both on custom `server.ts` and serverless deployments (`src/lib/db/index.ts` redirects default DB path to `os.tmpdir()/nola.db` when `process.env.VERCEL` is set).
-2. **`better-sqlite3` is a native C++ addon.** It is listed in `next.config.ts` under `serverExternalPackages: ['better-sqlite3']`. Avoid mixing package managers (`npm` vs `bun`) or switching Node major versions without rebuilding (`npm rebuild better-sqlite3`); an ABI mismatch causes `SIGSEGV` / Vitest `ERR_IPC_CHANNEL_CLOSED` on DB tests.
-3. **Built-in Demo Data (Idempotent Seed):**
-   - Demo Teacher: `guru@nola.edu` / `nola2026` (1-click via `POST /api/auth/teacher/demo`, ID `teacher-demo-1`).
-   - Demo Class: `Bahasa Jerman & Inggris 10A`, code `NOLA26` (`class-demo-1`), active session `session-demo-1`, students `Raka` & `Alya`, saved material `material-demo-1` (share token `nola-demo-siklus-air`), Mading entry `mading-demo-1`, quiz `quiz-demo-1`, challenge `challenge-demo-1` (share code `ALAM2026`).
-
----
-
-## 2. Non-Negotiable Product & Privacy Invariants
-
-Never break these rules when adding or modifying features:
-
-1. **Privacy-First Students (No Email / PII):**
-   - `students` table has ONLY `id`, `class_id`, `nickname`, optional `pin_hash` (4-digit PIN hashed with `scrypt`). **Never add email, phone, or cross-school tracking fields.**
-   - Students join using an unambiguous 6-char class code (excludes `0, O, 1, I, L`) or QR link (`/join?code=...`).
-2. **Zero Audio Storage:**
-   - `speaking_attempts` MUST remain strictly text/metric columns (`target_sentence`, `spoken_text`, `language`, `accuracy`, `wrong_words_json`, `feedback_key`). Never accept, upload, or persist audio blobs/URLs.
-3. **Honest Speaking Evaluation (No Accent Scoring):**
-   - `compareSpokenSentence()` (`src/lib/logic/speaking.ts`) uses Needleman-Wunsch global word alignment returning word statuses (`correct` | `wrong` | `missed`) and word accuracy. **Never add accent scoring.**
-   - **German Linguistic Rules:** Umlaut differences (`ä, ö, ü` vs `a, o, u`, e.g. `schön` vs `schon`) are real pronunciation errors and MUST be marked `wrong`. Standard `ß <-> ss` equivalence (`Straße` <-> `Strasse`) and 0–10 digit/word equivalents (`3` <-> `tiga`/`three`/`drei`) ARE tolerated.
-   - Always preserve the text-input fallback when microphone access is denied, silent, or unsupported.
-4. **Zero-API-Key Deterministic Fast-Path & Safe AI Fallbacks:**
-   - All AI endpoints (`/api/ai/voice-command`, `/api/ai/translate`, `/api/ai/generate-quiz`) MUST function offline/locally without `OPENAI_API_KEY` or `GEMINI_API_KEY`.
-   - External LLM calls MUST stay strictly server-side, honor a 4s `AbortController` timeout, enforce sliding-window rate limiting (`checkAiRateLimit`), and fall back gracefully.
-   - On translation error (or `simulateFailure: true`), original whiteboard elements MUST remain completely untouched.
-5. **UTF-8 NFC Normalization Everywhere:**
-   - Always call `.normalize('NFC')` on user input, translations, answers, dictionary entries, and board content so German `ä, ö, ü, Ä, Ö, Ü, ß` and `der/die/das` articles are never corrupted.
-6. **Gamification & Classroom Safety Defaults:**
-   - `classes.leaderboard_enabled` MUST default to `0` (OFF). `GET /api/student/profile` MUST return `leaderboard: null` unless the teacher explicitly enables it.
-   - **Mading Digital (`/mading`)** is strictly read-only for students (no comments, no student uploads).
-   - **Single-Student Edit Lock (P2):** At most ONE student (`sessions.edit_lock_student_id`) may edit the board at a time, and may only update `boardElements` (never session title, active state, or lock state).
-   - **Cross-Teacher Challenge Sharing (P2):** Shared challenges enter `challenge_shares` with `status = 'pending'` and only clone into the target class after the target class's teacher explicitly accepts (`action: 'accept'`).
-7. **Honest Offline Scope (PWA):**
-   - Offline-capable: single-device teacher board snapshot (`localStorage`), bundled offline dictionary (`src/data/dictionary.json`, 186 entries, `< 150 KB`, CC0 1.0), local speaking practice & local quiz.
-   - Network-required (explicitly bypassed in `public/sw.js`): Socket.IO sync, auth, sessions, attendance/wheel, mading, challenges, submissions, points, dashboard, AI endpoints.
-8. **Explicit Non-Goals (Do Not Build Without Explicit Request):**
-   - No standalone `/translate` page (translation lives inline on the whiteboard).
-   - No global/cross-school leaderboards, no voice/video calling, no paid course catalog/marketplace, no open-ended AI chat partner, no Japanese data pack yet (`src/lib/i18n` is extension-ready).
+### Graph Artifacts & Hygiene
+- `graphify-out/GRAPH_REPORT.md` — Corpus summary, **God Nodes** (`getDb()`, `jsonError()`, `LanguageCode`, `useI18n()`, `parseJsonBody()`, `sanitizeText()`, `getTeacherSession()`, `generateId()`), communities, and import-cycle audit.
+- `graphify-out/graph.json` — Queryable GraphRAG/NetworkX graph.
+- `graphify-out/graph.html` — Interactive visual graph explorer.
+- **Keeping it fresh after commits/pulls:** Run `/graphify . --update` (or full rebuild `/graphify . --force` if files were deleted/renamed) via the installed skill at `~/.claude/skills/graphify/SKILL.md`.
+- **Git Hygiene:** Keep `graphify-out/` and `bun.lock` **untracked / excluded from commits** unless explicitly requested.
 
 ---
 
-## 3. Repository Map
+## 3. Core Architecture, Tech Stack & Runtime Playbook
+
+- **Framework:** Next.js 15 (`15.3.0` / `15.5.x`, App Router), React 19, TypeScript (`strict: true`), Tailwind CSS v4 (`@tailwindcss/postcss`), Lucide icons (`lucide-react`).
+- **AI / Agents:** Deterministic local fast-path (`< 50ms`) + optional OpenAI / Gemini + **`@google/adk` (`^2.6.0`)** whiteboard agent harness (`src/lib/ai/board/`).
+- **Real-Time Sync:** Private server-only **Firebase RTDB** (`/nola_private_sessions/<id>/<channel>.json`) proxied via authenticated SSE (`GET /api/sessions/[id]/stream`), with automatic fallback to **Socket.IO** (`4.8.1` on `/socket.io` via `server.ts`).
+- **Database:** SQLite via `better-sqlite3` (`13.2.0`), WAL mode (file DBs), `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`.
+- **Email / OTP:** `nodemailer` (`^10.6.7`, TLS required) for password reset OTP codes (`/api/auth/reset-password`).
+- **Validation:** `zod` (`3.24.2`) via `parseJsonBody()`.
+- **Speech & Audio:** 100% client-side W3C Web Speech API + mandatory text fallbacks.
+
+### Commands & Critical Bun vs Node Rules
+```bash
+# Recommended when node_modules/better-sqlite3 is compiled for Bun ABI
+npm run typecheck                                   # TypeScript check (tsc --noEmit)
+bun test tests/                                     # Runs all 10 test suites (~2-4s)
+rm -rf .next && bun run build                       # Production Next.js build
+NOLA_AUTH_SECRET="dev-secret-at-least-16-chars" NODE_ENV=production bun server.ts
+
+# Standard npm scripts (use when better-sqlite3 matches your Node ABI)
+npm run dev                                         # tsx server.ts (Node dev hot-reload)
+npm run start                                       # NODE_ENV=production tsx server.ts
+npm test                                            # vitest run
+```
+
+> **CRITICAL RUNTIME PITFALLS:**
+> 1. **Never run `bun --watch server.ts` (Next.js dev mode under Bun):** Next.js 15 dev webpack hangs/crashes under Bun (`Illegal constructor at ResolveMessage`) AND deletes `.next/BUILD_ID`. Always build first (`bun run build`) and run with `NODE_ENV=production bun server.ts` (with `NOLA_AUTH_SECRET` set to >= 16 chars!).
+> 2. **`NOLA_AUTH_SECRET` required in production:** `src/lib/auth.ts` throws an error if `NODE_ENV=production` and `NOLA_AUTH_SECRET` is unset or `< 16` chars.
+> 3. **`better-sqlite3` ABI mismatch:** `better-sqlite3` is in `next.config.ts` `serverExternalPackages`. Mixing Bun and Node without `npm rebuild better-sqlite3` causes `SIGSEGV` / `ERR_IPC_CHANNEL_CLOSED` on DB tests.
+> 4. **Vercel Serverless SQLite caveat:** `src/lib/db/index.ts` uses `/tmp/nola.db` when `process.env.VERCEL` is set (ephemeral across cold starts). For durable production persistence, host on VPS/Railway/Render/Fly.io OR migrate `src/lib/db` to Turso/LibSQL/Postgres.
+
+---
+
+## 4. NoLa v2 Design System, Typography & Motion Rules
+
+NoLa v2 blends **Warm Cream editorial stationery** with **Deep Navy ink**, **Vibrant Orange & Cobalt Blue** accents, tactile spring physics, and high-contrast classroom legibility.
+
+### 4.1 Color Tokens (`src/app/globals.css`)
+
+| Token | Hex | Role & Usage |
+| :--- | :--- | :--- |
+| `--nola-bg` | `#FBF6EE` | Warm Cream page canvas |
+| `--nola-surface` | `#FFFFFF` | Cards, modals, whiteboard canvas, navbar |
+| `--nola-surface-subtle` | `#F7F1E6` | Secondary surfaces, panels, chips, tabs |
+| `--nola-border` | `#E7DFD3` | Subtle structural borders |
+| `--nola-border-strong` | `#D5CBBF` | Interactive borders (inputs, outlines, board cards) |
+| `--nola-ink` | `#0B1A33` | Deep Navy primary ink (headings, body copy) |
+| `--nola-ink-secondary` | `#4A5568` | Secondary copy, descriptions |
+| `--nola-ink-muted` | `#64748B` | Captions, metadata, placeholders |
+| `--nola-primary` | `#FF6B1A` | Vibrant Orange primary CTA (`hover: #EA580C`, `soft: #FFF3EB`, `ink: #B94100`) |
+| `--nola-accent` | `#165DFC` | Vibrant Cobalt Blue accent (`soft: #EEF4FF`, `ink: #0B1A33`) |
+| `--nola-success` | `#166534` | Connected sync, correct answers (`soft: #ecfdf3`) |
+| `--nola-warning` | `#a16207` | Reconnecting, offline, limits (`soft: #fef9e7`) |
+| `--nola-danger` | `#b91c1c` | Errors, destructive actions (`soft: #fef2f2`) |
+
+**Semantic Linguistic Accents:**
+- **German Articles:** `der` = Blue (`#eef3fc`/`#1e3a8a`), `die` = Crimson (`#fef2f2`/`#991b1b`), `das` = Terracotta/Orange (`#fdf0e8`/`#7c2d12`).
+- **Sentence Analysis (`SPOK`/`SVO`/`V2`):** Subject = Blue, Verb = Orange, Object = Emerald, Adverbial = Red.
+- **Whiteboard Cards (`WhiteboardCanvas.tsx` & `export-board.ts`):** Crisp `#FFFFFF` cards with `border-l-4` semantic accents.
+
+### 4.2 Typography (`src/app/layout.tsx` & `src/app/globals.css`)
+- **Fonts loaded via `next/font/google` in `src/app/layout.tsx`:**
+  - **Sans (`--font-plus-jakarta` / `--nola-font-sans`):** `Plus Jakarta Sans` (`400, 500, 600, 700, 800`) — default UI & headings (`letter-spacing: -0.025em`).
+  - **Editorial Display Serif (`--font-instrument-serif` / `--nola-font-serif` / `.font-editorial`):** `Instrument Serif` (`400` normal & italic) — hero & editorial display accents.
+  - **Monospace (`--font-jetbrains-mono` / `--nola-font-mono`):** `JetBrains Mono` (`400, 600, 700`) — class codes (`NOLA26`), eyebrows, numeric counters (paired with `.tabular-nums`).
+- **Scaling & Responsiveness:**
+  - Root font scale (`A` 100% / `A+` 112.5% / `A++` 125% via `I18nProvider`) — always use `rem`-based Tailwind classes.
+  - Desktop navbar links stay visible down to `1024px` (`lg:`) cleanly across font scales (`85f351c`); `html` and `body` enforce `overflow-x: clip`.
+  - Mobile (`390×844`): auto-fit whiteboard (`WhiteboardCanvas.tsx`), wrapped speaking language tabs (`e90d661`), `.touch-target` (`min-height: 2.75rem` / `44px`), zero horizontal overflow (`61f1f8d`).
+
+### 4.3 Motion, Branding & Layout Guardrails
+- **Components:** `NolaLogo` (`public/nola-logo.png`), `NolaBackdrop` (ambient layered backdrop in `RootLayout`), `MotionPrimitives` (spring entrance & 3D mouse-depth cards), spring curves `--nola-spring` (`cubic-bezier(0.34, 1.56, 0.64, 1)`) and `--nola-spring-soft`.
+- **CRITICAL Fullscreen / Modal Containing-Block Rule (`d130c8e`):** Never leave an ancestor CSS `transform` on wrappers that contain `position: fixed` fullscreen whiteboard or exit modals — a transformed ancestor traps `fixed` overlays inside its box! Use `.no-nola-motion` or clear transforms on modal ancestors.
+- **CRITICAL No Nested `<form>` Rule:** `SpeakingPracticeWidget` uses `<div>` + `onKeyDown` (`Enter`) + `<button type="button">` (never `<form>`) because it embeds inside quiz/challenge solvers.
+- **ARIA Tabs:** Always pair `role="tablist"` + `role="tab"` (`id`, `aria-selected`, `aria-controls`) with `role="tabpanel"` (`id`, `aria-labelledby`).
+
+---
+
+## 5. Non-Negotiable Product, Security & Privacy Invariants
+
+1. **Privacy-First Classroom Participation:** `students` table has NO email column; optional accounts live separately in `student_accounts`. Unauthenticated callers cannot claim/attach a PIN onto an existing PIN-less student (`409` guard).
+2. **Zero Audio Storage:** `speaking_attempts` stores strictly text/metric fields — never upload or store audio blobs/URLs.
+3. **Honest Speaking Evaluation (No Accent Scoring):** `compareSpokenSentence()` uses Needleman-Wunsch DP alignment (`correct` | `wrong` | `missed`). German umlaut errors (`schön` vs `schon`) MUST be marked `wrong`; `ß <-> ss` (`Straße` <-> `Strasse`) and 0–10 digit/word pairs ARE tolerated. Always keep text fallback working.
+4. **Zero-API-Key Deterministic Fast-Path:** `/api/ai/voice-command`, `/api/ai/translate`, `/api/ai/generate-quiz` MUST function without external API keys, enforce `checkAiRateLimit`, `4s` LLM timeouts, and never mutate existing board cards on failure.
+5. **UTF-8 NFC Normalization Everywhere:** Call `.normalize('NFC')` on inputs, dictionary entries, answers, and translations so German `ä, ö, ü, Ä, Ö, Ü, ß` and `der/die/das` stay intact.
+6. **Server-Side Confidentiality (Drafts & Live Quizzes):**
+   - `isDraft: true` board elements MUST NEVER be sent to students via REST, Socket.IO (`session:<id>:student`), or Firebase RTDB (`buildSafeBoardBroadcastPayload`).
+   - Edit-lock students (`PATCH /api/sessions/[id]`) can only modify non-draft `boardElements`; the server preserves teacher drafts.
+   - Open live quizzes (`isOpen === true`) MUST strip `correctAnswer` AND `explanation` (`stripQuizAnswers`, `sanitizeActiveQuizForSocket`). Draft quizzes (`is_active = 0`) are hidden from students (`403` on direct GET).
+7. **Admin & Sandbox Safety (`097b69f`):**
+   - SQLite trigger `enforce_max_two_superadmins` caps `superadmin` accounts at 2.
+   - `POST /api/admin/agent` ONLY permits `mode: 'plan'`; `execute`/`run` are intentionally disabled (`503`) to prevent arbitrary code execution. **Do NOT re-enable `vm`/sandbox script execution without explicit user approval and isolation.**
+   - Password resets (`/api/auth/reset-password`) require hashed OTP verification stored in `password_reset_codes` with expiry + attempt limits and TLS SMTP.
+8. **Classroom Safety Defaults:** `classes.leaderboard_enabled` defaults to `0` (OFF); `/app/mading` is read-only for students; max 1 student holds P2 edit lock; P2 challenge shares require target-teacher approval; spin wheel/groups operate strictly on `present` students.
+9. **Honest Offline Scope (`public/sw.js`):** Caches static assets, `/api/dictionary`, and offline-capable shells network-first; bypasses live auth, sessions, attendance, mading, challenges, dashboard, and AI routes.
+
+---
+
+## 6. Repository Map
 
 ```text
+database.rules.json                     # Locked Firebase RTDB rules ({ ".read": false, ".write": false })
 server.ts                               # Custom HTTP + Next.js + Socket.IO server (globalThis.__nolaIo)
 public/
-  manifest.json                         # PWA manifest (theme #e0530a, lang id)
-  sw.js                                 # Service worker enforcing honest offline cache scope
-data/
-  nola.db                               # Default local SQLite database (auto-created + seeded)
+  manifest.json, sw.js, nola-logo.png
+  data/langle.json                      # Expanded trilingual lexicon + related words & translations
 docs/
-  AUDIT.md                              # PRD audit, KP checklist, PRD 5.1a element architecture
-  ASSUMPTIONS.md                        # Minimal technical & design assumptions
-  IDEAS.md                              # Post-v1.0 roadmap & explicit non-goals
+  AUDIT.md, ASSUMPTIONS.md, IDEAS.md
+  board-agent.md                        # ADK Whiteboard Agent harness contract
 src/
-  types/index.ts                        # Single source of truth for all TS domain & Socket.IO contracts
-  hooks/useLiveSession.ts               # Client Socket.IO + REST fallback + localStorage offline board hook
+  types/index.ts                        # Single source of truth for all TS domain & realtime contracts
+  hooks/useLiveSession.ts               # Authenticated SSE (/api/sessions/[id]/stream) + REST + Socket.IO fallback
   data/
-    dictionary.json                     # 186 trilingual entries (62/lang, ~118 KB, CC0 1.0)
+    dictionary.json                     # 186 bundled CC0 trilingual entries
     speaking-sentences.json             # 48 curated sentences (16/lang: ID/EN/DE, CC0 1.0)
   lib/
-    auth.ts                             # scrypt hashing, HMAC-SHA256 cookies (teacher & student side-by-side)
-    security.ts                         # Input/board sanitization, crypto codes/IDs, SlidingWindowRateLimiter
-    export-board.ts                     # Client-side 2x high-DPI Canvas PNG & print-to-PDF export
+    auth.ts                             # Single-account HS256 JWT (nola_auth_token), scrypt & pbkdf2_sha256
+    security.ts                         # sanitizeText/BoardElements, crypto codes/IDs, SlidingWindowRateLimiter
+    firebase-client.ts                  # Zero-dep EventSource subscriber to /api/sessions/[id]/stream
+    export-board.ts                     # 2x high-DPI Canvas PNG & non-blocking print-to-PDF
+    realtime/firebase-rtdb.ts           # Server-only private RTDB publisher (/nola_private_sessions/...)
+    admin/
+      provisioning.ts                   # Superadmin/Admin CRUD provisioning & ManagementError
+      sandbox-agent.ts                  # Plan-only management script planner (execution disabled)
     db/
-      schema.ts                         # 14 SQLite tables + indexes + initializeSchema()
+      schema.ts                         # 17 SQLite tables + triggers + idempotent migrations
       index.ts                          # Singleton getDb(), createDb(), closeDb(), seedDemoData(), DEMO_IDS
     ai/
-      voice-parser.ts                   # Fast-path voice/text command parser (<50ms) + optional LLM
-      language-elements.ts              # PRD 5.1a builders: vocab_card, sentence_analysis, language_compare
-      translator.ts                     # Language detection + trilingual glossary translator + optional LLM
-      quiz-generator.ts                 # Board-grounded MCQ/fill_blank/speaking + German article generator
+      voice-parser.ts, language-elements.ts, translator.ts, quiz-generator.ts
+      board/harness.ts, board/svg.ts    # @google/adk whiteboard agent & safe SVG validator
     logic/
-      attendance.ts                     # Present-only spin wheel picker & balanced Fisher-Yates group splitter
-      scoring.ts                        # Answer normalization, challenge grading, retry decay, level math
-      speaking.ts                       # Needleman-Wunsch DP word alignment & frequent missed-word aggregation
+      attendance.ts, scoring.ts, speaking.ts
     i18n/
-      types.ts                          # Strongly-typed Messages schema & dot-separated MessageKey union
-      index.ts                          # LANGUAGE_REGISTRY (id/en/de), t(), getSpeechLocale(), helpers
-      id.ts, en.ts, de.ts               # Complete localized message catalogs (id is default)
+      types.ts, index.ts, id.ts, en.ts, de.ts
   components/
-    AppShell.tsx                        # Wraps app in I18nProvider + Navbar + Footer (/privacy, /credits)
-    I18nProvider.tsx                    # Language, root fontScale (A/A+/A++), online state, SW registration, notifyAuthChanged()
-    Navbar.tsx                          # Top navigation, lang & font-scale switchers, dual-role badges, offline banner
-    whiteboard/
-      WhiteboardCanvas.tsx              # Pan/zoom canvas, drag/resize, renders all 9 BoardElementTypes + floating toolbar
-      ElementEditorModal.tsx            # Manual create/edit forms for all 9 BoardElementTypes
-    class/
-      VoiceCommandBar.tsx               # Web Speech API + text fallback command bar & blank template fallback
-      AttendanceWheelPanel.tsx          # Auto attendance list, manual toggle, spin wheel, group split, history
-      LiveQuizPanel.tsx                 # Teacher live quiz draft/review/edit/launch/close/results drawer
-      StudentQuizModal.tsx              # Student live quiz answer submission modal (1x per question)
-      SaveMaterialModal.tsx             # Save board snapshot + optional publish to Mading + share link
-      ClassQrModal.tsx                  # Class join code + QR code display modal
-      ChallengeSharePanel.tsx           # P2 cross-teacher challenge share request & accept/decline UI
-    speaking/
-      SpeakingPracticeWidget.tsx        # Reusable W3C Web Speech STT + TTS + text fallback + word diff UI
+    AppShell.tsx, I18nProvider.tsx, Navbar.tsx, NolaBackdrop.tsx, NolaLogo.tsx, MotionPrimitives.tsx
+    whiteboard/                         # WhiteboardCanvas.tsx, ElementEditorModal.tsx
+    class/                              # VoiceCommandBar, AttendanceWheelPanel, LiveQuizPanel,
+                                        # StudentQuizModal, SaveMaterialModal, ClassQrModal, ChallengeSharePanel
+    speaking/                           # SpeakingPracticeWidget.tsx
+    manajemen/                          # ManajemenShell, EntityManagerPage, JsSandboxPanel
   app/
-    layout.tsx                          # Root layout (<html lang="id">, metadata, AppShell)
-    globals.css                         # Tailwind v4 @theme tokens, WCAG AA palette, .nola-* utilities, @media print
-    page.tsx                            # Landing page (Mode Kelas & Mode Mandiri overview, 1-click Demo Teacher)
-    login/page.tsx                      # Teacher login / register / 1-click demo login
-    join/page.tsx                       # Student join via classCode (?code=) + nickname + optional 4-digit PIN
-    teacher/page.tsx                    # Teacher hub: classes list, create class, QR modal, saved materials
-    teacher/class/[id]/page.tsx         # Live Teacher Whiteboard studio (canvas, voice, undo/redo, drawer tabs, export)
-    teacher/challenges/page.tsx         # Challenge CRUD, AI generation from material, results, P2 share panel
-    teacher/dashboard/page.tsx          # Progress analytics, SVG charts, missed words, point weights, leaderboard toggle
-    class/[code]/page.tsx               # Student Live Classroom view (filters !el.isDraft, quiz modal, P2 edit request)
-    student/challenges/page.tsx         # Student challenge list with attempts & best scores
-    student/challenges/[id]/page.tsx    # Student challenge solver (MCQ, fill_blank, speaking) & graded feedback
-    student/profile/page.tsx            # Student level, points, submissions, speaking history, optional leaderboard
-    speaking/page.tsx                   # Standalone speaking practice (reads ?sentence=&lang=&title=&hint= from board)
-    mading/page.tsx                     # Class Digital Bulletin (teacher CRUD, student read-only + filter/search)
-    dictionary/page.tsx                 # Offline-first bundled dictionary + custom class words + teacher add form
-    materials/[token]/page.tsx          # Public read-only material viewer + PNG/PDF export
-    privacy/page.tsx                    # Privacy policy & honest offline scope
-    credits/page.tsx                    # Open-source attributions & CC0 1.0 lexicon license
-    api/...                             # 34 Route Handlers + api/_lib/helpers.ts
-tests/                                  # 8 Vitest unit & end-to-end API integration test suites
+    layout.tsx, globals.css, page.tsx   # Public NoLa v2 landing page at /
+    app/                                # Core app under /app/*
+      page.tsx, login/, join/, mading/, speaking/, dictionary/, materials/[token]/, privacy/, credits/
+      teacher/, teacher/class/[id]/, teacher/challenges/, teacher/dashboard/
+      class/[code]/, student/challenges/, student/challenges/[id]/, student/profile/
+      manajemen/, manajemen/login/, manajemen/admin/, manajemen/guru/,
+      manajemen/siswa/, manajemen/kelas/, manajemen/scripting/
+    api/...                             # 41 Route Handlers + api/_lib/helpers.ts & auth-service.ts
+tests/                                  # 10 unit & API integration test suites
 ```
 
 ---
 
-## 4. Database Schema (`src/lib/db/schema.ts`)
+## 7. Database Schema (`src/lib/db/schema.ts`, 17 Tables)
 
-SQLite with `PRAGMA foreign_keys = ON`. Complex nested structures are persisted as JSON strings (`*_json`) and parsed safely via `safeJsonParse()`.
+SQLite with `PRAGMA foreign_keys = ON` and idempotent startup migrations (`initializeSchema`).
 
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `teachers` | `id`, `email` (`UNIQUE NOCASE`), `password_hash`, `preferred_language` | Scrypt password hash |
+| `admin_users` | `id`, `name`, `email` (`UNIQUE NOCASE`), `password_hash`, `role` (`superadmin`\|`admin`), `created_by` | Trigger `enforce_max_two_superadmins` caps max 2 superadmins |
+| `teachers` | `id`, `name`, `email` (`UNIQUE NOCASE`), `mapel` (`EN`\|`ID`\|`DE`), `password_hash`, `preferred_language` | `scrypt` / `pbkdf2_sha256` hash |
+| `student_accounts` | `id`, `nama`, `kelas`, `email` (`UNIQUE NOCASE`), `nis` (`UNIQUE NOCASE`), `password_hash` | Unified student login accounts |
 | `classes` | `id`, `teacher_id`, `class_code` (`UNIQUE NOCASE`), `leaderboard_enabled` (default `0`), `point_weights_json` | Default weights `{"easy":100,"medium":200,"hard":300}` |
-| `students` | `id`, `class_id`, `nickname`, `pin_hash` (`NULL` ok), `UNIQUE(class_id, nickname NOCASE)` | **NO email column** |
-| `sessions` | `id`, `class_id`, `board_state_json`, `active_quiz_json`, `edit_lock_student_id`, `edit_requests_json`, `is_active` | Only 1 active session per class when creating new sessions |
+| `students` | `id`, `class_id`, `account_id`, `nickname`, `pin_hash` (`NULL` ok), `UNIQUE(class_id, nickname NOCASE)` | Classroom participation; NO email column |
+| `sessions` | `id`, `class_id`, `board_state_json`, `active_quiz_json`, `edit_lock_student_id`, `edit_requests_json`, `is_active` | Only 1 active session per class |
 | `attendance` | `id`, `session_id`, `student_id`, `status` (`present`\|`absent`), `UNIQUE(session_id, student_id)` | Upserted to `present` on join |
-| `materials` | `id`, `class_id`, `session_id`, `teacher_id`, `board_elements_json`, `share_token` (`UNIQUE`), `is_published` | Publicly readable by unguessable `share_token` |
-| `quizzes` | `id`, `class_id`, `session_id`, `teacher_id`, `questions_json`, `is_active` (`0=draft`, `1=live`, `2=closed`) | Tri-state integer mapped via `quizStatusFromDb/ToDb` |
-| `quiz_responses` | `id`, `quiz_id`, `student_id`, `question_id`, `answer`, `is_correct`, `score`, `UNIQUE(quiz_id, student_id, question_id)` | Enforces 1 submission per student per question (`409` on duplicate) |
-| `challenges` | `id`, `class_id`, `teacher_id`, `difficulty`, `questions_json`, `due_at`, `max_attempts`, `share_code` (`UNIQUE NOCASE`), `is_active` | Supports `mcq`, `fill_blank`, `speaking` |
-| `challenge_shares` | `id`, `challenge_id`, `source_teacher_id`, `target_class_id`, `status` (`pending`\|`accepted`\|`declined`), `UNIQUE(challenge_id, target_class_id)` | P2 teacher-approved cross-class sharing |
-| `submissions` | `id`, `challenge_id`, `class_id`, `student_id`, `attempt_number`, `answers_json`, `score`, `max_score`, `points_awarded`, `UNIQUE(challenge_id, student_id, attempt_number)` | Total student points = `SUM(MAX(points_awarded) per challenge)` |
-| `speaking_attempts` | `id`, `class_id`, `session_id`, `student_id`, `sentence_id`, `target_sentence`, `spoken_text`, `language`, `accuracy`, `wrong_words_json`, `feedback_key` | **NO audio column** |
-| `mading_entries` | `id`, `class_id`, `material_id`, `teacher_id`, `content_json`, `language`, `pinned` | Syncs `materials.is_published` on publish/delete |
-| `custom_dictionary_entries` | `id`, `teacher_id`, `class_id`, `word`, `language`, `article`, `part_of_speech`, `translations_json`, `definition_json`, `example_sentence`, `example_translations_json` | Merged with bundled dictionary and fed into `/api/ai/translate` |
+| `materials` | `id`, `class_id`, `session_id`, `teacher_id`, `board_elements_json`, `share_token` (`UNIQUE`), `is_published` | Publicly readable by crypto `share_token` |
+| `quizzes` | `id`, `class_id`, `session_id`, `teacher_id`, `questions_json`, `is_active` (`0=draft`, `1=live`, `2=closed`) | Mapped via `quizStatusFromDb/ToDb` |
+| `quiz_responses` | `id`, `quiz_id`, `student_id`, `question_id`, `answer`, `is_correct`, `score`, `UNIQUE(quiz_id, student_id, question_id)` | 1 submission per student per question (`409` dup) |
+| `challenges` | `id`, `class_id`, `teacher_id`, `difficulty`, `questions_json`, `due_at`, `max_attempts`, `share_code`, `is_active` | Supports `mcq`, `fill_blank`, `speaking` |
+| `challenge_shares` | `id`, `challenge_id`, `source_teacher_id`, `target_class_id`, `status` (`pending`\|`accepted`\|`declined`) | P2 teacher-approved cross-class sharing |
+| `submissions` | `id`, `challenge_id`, `class_id`, `student_id`, `attempt_number`, `answers_json`, `score`, `points_awarded` | Cumulative points = `SUM(MAX(points_awarded) per challenge)` |
+| `speaking_attempts` | `id`, `class_id`, `session_id`, `student_id`, `target_sentence`, `spoken_text`, `language`, `accuracy`, `wrong_words_json` | **NO audio column** |
+| `mading_entries` | `id`, `class_id`, `material_id`, `teacher_id`, `content_json`, `language`, `pinned` | Syncs `materials.is_published` |
+| `custom_dictionary_entries` | `id`, `teacher_id`, `class_id`, `word`, `language`, `article`, `translations_json`, `definition_json`, `example_sentence` | Merged with bundled lexicon & `/api/ai/translate` |
+| `password_reset_codes` | `email` (`PRIMARY KEY NOCASE`), `code_hash`, `expires_at`, `attempts`, `requested_at` | OTP reset rate/attempt tracking |
 
 ---
 
-## 5. Authentication & Dual-Session Design (`src/lib/auth.ts`)
+## 8. Unified Single-Account Auth & RBAC (`src/lib/auth.ts`, `src/app/api/_lib/auth-service.ts`)
 
-- **Two Independent Cookies:**
-  - `nola_teacher_session` (`TeacherSessionUser`)
-  - `nola_student_session` (`StudentSessionUser`)
-  - Both are `HttpOnly`, `SameSite=Lax`, HMAC-SHA256 signed (`<base64url-payload>.<base64url-sig>`), 7-day TTL, verified with `crypto.timingSafeEqual`.
-  - Both cookies can coexist in the same browser so a presenter/judge can run Teacher and Student tabs side-by-side.
-- **Disambiguating Dual Sessions:**
-  - Use `getTeacherSession(req)`, `getStudentSession(req)`, or `getBothSessions(req)`.
-  - `GET /api/challenges` and `GET /api/challenges/[id]` accept `?role=student` so student pages always receive the answer-stripped student view even when a teacher cookie is also present.
-  - Client components call `notifyAuthChanged()` (`src/components/I18nProvider.tsx`) after login/join/logout so `Navbar` refreshes `/api/auth/me`.
+- **Single Session Cookie (`nola_auth_token`):** Holds an RFC 7519 **HS256 JWT** (`sub`, `role`, `isGuru`, `user`, `iss: 'nola-auth'`, `aud: 'nola-web'`, `jti`, `iat`, `nbf`, `exp`). Only ONE account can be signed in per browser (legacy `nola_teacher_session` and `nola_student_session` cookies are cleared on login/logout).
+- **Roles:** `superadmin`, `admin`, `teacher`, `student`.
+- **Passwords:** `MIN_PASSWORD_LENGTH = 8`; supports `scrypt` (`hashPassword`) and fast `pbkdf2_sha256` (`hashPasswordBatch`), verified in constant time (`crypto.timingSafeEqual`).
+- **TTL:** Default `24h` (`DEFAULT_JWT_TTL_SECONDS = 86400`), configurable via `NOLA_JWT_TTL_SECONDS` (`300`..`604800`).
+- **Session Helpers:** `getTeacherSession(req)`, `getStudentSession(req)`, `getAdminSession(req)`, `getBothSessions(req)`. Client components call `notifyAuthChanged()` after auth state changes so `Navbar` refreshes `/api/auth/me`.
 
 ---
 
-## 6. Real-Time Hybrid Sync Contract (`firebase-rtdb.ts`, `server.ts`, & `src/hooks/useLiveSession.ts`)
+## 9. Real-Time Hybrid Sync Contract (Private Firebase RTDB Proxy + Socket.IO)
 
-- **Primary Transport (Firebase RTDB):** Client `useLiveSession` subscribes to `nola_sessions/<sessionId>` (`board`, `attendance`, `activeQuiz`, `wheelResult`, `editAccess` JSON envelopes) via `src/lib/firebase-client.ts`, while mutations flow through authenticated REST API routes (`PATCH /api/sessions/[id]`, `PATCH /api/sessions/[id]/attendance`, `POST /api/sessions/[id]/edit-access`, `POST /api/sessions/[id]/wheel`, `PATCH /api/quizzes/[id]`) which publish updates via `publishSessionEventToFirebase()`.
-- **Draft Confidentiality on RTDB:** `buildSafeBoardBroadcastPayload()` ALWAYS strips `isDraft: true` elements before publishing to Firebase RTDB or Socket.IO student rooms.
-- **Socket.IO Fallback (`server.ts`):** If RTDB fails (e.g., permission-denied) or `NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT=socketio`, `useLiveSession` automatically switches to Socket.IO (`/socket.io`, cookie auth middleware, `session:<sessionId>` & `class:<classId>` rooms).
-- **Live Quiz Answer Stripping:** Whenever `activeQuiz.isOpen === true`, both `server.ts` (`sanitizeActiveQuizForSocket`) and REST routes (`stripQuizAnswers`) remove `correctAnswer` and `explanation` before sending to students.
-- **Offline Teacher Board Snapshot:** `useLiveSession` saves teacher board edits to `localStorage` under `nola_offline_board:<sessionId>` and coalesces rapid REST `PATCH /api/sessions/[id]` calls cleanly, flushing pending edits upon reconnect.
-
----
-
-## 7. API Route Inventory (`src/app/api/`)
-
-| Endpoint | Methods | Auth | Purpose |
-| :--- | :--- | :--- | :--- |
-| `/api/auth/teacher/register` | `POST` | Public | Create teacher account (`scrypt`) & set teacher cookie |
-| `/api/auth/teacher/login` | `POST` | Public | Verify credentials & set teacher cookie |
-| `/api/auth/teacher/demo` | `POST` | Public | Re-seed idempotently & log into `guru@nola.edu` |
-| `/api/auth/student/join` | `POST` | Public | Join class by code + nickname (+ optional 4-digit PIN), auto-mark attendance `present` |
-| `/api/auth/me` | `GET` | Any | Return active `{ teacher, student }` with live student stats |
-| `/api/auth/logout` | `POST` | Any | Clear `teacher`, `student`, or `all` session cookies |
-| `/api/classes` | `GET`, `POST` | Teacher | List teacher classes with counts; create class + unique 6-char code + initial active session + QR |
-| `/api/classes/[id]` | `GET`, `PATCH` | Owner / Class Student (`GET`); Owner (`PATCH`) | Class details, sessions, roster, QR; update metadata, `leaderboardEnabled`, `pointWeights` |
-| `/api/sessions` | `GET`, `POST` | Teacher | List session history with attendance; start new session (closes prior active session, optional `carryOverBoard`) |
-| `/api/sessions/[id]` | `GET`, `PATCH` | Owner / Student (`GET`); Owner or Edit-Lock Student (`PATCH`) | Hydrate session state; update board (sanitized + broadcast), title, active flag, or edit lock |
-| `/api/sessions/[id]/attendance` | `GET`, `PATCH` | Owner / Student (`GET`); Owner (`PATCH`) | Roster + attendance list; toggle student `present`/`absent` & broadcast |
-| `/api/sessions/[id]/edit-access` | `POST` | Class Student (`request`); Owner (`grant`/`revoke`) | Request, grant (max 1 student), or revoke P2 board edit lock & broadcast |
-| `/api/sessions/[id]/wheel` | `POST` | Teacher Owner | Spin wheel (`pick_one`) or `split_groups` strictly from present students; optional `postToBoard` |
-| `/api/ai/voice-command` | `POST` | Teacher or Edit-Lock Student | Rate-limited; parses voice/text command → board elements or `create_quiz` intent; returns `fallbackTemplate` on failure |
-| `/api/ai/translate` | `POST` | Teacher or Edit-Lock Student | Rate-limited; inline ID/EN/DE translation merging custom DB + bundled dictionary + optional LLM |
-| `/api/ai/generate-quiz` | `POST` | Teacher | Rate-limited; generates MCQ/fill_blank/speaking questions grounded in board elements |
-| `/api/quizzes` | `GET`, `POST` | Auth (`GET`); Teacher (`POST`) | List class/session quizzes; create draft quiz (`is_active = 0`) |
-| `/api/quizzes/[id]` | `GET`, `PATCH`, `DELETE` | Auth (`GET`); Owner (`PATCH`/`DELETE`) | Detail + stats; edit draft, launch `live`, close `closed`, broadcast `quiz_state` |
-| `/api/quizzes/[id]/respond` | `POST` | Class Student | Submit 1 answer per question (`409` on duplicate), broadcast live stats |
-| `/api/materials` | `GET`, `POST` | Teacher | List saved materials; snapshot board + generate crypto `shareToken` + optional publish to Mading |
-| `/api/materials/[id]` | `GET`, `PATCH`, `DELETE` | Teacher Owner | Manage saved material |
-| `/api/materials/share/[token]` | `GET` | Public | Read-only material view excluding teacher email, class code, student PII |
-| `/api/mading` | `GET`, `POST` | Public (`GET`); Teacher (`POST`) | Filterable/searchable class bulletin; publish saved material to Mading |
-| `/api/mading/[id]` | `PATCH`, `DELETE` | Teacher Owner | Edit/pin/delete Mading entry (syncs `materials.is_published`) |
-| `/api/challenges` | `GET`, `POST` | Auth (`GET`, supports `?role=student`); Teacher (`POST`) | List challenges with attempts/stats; create challenge (MCQ/fill_blank/speaking) |
-| `/api/challenges/[id]` | `GET`, `PATCH`, `DELETE` | Auth (`GET`, `?role=student`); Owner (`PATCH`/`DELETE`) | Challenge detail (answer-stripped for student); edit/delete |
-| `/api/challenges/[id]/submit` | `POST` | Class Student | Enforces deadline & `maxAttempts`; server-side grades & re-verifies speaking text; awards decayed points; logs `speaking_attempts` |
-| `/api/challenges/[id]/results` | `GET` | Teacher Owner | Per-student aggregated challenge scores & attempt history |
-| `/api/challenges/shares` | `GET`, `POST` | Teacher | List incoming/outgoing P2 share requests; send share request by target class code |
-| `/api/challenges/shares/[id]` | `PATCH` | Target Class Owner | Accept (clones challenge in a transaction) or decline pending share request |
-| `/api/dashboard` | `GET` | Teacher | Class progress summary, per-student metrics, `topMissedWords` aggregation |
-| `/api/student/profile` | `GET` | Student | Personal level/points, submissions, speaking summary, class leaderboard (`null` unless enabled) |
-| `/api/dictionary` | `GET`, `POST` | Public (`GET`); Teacher (`POST`) | Search custom (+ optional `includeBundled=true`) dictionary; add custom class word |
-| `/api/speaking/sentences` | `GET` | Public/Auth | Extracts sentences from class/published teacher materials + bundled `speaking-sentences.json` |
-| `/api/speaking/attempts` | `GET`, `POST` | Student (`GET`); Public/Student (`POST`) | Evaluates spoken text server-side; persists text-only metrics if authenticated as student |
+- **Locked Firebase Rules (`database.rules.json`):** `{ "rules": { ".read": false, ".write": false } }`. Clients NEVER connect directly to Firebase RTDB or receive Firebase credentials!
+- **Server-Only RTDB Path (`src/lib/realtime/firebase-rtdb.ts`):**
+  - Requires BOTH `FIREBASE_DATABASE_URL` (HTTPS) and `FIREBASE_DATABASE_SECRET` on the server.
+  - Publishes `{ sessionId, updatedAt, payloadJson: JSON.stringify(payload) }` to `/nola_private_sessions/${sessionId}/${channel}.json?auth=${secret}` (`board`, `attendance`, `activeQuiz`, `wheelResult`, `editAccess`).
+  - `payloadJson` avoids Firebase RTDB dropping empty arrays `[]` or rejecting punctuation (`.`, `$`, `#`, `[`, `]`) in quiz option keys.
+  - `buildSafeBoardBroadcastPayload()` ALWAYS strips `isDraft: true` elements before publishing.
+- **Authenticated Server SSE Proxy (`GET /api/sessions/[id]/stream`):**
+  - Verifies the user's JWT + teacher ownership or class enrollment (`401`/`403`), proxies the upstream Firebase RTDB `text/event-stream` (`300s` max timeout), or returns `204` when Firebase is unconfigured.
+- **Client Hook (`src/lib/firebase-client.ts` & `src/hooks/useLiveSession.ts`):**
+  - Opens `EventSource('/api/sessions/${sessionId}/stream')`. On `204`/error/close, automatically falls back to **Socket.IO** (`/socket.io`, cookie-authenticated rooms `session:<id>:teacher` & `session:<id>:student`).
+  - Merges incoming published board elements with teacher's local `isDraft: true` elements and persists offline teacher board snapshots in `localStorage` (`nola_offline_board:<sessionId>`).
 
 ---
 
-## 8. Whiteboard Element System & Lockstep Checklist
+## 10. ADK Whiteboard Agent Harness (`src/lib/ai/board/`, `docs/board-agent.md`)
 
-All 9 supported `BoardElementType` values (`src/types/index.ts`):
-- **General elements:** `text`, `concept_map`, `list`, `table`, `translation`, `groups`
-- **PRD 5.1a Language elements (default `isDraft: true` until teacher publishes):**
-  - `vocab_card`: `{ topic, items: VocabCardItem[] }` — pulls from `src/data/dictionary.json` first, includes German `der/die/das` articles, Indonesian meaning, example sentence, TTS button, and actions for Speaking Practice / Quiz / Save to Dictionary.
-  - `sentence_analysis`: `{ sentence, parts: SentencePart[], grammarNote }` — color-coded grammar roles (`subject`, `verb`, `object`, `adverbial`) following ID SPOK, EN SVO, and DE V2 (including inverted V2).
-  - `language_compare`: `{ leftLanguage, rightLanguage, leftSentence, rightSentence, leftParts, rightParts, orderHighlights, summaryNote }` — side-by-side comparison with word-order highlights.
+- **Endpoint:** `POST /api/ai/board-agent` (requires teacher session cookie, `NOLA_AUTH_SECRET`, and `GEMINI_API_KEY`; optional `NOLA_BOARD_MODEL`, default `gemini-3.1-flash-lite`).
+- **Response (`200`):** Returns `{ previewOnly: true, source, elements, components }`:
+  - `elements`: draft NoLa board cards; `components`: positioned SVG objects (`x, y, width, height, title, alt, svg`, max `40` shapes/SVG, validated by `src/lib/ai/board/svg.ts`).
+  - **Limits:** max `149` initial cards, `1000`-char prompt, max `12` non-draft titles/snippets per model call, `3` model calls, `4s` total inference timeout. Falls back to `source: 'local'` (`reason: no_key | no_proposal | agent_unavailable`, no SVG).
+- **Security Rules:** Render returned SVGs ONLY via `Blob` (`image/svg+xml`) `<img>` URLs (and revoke ObjectURLs) — **NEVER inject raw SVG markup into the DOM**, and **do NOT send `components` to `PATCH /api/sessions/[id]`** (not a persisted `BoardElementType` yet).
 
-**Whenever you add or modify a `BoardElementType` or its `content` shape, update ALL of these files in lockstep:**
+---
+
+## 11. API Route Inventory (`src/app/api/`, 41 Routes)
+
+| Group | Endpoints & Methods | Auth & Key Behavior |
+| :--- | :--- | :--- |
+| **Unified Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `POST /api/auth/logout` | Single HS256 JWT cookie (`nola_auth_token`), SMTP OTP password reset |
+| **Role Auth** | `POST /api/auth/teacher/register`, `POST /api/auth/teacher/login`, `POST /api/auth/teacher/demo`, `POST /api/auth/student/join` | Demo login (`guru@nola.edu`), classroom code + nickname join (`409` PIN-claim guard) |
+| **Admin RBAC** | `GET/POST/PATCH/DELETE /api/admin/manage`, `POST /api/admin/agent` | Admin/Superadmin CRUD provisioning; `/api/admin/agent` allows `mode: 'plan'` only (`503` on execute) |
+| **Classes & Sessions** | `GET/POST /api/classes`, `GET/PATCH /api/classes/[id]`, `GET/POST /api/sessions`, `GET/PATCH /api/sessions/[id]` | Draft & live-quiz stripped for students; edit-lock students may only update non-draft `boardElements` |
+| **Realtime Session Ops** | `GET /api/sessions/[id]/stream`, `GET/PATCH /api/sessions/[id]/attendance`, `POST /api/sessions/[id]/edit-access`, `POST /api/sessions/[id]/wheel` | Authenticated Firebase SSE proxy (`204` fallback), attendance toggle, P2 edit lock, present-only spin wheel |
+| **AI & Whiteboard** | `POST /api/ai/voice-command`, `POST /api/ai/translate`, `POST /api/ai/generate-quiz`, `POST /api/ai/board-agent` | Rate-limited; fast-path + optional LLM; ADK preview-only agent |
+| **Live Quizzes** | `GET/POST /api/quizzes`, `GET/PATCH/DELETE /api/quizzes/[id]`, `POST /api/quizzes/[id]/respond` | Drafts hidden (`403`), live answers/explanations stripped, `409` duplicate response, `gradeChallengeSubmission` grading |
+| **Materials & Mading** | `GET/POST /api/materials`, `GET/PATCH/DELETE /api/materials/[id]`, `GET /api/materials/share/[token]`, `GET/POST /api/mading`, `PATCH/DELETE /api/mading/[id]` | Public read-only share token (zero PII), teacher Mading CRUD |
+| **Challenges & P2 Share** | `GET/POST /api/challenges`, `GET/PATCH/DELETE /api/challenges/[id]`, `POST /api/challenges/[id]/submit`, `GET /api/challenges/[id]/results`, `GET/POST /api/challenges/shares`, `PATCH /api/challenges/shares/[id]` | `?role=student`, atomic `db.transaction` submission + retry decay, teacher-approved P2 cloning |
+| **Analytics & Lexicon** | `GET /api/dashboard`, `GET /api/student/profile`, `GET/POST /api/dictionary`, `GET /api/speaking/sentences`, `GET/POST /api/speaking/attempts` | Missed-word analytics, opt-in leaderboard, custom+bundled dictionary, text-only speaking logs |
+
+---
+
+## 12. Whiteboard Element System & Lockstep Checklist
+
+All 9 `BoardElementType` values (`src/types/index.ts`):
+- **General:** `text`, `concept_map`, `list`, `table`, `translation`, `groups`
+- **PRD 5.1a Language Elements (default `isDraft: true` until published):** `vocab_card`, `sentence_analysis`, `language_compare`
+
+**Whenever you add or modify a `BoardElementType` or its `content` shape, update ALL 9 files in lockstep:**
 1. `src/types/index.ts` (`BoardElementType` + payload interfaces)
-2. `src/lib/security.ts` (`VALID_BOARD_TYPES` + `sanitizeBoardElements` — otherwise unknown types silently downgrade to `'text'`)
-3. `src/lib/ai/language-elements.ts` & `src/lib/ai/voice-parser.ts` (fast-path intent detection, builder, blank fallback template)
-4. `src/lib/ai/quiz-generator.ts` (extract terms, German nouns, candidate speaking sentences, and questions)
+2. `src/lib/security.ts` (`VALID_BOARD_TYPES` + `sanitizeBoardElements` — unknown types silently downgrade to `'text'`)
+3. `src/lib/ai/language-elements.ts` & `src/lib/ai/voice-parser.ts` (intent detection, builder, blank template)
+4. `src/lib/ai/quiz-generator.ts` (extract terms, articles, candidate sentences, quiz questions)
 5. `src/app/api/speaking/sentences/route.ts` (`extractSentencesFromBoard`)
-6. `src/components/whiteboard/WhiteboardCanvas.tsx` (`TYPE_META`, `TypeIcon`, `renderElementBody`, floating action bar)
-7. `src/components/whiteboard/ElementEditorModal.tsx` (manual editing form)
-8. `src/app/teacher/class/[id]/page.tsx` (`extractReadableTextFromElement` for inline translation + manual toolbar buttons)
-9. `src/lib/export-board.ts` (`TYPE_LABELS`, `TYPE_DEFAULTS`, `measureElementHeight`, `drawElementCard`, PDF HTML renderer)
+6. `src/components/whiteboard/WhiteboardCanvas.tsx` (`TYPE_META`, `TypeIcon`, `renderElementBody`, floating toolbar)
+7. `src/components/whiteboard/ElementEditorModal.tsx` (manual editing form — preserve auxiliary fields on save!)
+8. `src/app/app/teacher/class/[id]/page.tsx` (`extractReadableTextFromElement`, manual insert button, `findFreeBoardPosition`)
+9. `src/lib/export-board.ts` (`TYPE_LABELS`, `TYPE_DEFAULTS`, `measureElementHeight`, `drawElementCard`, PDF renderer)
 
-### Voice Parser Intent Precedence (`src/lib/ai/voice-parser.ts`)
-
-`parseVoiceCommandFastPath()` checks intents in strict order:
-1. `create_quiz` (guarded against concept map / table / vocab card / sentence analysis keywords)
-2. `sentence_analysis` (*bedah kalimat*, *SPOK*, *sentence analysis*, *Satzanalyse*)
-3. `language_compare` (*bandingkan kalimat*, *perbandingan dua bahasa*, *compare sentence*)
-4. `vocab_card` (*kartu kosakata*, *vocabulary cards*, *flashcards*, *Vokabelkarten*)
-5. `concept_map` (*peta konsep*, *mind map*, *diagram*, *Konzeptkarte*)
-6. `table` (*tabel*, *table*, *Tabelle*, *perbandingan*)
-7. `vocabulary_list` (*kosakata*, *tulis tiga kosakata...* — kept distinct from `vocab_card` for backwards compatibility!)
-8. `text` (default fallback note; if `OPENAI_API_KEY` or `GEMINI_API_KEY` is configured, unstructured commands may invoke LLM)
+**Voice Parser Intent Precedence (`src/lib/ai/voice-parser.ts`):**
+`create_quiz` → `sentence_analysis` → `language_compare` → `vocab_card` → `concept_map` → `table` → `vocabulary_list` → `text`.
 
 ---
 
-## 9. Domain Logic & Scoring Invariants
+## 13. Domain Logic, Scoring & i18n Invariants
 
-- **Challenge Grading (`src/lib/logic/scoring.ts`):**
-  - `mcq`: exact match via `normalizeAnswer()` (NFC, lowercase, strip outer quotes & trailing punctuation).
-  - `fill_blank`: exact match, German `ß <-> ss` equivalence, and omitted leading article tolerance (e.g. `Apfel` matches `der Apfel`), while **strictly rejecting** wrong articles (`die Apfel` != `der Apfel`) and umlaut errors.
-  - `speaking`: server-side recomputed via `compareSpokenSentence()` (never trusts client-submitted accuracy); passes at `accuracy >= 0.75`.
-- **Points & Retry Decay:**
-  - `points = Math.round(basePoints * accuracy * multiplier)`
-  - Multipliers: Attempt 1 → `1.0`, Attempt 2 → `0.75`, Attempt 3 → `0.5`, Attempt ≥ 4 → `0.25`.
-  - Default weights: `easy: 100`, `medium: 200`, `hard: 300` (configurable per class via `PATCH /api/classes/[id]`).
-  - Student cumulative points = sum of **best** `points_awarded` per distinct `challenge_id`.
-- **Level Thresholds:** `L1=0, L2=200, L3=500, L4=900, L5=1400, L6=2000`, then `+700` per level.
-- **Attendance & Spin Wheel (`src/lib/logic/attendance.ts`):**
-  - `pickRandomPresentStudent` and `splitPresentIntoGroups` MUST ONLY operate on `status === 'present'` students.
-  - Groups use Fisher-Yates shuffle + round-robin distribution (size difference ≤ 1, clamped to `[1, present.length]`).
+- **Grading (`src/lib/logic/scoring.ts`):** `mcq` exact NFC match; `fill_blank` exact + `ß <-> ss` + omitted leading article tolerance (strictly rejects wrong German articles & umlaut errors); `speaking` always recomputed server-side via `compareSpokenSentence()` when `spokenText` is non-empty (passes `>= 0.75`).
+- **Points & Levels:** `points = Math.round(basePoints * accuracy * multiplier)` with retry decay `1.0 / 0.75 / 0.5 / 0.25`. Thresholds: `L1=0, L2=200, L3=500, L4=900, L5=1400, L6=2000`, then `+700`/level (`computeLevelFromPoints` delegates to `calculateStudentLevel`).
+- **Attendance & Wheel (`src/lib/logic/attendance.ts`):** Strictly `status === 'present'` only; Fisher-Yates shuffle + round-robin balanced groups (size diff `<= 1`).
+- **i18n (`src/lib/i18n/`):** Default `id`; supported `id`, `en`, `de` via `LANGUAGE_REGISTRY`. Adding a key requires updating `types.ts`, `id.ts`, `en.ts`, and `de.ts` together.
 
 ---
 
-## 10. i18n & Frontend Design System
-
-### i18n (`src/lib/i18n/`)
-- Default language is Indonesian (`id`). Supported: `id` (`id-ID`), `en` (`en-US`), `de` (`de-DE`).
-- Single registry: `LANGUAGE_REGISTRY` in `src/lib/i18n/index.ts`.
-- Adding a new UI language (e.g., `ja`) only requires creating `src/lib/i18n/ja.ts` satisfying `Messages` (`src/lib/i18n/types.ts`) and registering one entry in `LANGUAGE_REGISTRY`.
-- Whenever adding a UI translation key, add it to `types.ts`, `id.ts`, `en.ts`, and `de.ts` together so `npm run typecheck` stays green.
-
-### Styling & Accessibility (`src/app/globals.css`)
-- **Warm Paper & Archival Ink Studio Palette (WCAG AA >= 4.5:1):** Warm Paper background (`--nola-bg: #faf8f5`, `--nola-surface: #ffffff`, `--nola-surface-subtle: #f4f0e8`), Archival Ink (`--nola-ink: #1a1918`), Terracotta primary (`--nola-primary: #c2410c`), Slate Blue accent (`--nola-accent: #1e40af`), Crimson (`--nola-danger: #b91c1c`).
-- Reuse semantic classes: `.font-editorial`, `.tabular-nums`, `.nola-card`, `.nola-btn-primary`, `.nola-btn-accent`, `.nola-btn-secondary`, `.touch-target` (min `44x44px` for mobile), `.board-grid-bg`, `.no-print` (`.nola-brand-bar` has been removed).
-- Respect root font scaling (`normal` 100% / `large` 112.5% / `xlarge` 125% controlled by `I18nProvider`) by using `rem`-based Tailwind classes rather than hardcoded `px` font sizes.
-- User-facing API error messages are written in clear Indonesian (matching the app's primary classroom locale).
-
----
-
-## 11. Environment Variables
-
-All environment variables read in `src/` and `server.ts`:
+## 14. Environment Variables
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `PORT` | `3000` | HTTP + Socket.IO listen port |
-| `HOSTNAME` | `0.0.0.0` | Bind host in `server.ts` |
-| `NODE_ENV` | `development` | Controls Next.js dev vs prod mode and secret warning |
-| `NOLA_DB_PATH` | `data/nola.db` (or `/tmp/nola.db` on `VERCEL`) | SQLite file path or `:memory:` |
-| `NOLA_SKIP_SEED` | unset | Set `'1'` to skip automatic demo seeding |
-| `NOLA_AUTH_SECRET` | dev fallback | HMAC-SHA256 signing secret (min 16 chars; set strong value in prod) |
-| `NOLA_COOKIE_SECURE` | auto (`https` / `x-forwarded-proto`) | Optional explicit `'true'` or `'false'` override |
-| `OPENAI_API_KEY` | unset | Optional server-side OpenAI key (takes precedence over Gemini if both set) |
-| `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI model name read by `src/lib/ai/*` |
-| `GEMINI_API_KEY` | unset | Optional server-side Gemini key |
-| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model name read by `src/lib/ai/*` |
-| `NOLA_AI_RATE_LIMIT_MAX` | `30` | Max AI requests per window per user/IP |
-| `NOLA_AI_RATE_LIMIT_WINDOW_MS` | `60000` | Sliding window duration in ms |
-| `NEXT_PUBLIC_FIREBASE_*` | built-in NoLa RTDB config | Optional override for browser Firebase SDK config (`API_KEY`, `AUTH_DOMAIN`, `DATABASE_URL`, `PROJECT_ID`, `STORAGE_BUCKET`, `MESSAGING_SENDER_ID`, `APP_ID`, `MEASUREMENT_ID`) |
-| `NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT` | unset | Set `'socketio'` to force Socket.IO and skip Firebase RTDB on the client |
-| `FIREBASE_DATABASE_URL` | `NEXT_PUBLIC_FIREBASE_DATABASE_URL` fallback | Server-side RTDB REST publisher URL |
-| `FIREBASE_DATABASE_SECRET` | unset | Optional legacy RTDB database secret appended as `?auth=...` on server writes |
-| `NOLA_DISABLE_FIREBASE` | unset | Set `'1'` to disable server-side Firebase RTDB REST publishing |
+| `PORT` / `HOSTNAME` | `3000` / `0.0.0.0` | HTTP + Socket.IO server bind |
+| `NODE_ENV` | `development` | Dev vs prod mode (`production` requires `NOLA_AUTH_SECRET`) |
+| `NOLA_DB_PATH` | `data/nola.db` (`/tmp/nola.db` on `VERCEL`) | SQLite file path or `:memory:` |
+| `NOLA_SKIP_SEED` | unset | Set `'1'` to skip demo seeding |
+| `NOLA_AUTH_SECRET` | dev fallback (throws in prod!) | HS256 JWT signing secret (min 16 chars) |
+| `NOLA_JWT_TTL_SECONDS` | `86400` (24h) | JWT TTL (`300`..`604800`) |
+| `NOLA_COOKIE_SECURE` | auto (`https` / `x-forwarded-proto`) | Optional explicit `'true'` / `'false'` override |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | unset / `gpt-4o-mini` | Optional OpenAI LLM enhancement |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | unset / `gemini-2.0-flash` | Optional Gemini LLM enhancement |
+| `NOLA_BOARD_MODEL` | `gemini-3.1-flash-lite` | Model for ADK Whiteboard Agent (`POST /api/ai/board-agent`) |
+| `NOLA_AI_RATE_LIMIT_MAX` / `_WINDOW_MS` | `30` / `60000` | Sliding-window AI rate limit |
+| `FIREBASE_DATABASE_URL` | unset | Server-only HTTPS Firebase RTDB URL |
+| `FIREBASE_DATABASE_SECRET` | unset | Server-only RTDB auth secret (`?auth=...`) |
+| `NOLA_DISABLE_FIREBASE` | unset | Set `'1'` to disable server-side Firebase RTDB publishing |
+| `NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT` | unset | Set `'socketio'` to force Socket.IO on the client |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | unset / `587` | TLS SMTP credentials for password reset OTP (`nodemailer`) |
+
+> **Known Quirk:** `.env.example` still lists `NOLA_AI_MODEL` for legacy clarity, while `src/lib/ai/*` reads `OPENAI_MODEL`, `GEMINI_MODEL`, and `NOLA_BOARD_MODEL`.
 
 ---
 
-## 12. Testing Conventions (`tests/`)
+## 15. Testing & Pre-Commit Verification Checklist
 
-- **Unit Suites:** `ai-engines.test.ts`, `attendance.test.ts`, `language-elements.test.ts`, `scoring.test.ts`, `security.test.ts`, `speaking.test.ts`.
-  - `speaking.test.ts` asserts **0 false positives** across `>= 10` sentences each in ID, EN, and DE, plus umlaut error detection (`schön` vs `schon`) and `ß <-> ss` equivalence.
-- **API Integration Suites:** `p0-api-integration.test.ts` and `p1-p2-integration.test.ts`.
-  - Import Next.js route handlers (`GET`, `POST`, `PATCH`, `DELETE`) directly and pass standard Web `Request` objects with extracted `cookie` headers.
-  - Isolate SQLite per suite using `fs.mkdtempSync(path.join(os.tmpdir(), ...))`, setting `process.env.NOLA_DB_PATH`, and calling `closeDb()` + `getDb()` in `beforeAll` / `afterAll` (restoring `process.env` and removing temp dir on teardown).
-- Always run `npm run typecheck && npm test` after changes.
+Always run before committing or pushing:
+1. **Typecheck:** `npm run typecheck` (`0` errors)
+2. **All 10 Test Suites:** `bun test tests/` (`ai-engines`, `attendance`, `auth-unified`, `language-elements`, `p0-api-integration`, `p1-p2-integration`, `scoring`, `security`, `speaking`, `superadmin-sandbox`)
+3. **Production Build:** `rm -rf .next && bun run build` (`0` errors)
+4. **Live Smoke Check (for UI/auth/realtime edits):** Start with `NOLA_AUTH_SECRET="local-test-secret-16chars" NODE_ENV=production bun server.ts` and verify desktop (`1024px`–`1400px`, `A` 100% & `A++` 125%), mobile (`390×844` zero overflow), fullscreen board modal, and zero console/page errors.
 
 ---
 
-## 13. Known Quirks & Gotchas to Keep in Mind
+## 16. Improvement Roadmap for Future AI Agents
 
-1. **Env Var Name Mismatch:** `.env.example` documents `NOLA_AI_MODEL`, whereas `src/lib/ai/voice-parser.ts`, `translator.ts`, and `quiz-generator.ts` actually read `OPENAI_MODEL` and `GEMINI_MODEL`.
+High-impact, invariant-safe upgrades ready to build next:
+1. **Cloud Database Adapter for Vercel:** Abstract `src/lib/db` behind an async/repository adapter supporting **Turso / LibSQL** or **PostgreSQL (Supabase/Neon)** when `DATABASE_URL` is configured, keeping local SQLite zero-config by default.
+2. **Safe SVG Canvas Persistence (ADK Board Agent):** Promote validated ADK `components` (`src/lib/ai/board/svg.ts`) into a 10th `BoardElementType` rendered strictly via Blob `<img>` URLs across the 9-file lockstep checklist.
+3. **Automated Playwright E2E CI Suite:** Add `e2e/` covering unified auth + password reset flow, `/app/manajemen` RBAC, teacher whiteboard + student live sync, challenge solving (`MCQ` + `fill_blank` + `speaking` text fallback), and mobile `390×844` overflow checks.
+4. **Additional Language Packs (`ja` / `fr`):** Register a 4th locale in `LANGUAGE_REGISTRY` + bundled CC0 lexicon without changing core UI components.
+5. **Repo Cleanup:** Remove accidental stray root artifacts if unused (check untracked `nola@1.0.0`, `tsx`, `1.png`–`3.png`, `docs/firebase-migration.md`) before final hackathon submission.
