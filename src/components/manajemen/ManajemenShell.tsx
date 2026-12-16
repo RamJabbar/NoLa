@@ -294,7 +294,7 @@ export function ManajemenShell({ children }: ManajemenShellProps) {
       </div>
 
       {/* Bottom Account + Logout */}
-      <div className="mt-6 space-y-2 border-t border-[#EBE3D9] pt-4">
+      <div className="mt-6 space-y-2 border-t border-[#EBE3D9] pt-4 pb-[env(safe-area-inset-bottom)] lg:pb-0">
         <div className="rounded-xl bg-[#FBF6EE] px-3 py-2.5">
           <p className="truncate text-xs font-extrabold text-[#0B1A33]">{overview.actor.name}</p>
           <p className="truncate text-[11px] text-[#64748B]">{overview.actor.email}</p>
@@ -303,7 +303,7 @@ export function ManajemenShell({ children }: ManajemenShellProps) {
           type="button"
           onClick={() => void handleLogout()}
           disabled={loggingOut}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#EBE3D9] bg-white px-3 py-2 text-xs font-bold text-[#4A5568] transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#EBE3D9] bg-white px-3 py-2 text-xs font-bold text-[#4A5568] transition-all hover:border-red-300 hover:bg-red-50 hover:text-red-600 active:scale-[0.97] lg:min-h-0"
         >
           <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{messages.nav.logout}</span>
@@ -336,15 +336,15 @@ export function ManajemenShell({ children }: ManajemenShellProps) {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header Bar */}
-        <header className="flex items-center justify-between border-b border-[#EBE3D9] bg-white px-4 py-3 lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#EBE3D9] bg-white/95 px-4 py-2.5 backdrop-blur-md lg:hidden">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Buka menu sidebar"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#EBE3D9] bg-[#FBF6EE] text-[#0B1A33]"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#EBE3D9] bg-[#FBF6EE] text-[#0B1A33] transition-transform duration-150 active:scale-[0.97]"
             >
-              <Menu className="h-4 w-4" aria-hidden="true" />
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
             <NolaLogo />
           </div>

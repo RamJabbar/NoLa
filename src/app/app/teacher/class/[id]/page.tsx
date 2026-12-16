@@ -20,6 +20,7 @@ import {
   KeyRound,
   List,
   Loader2,
+  MoreHorizontal,
   Network,
   PanelRightClose,
   PanelRightOpen,
@@ -432,6 +433,9 @@ export default function TeacherClassStudioPage() {
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [mobileMoreSheetOpen, setMobileMoreSheetOpen] = useState(false);
+  const [mobileAddSheetOpen, setMobileAddSheetOpen] = useState(false);
+  const mobileDrawerAsideRef = useRef<HTMLElement | null>(null);
   const [saveMaterialOpen, setSaveMaterialOpen] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
   const [generatingVoiceQuiz, setGeneratingVoiceQuiz] = useState(false);
@@ -1182,10 +1186,65 @@ export default function TeacherClassStudioPage() {
   })();
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-4 overflow-x-clip px-3 pb-5 sm:px-6">
-      {/* Studio Top Bar — Warm Tactile NoLa Brand System (3-Tier Hierarchy) */}
-      <header className="no-print -mx-3 border-b border-[#EBE3D9] bg-[#FDF8F2]/90 px-3 py-3 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-md sm:-mx-6 sm:px-6">
-        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 overflow-x-clip px-3 pb-24 sm:px-6 md:pb-5">
+      {/* Studio Top Bar — Minimal Native Top Bar on Mobile (< md), Unchanged 3-Tier Studio Header on Desktop (>= md) */}
+      <header className="no-print sticky top-0 z-30 -mx-3 border-b border-[#EBE3D9] bg-[#FDF8F2]/95 px-3 py-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-md sm:-mx-6 sm:px-6 md:static md:py-3">
+        {/* Mobile Compact Header (< 768px) — Back + Truncated Title + Save CTA + More Sheet Trigger */}
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link
+              href="/app/teacher"
+              aria-label="Kembali ke Hub Guru"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#EBE3D9] bg-white text-[#0F172A] shadow-2xs transition-transform duration-150 active:scale-[0.97]"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="max-w-[175px] truncate font-sans text-[15px] font-extrabold leading-tight tracking-tight text-[#0F172A]">
+                {classRoom.name}
+              </h1>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] leading-none">
+                {connectionStatus === 'connected' ? (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F766E]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
+                    <span>{messages.sync.connected}</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={reconnectNow}
+                    className="inline-flex items-center gap-1 font-semibold text-[#B45309]"
+                  >
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    <span className="truncate">{messages.sync.reconnecting}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSaveMaterialOpen(true)}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#F25C05] px-3.5 text-xs font-bold text-white shadow-[0_2px_6px_rgba(242,92,5,0.28)] transition-transform duration-150 active:scale-[0.97]"
+            >
+              <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+              <span>Simpan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMoreSheetOpen(true)}
+              aria-label="Menu utilitas kelas"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#EBE3D9] bg-white text-[#0F172A] shadow-2xs transition-transform duration-150 active:scale-[0.97]"
+            >
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop 3-Tier Header (>= 768px) — UNCHANGED */}
+        <div className="hidden min-h-[44px] flex-wrap items-center justify-between gap-4 md:flex">
           {/* Left Zone: Navigation & Class Identity */}
           <div className="flex min-w-0 items-center gap-3">
             <span className="nola-tip-wrap">
@@ -1506,8 +1565,8 @@ export default function TeacherClassStudioPage() {
             onFallbackTemplate={handleVoiceFallbackTemplate}
           />
 
-          {/* Manual Element Add Toolbar (Icon-only with crisp hover tooltips on 1 single spacious row) */}
-          <div className="no-print flex items-center justify-between gap-3 rounded-2xl border border-[#E7DFD3]/80 bg-white/85 px-4 py-2 shadow-2xs">
+          {/* Manual Element Add Toolbar — Desktop Only (>= md); Mobile uses Thumb-Zone Dock + Bottom Sheet */}
+          <div className="no-print hidden items-center justify-between gap-3 rounded-2xl border border-[#E7DFD3]/80 bg-white/85 px-4 py-2 shadow-2xs md:flex">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                 Tambah
@@ -1656,6 +1715,7 @@ export default function TeacherClassStudioPage() {
         {/* Collapsible Right / Bottom Side Drawer */}
         {drawerOpen && (
           <aside
+            ref={mobileDrawerAsideRef}
             aria-label="Panel Kontrol Kelas"
             className="no-print nola-card flex flex-col overflow-hidden"
           >
@@ -1955,6 +2015,289 @@ export default function TeacherClassStudioPage() {
           showToast('success', `Materi "${saved.title}" berhasil disimpan dengan tautan baca saja.`);
         }}
       />
+
+      {/* Mobile-Only Sticky Thumb-Zone Bottom Utility Dock (< 768px) */}
+      <div
+        role="toolbar"
+        aria-label="Alat cepat papan tulis mobile"
+        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#EBE3D9] bg-white/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur-md md:hidden"
+      >
+        <div className="mx-auto flex max-w-md items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            aria-label="Undo perubahan papan"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#EBE3D9] bg-[#FDF8F2] text-[#0F172A] transition-transform duration-150 active:scale-[0.97] disabled:opacity-35"
+          >
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            aria-label="Redo perubahan papan"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#EBE3D9] bg-[#FDF8F2] text-[#0F172A] transition-transform duration-150 active:scale-[0.97] disabled:opacity-35"
+          >
+            <Redo2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileAddSheetOpen(true)}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F172A] px-4 text-xs font-bold text-white shadow-sm transition-transform duration-150 active:scale-[0.97]"
+          >
+            <Plus className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
+            <span>Tambah Elemen</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerOpen(true);
+              setTimeout(() => {
+                mobileDrawerAsideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 80);
+            }}
+            aria-label="Buka Panel Kontrol Kelas"
+            className="relative inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-[#EBE3D9] bg-[#FDF8F2] px-3.5 text-xs font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+          >
+            <Users className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
+            <span>Panel</span>
+            {(editRequests.length > 0 || activeQuiz?.quiz?.isOpen) && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F25C05] ring-2 ring-white" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile-Only Native Bottom Sheet: Add Board Element (< 768px) */}
+      {mobileAddSheetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tambah Elemen ke Papan"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileAddSheetOpen(false);
+          }}
+          className="no-print fixed inset-0 z-50 flex items-end bg-[#0F172A]/45 backdrop-blur-xs md:hidden"
+        >
+          <div className="nola-sheet-up w-full rounded-t-3xl border-t border-[#EBE3D9] bg-white px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF]" aria-hidden="true" />
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-[#0F172A]">Tambah ke Papan</h2>
+              <button
+                type="button"
+                onClick={() => setMobileAddSheetOpen(false)}
+                aria-label="Tutup"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FDF8F2] text-[#475569] active:scale-[0.97]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  { type: 'vocab_card', label: 'Kartu Kosakata', icon: BookOpen, color: 'text-[#F25C05] bg-[#FFF4EB]' },
+                  { type: 'sentence_analysis', label: 'Bedah Kalimat', icon: SplitSquareHorizontal, color: 'text-[#2563EB] bg-[#EFF6FF]' },
+                  { type: 'language_compare', label: 'Bandingkan Bahasa', icon: Columns2, color: 'text-[#F25C05] bg-[#FFF4EB]' },
+                  { type: 'text', label: 'Catatan Teks', icon: FileText, color: 'text-[#0F172A] bg-[#F7F1E6]' },
+                  { type: 'concept_map', label: 'Peta Konsep', icon: Network, color: 'text-[#2563EB] bg-[#EFF6FF]' },
+                  { type: 'list', label: 'Daftar Poin', icon: List, color: 'text-[#0F172A] bg-[#F7F1E6]' },
+                  { type: 'table', label: 'Tabel', icon: Table2, color: 'text-[#0F172A] bg-[#F7F1E6]' },
+                ] as const
+              ).map(({ type, label, icon: Icon, color }) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => {
+                    handleManualAdd(type);
+                    setMobileAddSheetOpen(false);
+                  }}
+                  className="flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2]/80 px-3 py-2.5 text-left text-xs font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}>
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="leading-tight">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile-Only Native Bottom Sheet: Session Utilities, Code, QR, Language, Export (< 768px) */}
+      {mobileMoreSheetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Utilitas Kelas"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMoreSheetOpen(false);
+          }}
+          className="no-print fixed inset-0 z-50 flex items-end bg-[#0F172A]/45 backdrop-blur-xs md:hidden"
+        >
+          <div className="nola-sheet-up max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[#EBE3D9] bg-white px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF]" aria-hidden="true" />
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-extrabold text-[#0F172A]">Kontrol &amp; Utilitas Kelas</h2>
+                <p className="text-xs text-[#64748B]">{cleanSessionTitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMoreSheetOpen(false)}
+                aria-label="Tutup"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FDF8F2] text-[#475569] active:scale-[0.97]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Session Code & QR Row */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCode()}
+                  className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 font-mono text-sm font-bold text-[#1D4ED8] transition-transform duration-150 active:scale-[0.97]"
+                >
+                  <span>{classRoom.classCode}</span>
+                  {copiedCode ? (
+                    <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreSheetOpen(false);
+                    setQrModalOpen(true);
+                  }}
+                  className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] px-3 text-sm font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+                >
+                  <QrCode className="h-4 w-4 text-[#F25C05]" aria-hidden="true" />
+                  <span>QR ({presentCount})</span>
+                </button>
+              </div>
+
+              {/* Language Switcher */}
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Bahasa Papan &amp; Suara
+                </p>
+                <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] p-1">
+                  {(['id', 'en', 'de'] as LanguageCode[]).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setBoardLang(code)}
+                      className={`min-h-[44px] rounded-xl text-xs font-extrabold uppercase transition-all ${
+                        boardLang === code
+                          ? 'bg-[#0F172A] text-white shadow-xs'
+                          : 'text-[#64748B]'
+                      }`}
+                    >
+                      {code}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Session & Export Actions */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreSheetOpen(false);
+                    void handleStartNewSession();
+                  }}
+                  disabled={creatingSession}
+                  className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl border border-[#EBE3D9] bg-white px-4 text-sm font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.98]"
+                >
+                  <Plus className="h-4 w-4 text-[#F25C05]" aria-hidden="true" />
+                  <span>Mulai Sesi Baru</span>
+                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMoreSheetOpen(false);
+                      try {
+                        exportBoardToPng(elements, sessionTitle || classRoom.name);
+                        showToast('success', 'Papan tulis berhasil diekspor sebagai PNG.');
+                      } catch (err) {
+                        showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PNG.');
+                      }
+                    }}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#EBE3D9] bg-white px-3 text-sm font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+                  >
+                    <Download className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
+                    <span>Ekspor PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMoreSheetOpen(false);
+                      try {
+                        exportBoardToPdf(elements, sessionTitle || classRoom.name);
+                      } catch (err) {
+                        showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PDF.');
+                      }
+                    }}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#EBE3D9] bg-white px-3 text-sm font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+                  >
+                    <FileDown className="h-4 w-4 text-[#F25C05]" aria-hidden="true" />
+                    <span>Ekspor PDF</span>
+                  </button>
+                </div>
+
+                {elements.length > 0 && !confirmClear && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(true)}
+                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition-transform duration-150 active:scale-[0.98]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Bersihkan Semua Elemen Papan</span>
+                  </button>
+                )}
+
+                {elements.length > 0 && confirmClear && (
+                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-red-300 bg-red-50 p-2.5">
+                    <span className="pl-2 text-xs font-bold text-red-700">Hapus semua?</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClear(false)}
+                        className="min-h-[44px] rounded-xl border border-[#EBE3D9] bg-white px-3.5 text-xs font-bold text-[#475569] active:scale-[0.97]"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          commitElements([]);
+                          setSelectedElementId(null);
+                          setConfirmClear(false);
+                          setMobileMoreSheetOpen(false);
+                          showToast('info', 'Papan dibersihkan. Gunakan Undo untuk mengembalikan.');
+                        }}
+                        className="min-h-[44px] rounded-xl bg-red-600 px-3.5 text-xs font-bold text-white active:scale-[0.97]"
+                      >
+                        Ya, Hapus
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

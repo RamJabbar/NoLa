@@ -586,19 +586,19 @@ export default function StudentLiveClassPage() {
           aria-label={messages.whiteboard.title}
           className={
             isBoardFullscreen
-              ? 'fixed inset-0 z-40 flex h-dvh w-full flex-col gap-2.5 bg-[#FBF6EE] p-2.5 sm:p-4'
+              ? 'fixed inset-0 z-40 flex h-dvh w-full flex-col gap-2.5 bg-[#FBF6EE] px-2.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:p-4'
               : 'space-y-2'
           }
         >
           {isBoardFullscreen ? (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#EBE3D9] bg-white/95 px-3.5 py-2.5 shadow-xs backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#EBE3D9] bg-white/95 px-3 py-2 shadow-xs backdrop-blur-md md:gap-2.5 md:px-3.5 md:py-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setExitConfirmOpen(true)}
                   aria-label={messages.common.back}
                   title={messages.common.back}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#E7DFD3] bg-white text-[#0B1A33] shadow-2xs transition-colors hover:border-[#F25C05]/50 hover:text-[#F25C05]"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#E7DFD3] bg-white text-[#0B1A33] shadow-2xs transition-all duration-150 hover:border-[#F25C05]/50 hover:text-[#F25C05] active:scale-[0.97] md:h-9 md:w-9"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -653,7 +653,7 @@ export default function StudentLiveClassPage() {
                   <button
                     type="button"
                     onClick={() => setQuizModalOpen(true)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#FDD8B8] bg-[#FFF4EB] px-3 text-xs font-bold text-[#EA580C] transition-colors hover:bg-[#FFE9D6]"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#FDD8B8] bg-[#FFF4EB] px-3.5 text-xs font-bold text-[#EA580C] transition-all hover:bg-[#FFE9D6] active:scale-[0.97] md:h-9 md:px-3"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
@@ -665,12 +665,12 @@ export default function StudentLiveClassPage() {
                 )}
 
                 {hasEditLock ? (
-                  <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white shadow-2xs">
+                  <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white shadow-2xs md:h-9">
                     <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">{messages.p2.editLockActiveBanner}</span>
                   </span>
                 ) : isRequestPending ? (
-                  <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--nola-warning)]/40 bg-[var(--nola-warning-soft)] px-3 text-xs font-bold text-[var(--nola-warning)]">
+                  <span className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[var(--nola-warning)]/40 bg-[var(--nola-warning-soft)] px-3 text-xs font-bold text-[var(--nola-warning)] md:h-9">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     <span className="hidden sm:inline">{messages.p2.editRequestPending}</span>
                   </span>
@@ -679,7 +679,7 @@ export default function StudentLiveClassPage() {
                     type="button"
                     onClick={handleRequestEdit}
                     disabled={connectionStatus !== 'connected'}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] transition-colors hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC] disabled:opacity-50"
+                    className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] transition-all hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC] active:scale-[0.97] disabled:opacity-50 md:h-9 md:min-w-0"
                   >
                     <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden md:inline">{messages.p2.requestEditAccess}</span>
@@ -691,7 +691,7 @@ export default function StudentLiveClassPage() {
                   onClick={() => setBoardFullscreen(false)}
                   aria-label={minimizeLabel}
                   title={minimizeLabel}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border-2 border-[#0B1A33] bg-[#0B1A33] px-3.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#172C52] active:scale-[0.98]"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border-2 border-[#0B1A33] bg-[#0B1A33] px-4 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#172C52] active:scale-[0.97] md:h-9 md:px-3.5"
                 >
                   <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{minimizeLabel}</span>
@@ -715,7 +715,7 @@ export default function StudentLiveClassPage() {
                 <button
                   type="button"
                   onClick={() => setBoardFullscreen(true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] shadow-2xs transition-colors hover:border-[#F25C05] hover:text-[#F25C05]"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-4 text-xs font-bold text-[#0B1A33] shadow-2xs transition-all hover:border-[#F25C05] hover:text-[#F25C05] active:scale-[0.97] md:h-8 md:px-3"
                 >
                   <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{fullscreenLabel}</span>

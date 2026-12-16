@@ -474,14 +474,14 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               </Link>
             )}
 
-            {/* Mobile Hamburger Button */}
+            {/* Mobile Hamburger Button (44x44 ergonomic target on < 1024px) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? messages.common.close : 'Menu'}
-              className="touch-target inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:bg-[#E7DFD3]/40 min-[1024px]:hidden"
+              className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] transition-transform duration-150 hover:bg-[#E7DFD3]/40 active:scale-[0.97] min-[1024px]:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -492,11 +492,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Tablet Dropdown Drawer (768px–1023px) — Desktop >= 1024px unaffected */}
         {mobileMenuOpen && (
           <div
             id="mobile-nav-menu"
-            className="nola-dropdown-in pointer-events-auto mx-auto mt-2 max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl xl:hidden"
+            className="nola-dropdown-in pointer-events-auto mx-auto mt-2 hidden max-w-7xl rounded-3xl border border-[#E7DFD3] bg-white p-4 shadow-xl md:block min-[1024px]:hidden"
           >
             <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-2">
               {navLinks.map(({ href, label, icon: Icon }) => {
@@ -624,6 +624,168 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
           </div>
         )}
       </header>
+
+      {/* Mobile-Only Native Bottom Sheet Navigation (< 768px) */}
+      {mobileMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigasi Mobile NoLa"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+          className="no-print fixed inset-0 z-50 flex items-end bg-[#0F172A]/45 backdrop-blur-xs md:hidden"
+        >
+          <div className="nola-sheet-up max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[#EBE3D9] bg-white px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D5CBBF]" aria-hidden="true" />
+            <div className="mb-3 flex items-center justify-between">
+              <NolaLogo />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label={messages.common.close}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FDF8F2] text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <nav aria-label="Navigasi Mobile" className="grid grid-cols-2 gap-2.5">
+              {navLinks.map(({ href, label, icon: Icon }) => {
+                const active = isActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex min-h-[48px] items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-sm font-bold transition-transform duration-150 active:scale-[0.97] ${
+                      active
+                        ? 'border-[#0F172A] bg-[#0F172A] text-white shadow-xs'
+                        : 'border-[#EBE3D9] bg-[#FDF8F2] text-[#0F172A]'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Language & Font Controls (44px targets) */}
+            <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#EBE3D9] pt-4">
+              <div
+                role="group"
+                aria-label={messages.nav.languageSwitcher}
+                className="grid grid-cols-3 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] p-1"
+              >
+                {SUPPORTED_LANGUAGES.map((item) => {
+                  const selected = item.code === lang;
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      onClick={() => setLang(item.code as LanguageCode)}
+                      aria-pressed={selected}
+                      className={`min-h-[44px] rounded-xl text-xs font-extrabold uppercase transition-transform duration-150 active:scale-[0.97] ${
+                        selected ? 'bg-[#0F172A] text-white' : 'text-[#4A5568]'
+                      }`}
+                    >
+                      {item.flagCode ?? item.code.toUpperCase()}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                role="group"
+                aria-label={messages.whiteboard.fontSizeLabel}
+                className="grid grid-cols-3 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] p-1"
+              >
+                {FONT_SCALE_OPTIONS.map((opt) => {
+                  const selected = fontScale === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setFontScale(opt.value)}
+                      aria-pressed={selected}
+                      className={`min-h-[44px] rounded-xl text-xs font-extrabold transition-transform duration-150 active:scale-[0.97] ${
+                        selected ? 'bg-[#0F172A] text-white' : 'text-[#4A5568]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Account / Auth Action (Thumb Zone) */}
+            <div className="mt-4 border-t border-[#EBE3D9] pt-4">
+              {auth.admin || auth.teacher || auth.student ? (
+                <div className="flex items-center justify-between gap-2.5">
+                  {auth.admin ? (
+                    <Link
+                      href="/app/manajemen"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[48px] flex-1 items-center gap-2 rounded-2xl bg-[#0F172A] px-3.5 text-xs font-bold text-white active:scale-[0.98]"
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+                      <span className="truncate">
+                        {auth.admin.isSuperAdmin ? 'Superadmin' : 'Admin'}: {auth.admin.name}
+                      </span>
+                    </Link>
+                  ) : auth.teacher ? (
+                    <Link
+                      href="/app/teacher"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[48px] flex-1 items-center gap-2 rounded-2xl border border-[#FF6B1A]/30 bg-[#FFF3EB] px-3.5 text-xs font-bold text-[#B94100] active:scale-[0.98]"
+                    >
+                      <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{auth.teacher.name}</span>
+                    </Link>
+                  ) : auth.student ? (
+                    <Link
+                      href={
+                        auth.student.classCode
+                          ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
+                          : '/app/join'
+                      }
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[48px] flex-1 items-center gap-2 rounded-2xl border border-[#165DFC]/30 bg-[#EEF4FF] px-3.5 text-xs font-bold text-[#165DFC] active:scale-[0.98]"
+                    >
+                      <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{auth.student.nickname}</span>
+                    </Link>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout('all')}
+                    disabled={loggingOut}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-4 text-xs font-bold text-red-700 transition-transform duration-150 active:scale-[0.97]"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    <span>{messages.nav.logout}</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/app/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#0F172A] text-sm font-bold text-white transition-transform duration-150 active:scale-[0.98]"
+                >
+                  {messages.nav.login}
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Honest Offline Banner (PRD 7 / PWA Offline Scope) */}
       {!isOnline && (
