@@ -28,18 +28,14 @@ const SCRYPT_KEY_LENGTH = 64;
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const;
 
 const DEV_FALLBACK_SECRET = 'nola-local-dev-secret-change-in-production-2026';
-let warnedMissingSecret = false;
 
 function getAuthSecret(): string {
   const configured = process.env.NOLA_AUTH_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
   }
-  if (process.env.NODE_ENV === 'production' && !warnedMissingSecret) {
-    warnedMissingSecret = true;
-    console.warn(
-      '[NoLa Auth] NOLA_AUTH_SECRET is not set; using local fallback secret. Set NOLA_AUTH_SECRET (min 32 chars) in production.'
-    );
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NOLA_AUTH_SECRET must be configured with at least 16 characters.');
   }
   return DEV_FALLBACK_SECRET;
 }

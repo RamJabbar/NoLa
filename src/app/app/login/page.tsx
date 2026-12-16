@@ -117,8 +117,8 @@ function UnifiedAuthContent() {
       switchToLoginStudent: 'Sudah punya akun siswa? Masuk di sini',
       forgotPw: 'Lupa password?',
       resetTitle: 'Reset Password (via Email)',
-      resetRequestBtn: 'Buat Token Reset',
-      resetTokenLabel: 'Token Reset (otomatis terisi untuk akun lokal)',
+      resetRequestBtn: 'Kirim Kode OTP',
+      resetTokenLabel: 'Kode OTP dari email',
       resetNewPwLabel: 'Password Baru (min. 8 karakter)',
       resetConfirmBtn: 'Simpan Password Baru',
       backToLogin: 'Kembali ke halaman Masuk',
@@ -148,8 +148,8 @@ function UnifiedAuthContent() {
       switchToLoginStudent: 'Already have a student account? Sign in',
       forgotPw: 'Forgot password?',
       resetTitle: 'Reset Password (via Email)',
-      resetRequestBtn: 'Generate Reset Token',
-      resetTokenLabel: 'Reset Token',
+      resetRequestBtn: 'Send OTP',
+      resetTokenLabel: 'Email OTP',
       resetNewPwLabel: 'New Password (min. 8 chars)',
       resetConfirmBtn: 'Update Password',
       backToLogin: 'Back to Sign In',
@@ -179,8 +179,8 @@ function UnifiedAuthContent() {
       switchToLoginStudent: 'Bereits ein Schülerkonto? Hier anmelden',
       forgotPw: 'Passwort vergessen?',
       resetTitle: 'Passwort zurücksetzen (E-Mail)',
-      resetRequestBtn: 'Reset-Token erstellen',
-      resetTokenLabel: 'Reset-Token',
+      resetRequestBtn: 'OTP senden',
+      resetTokenLabel: 'E-Mail-OTP',
       resetNewPwLabel: 'Neues Passwort (mind. 8 Zeichen)',
       resetConfirmBtn: 'Passwort speichern',
       backToLogin: 'Zurück zur Anmeldung',
@@ -316,15 +316,12 @@ function UnifiedAuthContent() {
         });
         const data = (await res.json().catch(() => ({}))) as {
           error?: string;
-          resetToken?: string;
         };
         if (!res.ok) {
           setError(data.error ?? messages.common.error);
           return;
         }
-        if (data.resetToken) {
-          setResetToken(data.resetToken);
-        }
+        setResetToken('');
         setResetStep('confirm');
         return;
       }
@@ -653,6 +650,10 @@ function UnifiedAuthContent() {
                   <input
                     id="reset-token"
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
                     required
                     value={resetToken}
                     onChange={(e) => setResetToken(e.target.value)}

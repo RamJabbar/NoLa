@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminSession } from '@/lib/auth';
-import { getDb } from '@/lib/db';
 import { ManagementError } from '@/lib/admin/provisioning';
-import { executeSandboxScript, planManagementScript } from '@/lib/admin/sandbox-agent';
+import { planManagementScript } from '@/lib/admin/sandbox-agent';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 
 const agentRequestSchema = z.object({
@@ -21,8 +20,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseJsonBody(request, agentRequestSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { mode, prompt, script } = parsed.data;
-  const db = getDb();
+  const { mode, prompt } = parsed.data;
 
   try {
     if (mode === 'plan') {
@@ -33,22 +31,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ ok: true, plan }, { status: 200 });
     }
 
-    if (mode === 'execute') {
-      if (!script) {
-        return jsonError('Script JS Sandbox wajib diisi.', 400);
-      }
-      const report = executeSandboxScript(db, admin, script);
-      return NextResponse.json({ ok: true, report }, { status: 200 });
-    }
-
-    // Combined mode ('run'): plan from prompt if script not explicitly overridden, then execute in JS sandbox
-    const plan = prompt ? planManagementScript(prompt, admin) : null;
-    const targetScript = script?.trim() || plan?.script;
-    if (!targetScript) {
-      return jsonError('Berikan prompt perintah atau script JS Sandbox.', 400);
-    }
-    const report = executeSandboxScript(db, admin, targetScript);
-    return NextResponse.json({ ok: true, plan, report }, { status: 200 });
+    return jsonError('Eksekusi skrip dinonaktifkan sementara demi keamanan. Mode perencanaan tetap tersedia.', 503);
   } catch (err) {
     if (err instanceof ManagementError) {
       return jsonError(err.message, err.status);

@@ -1,7 +1,9 @@
+const mail = vi.hoisted(() => ({ text: '' }));
+vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail: async (message: { text: string }) => { mail.text = message.text; } }) } }));
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AUTH_COOKIE_NAME, verifyJwtClaims } from '@/lib/auth';
 import { closeDb, getDb } from '@/lib/db';
 import { POST as registerPost } from '@/app/api/auth/register/route';
@@ -27,6 +29,7 @@ describe('Unified Single-Session HS256 Auth Backend', () => {
   beforeAll(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nola-auth-unified-'));
     process.env.NOLA_DB_PATH = path.join(tempDir, 'test.db');
+    Object.assign(process.env, { NOLA_AUTH_SECRET: 'test-secret-at-least-16-characters', SMTP_HOST: 'localhost', SMTP_USER: 'test', SMTP_PASSWORD: 'test', SMTP_FROM: 'test@example.com' });
     closeDb();
     getDb();
   });
@@ -214,8 +217,16 @@ describe('Unified Single-Session HS256 Auth Backend', () => {
       })
     );
     expect(reqReset.status).toBe(200);
-    const { resetToken } = (await reqReset.json()) as { resetToken: string };
+    const result = await reqReset.json();
+    expect(result.resetToken).toBeUndefined();
+    const resetToken = mail.text.match(/\b\d{6}\b/)?.[0];
     expect(resetToken).toBeTruthy();
+
+    const wrong = resetToken === '000000' ? '000001' : '000000';
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const denied = await resetPost(makeReq('http://localhost/api/auth/reset-password', 'POST', { action: 'confirm', email: 'budi@siswa.sch.id', token: wrong, password: 'newpassword99' }));
+      expect(denied.status).toBe(400);
+    }
 
     // Confirm password reset with new 8+ char password
     const confirmReset = await resetPost(
@@ -227,6 +238,8 @@ describe('Unified Single-Session HS256 Auth Backend', () => {
       })
     );
     expect(confirmReset.status).toBe(200);
+    const reused = await resetPost(makeReq('http://localhost/api/auth/reset-password', 'POST', { action: 'confirm', email: 'budi@siswa.sch.id', token: resetToken, password: 'anotherpassword' }));
+    expect(reused.status).toBe(400);
 
     // Login using NIS + new password
     const loginRes = await loginPost(
