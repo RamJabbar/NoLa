@@ -104,6 +104,8 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   const navContainerRef = useRef<HTMLDivElement>(null);
   const appearanceMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const authLoadedRef = useRef(false);
+  const prevPathnameRef = useRef<string | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -132,7 +134,19 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   }, []);
 
   useEffect(() => {
-    void fetchAuth();
+    const prev = prevPathnameRef.current;
+    prevPathnameRef.current = pathname;
+    const leftAuthRoute =
+      prev !== pathname &&
+      Boolean(
+        prev?.startsWith('/app/login') ||
+          prev?.startsWith('/app/join') ||
+          prev?.startsWith('/app/manajemen/login')
+      );
+    if (!authLoadedRef.current || leftAuthRoute) {
+      authLoadedRef.current = true;
+      void fetchAuth();
+    }
   }, [fetchAuth, pathname]);
 
   useEffect(() => {
@@ -343,6 +357,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
           ]
         : [
             {
+              href: '/app',
+              label: lang === 'de' ? 'Start' : lang === 'en' ? 'Home' : 'Beranda',
+              icon: Home,
+            },
+            {
               href: '/app/dictionary',
               label: shortDictLabel,
               icon: BookOpen,
@@ -524,15 +543,15 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
 
       <header
         ref={headerRef}
-        className={`no-print pointer-events-none sticky z-50 px-[12px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-[16px] ${
-          scrolled ? 'top-2.5' : 'top-3.5'
+        className={`no-print pointer-events-none sticky top-3 z-50 px-[12px] transition-transform duration-200 ease-out sm:px-[16px] ${
+          scrolled ? '-translate-y-0.5' : 'translate-y-0'
         }`}
       >
         <div
-          className={`pointer-events-auto mx-auto flex w-full max-w-[1600px] items-center justify-between gap-[6px] rounded-full border px-[12px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-[16px] ${
+          className={`pointer-events-auto mx-auto flex h-[58px] w-full max-w-[1600px] items-center justify-between gap-[6px] rounded-full border px-[12px] backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200 ease-out sm:px-[16px] ${
             scrolled
-              ? 'min-h-[56px] border-[#D5CBBF] bg-white/98 py-1.5 shadow-[0_12px_32px_rgba(11,26,51,0.10)] backdrop-blur-lg'
-              : 'min-h-[60px] border-[#E7DFD3] bg-white/95 py-2 shadow-[0_4px_20px_rgba(11,26,51,0.05)] backdrop-blur-md'
+              ? 'border-[#D5CBBF] bg-white/98 shadow-[0_12px_28px_rgba(11,26,51,0.10)]'
+              : 'border-[#E7DFD3] bg-white/95 shadow-[0_4px_18px_rgba(11,26,51,0.05)]'
           }`}
         >
           {/* Brand Logo + Distinct Role Pill (Top-Left) */}
@@ -625,7 +644,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
           {/* Right Utilities: Compact Appearance Popover, Role Account Dropdown / CTAs, Mobile Menu */}
           <div className="flex shrink-0 items-center gap-[6px]">
             {/* Compact Appearance Popover (ID · A) */}
-            <div ref={appearanceMenuRef} className="relative hidden sm:block">
+            <div ref={appearanceMenuRef} className="relative hidden md:block">
               <button
                 type="button"
                 onClick={() => {
@@ -731,9 +750,9 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               )}
             </div>
 
-            {/* Role-Aware Desktop Right Actions (sm:flex) */}
+            {/* Role-Aware Desktop/Tablet Right Actions (md:flex) */}
             {auth.admin ? (
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-1.5 md:flex">
                 <Link
                   href="/app/manajemen"
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#0B1A33] bg-[#0B1A33] px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-[#172C52]"
@@ -760,7 +779,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 </button>
               </div>
             ) : auth.teacher ? (
-              <div ref={accountMenuRef} className="relative hidden sm:block">
+              <div ref={accountMenuRef} className="relative hidden md:block">
                 <button
                   type="button"
                   onClick={() => {
@@ -829,7 +848,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 )}
               </div>
             ) : auth.student ? (
-              <div ref={accountMenuRef} className="relative hidden sm:block">
+              <div ref={accountMenuRef} className="relative hidden md:block">
                 <button
                   type="button"
                   onClick={() => {
@@ -926,7 +945,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 )}
               </div>
             ) : (
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-1.5 md:flex">
                 <Link
                   href="/app/join"
                   className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D5CBBF] bg-white px-3 py-1.5 text-[12px] font-bold text-[#0B1A33] transition hover:border-[#0B1A33] hover:bg-[#FBF6EE]"
@@ -986,7 +1005,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate leading-tight">{label}</span>
+                    <span className="leading-tight">{label}</span>
                     {badge && (
                       <span
                         className={`ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
@@ -1195,7 +1214,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`}
                       aria-hidden="true"
                     />
-                    <span className="truncate leading-tight">{label}</span>
+                    <span className="leading-tight">{label}</span>
                     {badge && (
                       <span
                         className={`ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
@@ -1389,7 +1408,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 href={href}
                 aria-label={label}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[44px] items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
+                className={`no-nola-motion flex min-h-[44px] items-center justify-center rounded-full transition-[background-color,color,padding,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
                   active
                     ? 'gap-[6px] bg-white px-[12px] py-[8px] text-[#0B1A33] shadow-[0_2px_10px_rgba(0,0,0,0.16)]'
                     : 'w-[44px] shrink-0 text-slate-300/80 hover:bg-white/10 hover:text-white'
@@ -1403,7 +1422,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   aria-hidden="true"
                 />
                 {active && (
-                  <span className="max-w-[104px] truncate whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
+                  <span className="max-w-[96px] truncate whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
                     {label}
                   </span>
                 )}

@@ -107,7 +107,7 @@ function mapCustomEntry(raw: RawCustomApiEntry): DisplayDictionaryEntry {
 }
 
 export default function DictionaryPage() {
-  const { lang, t, isOnline } = useI18n();
+  const { lang, fontScale, t, isOnline } = useI18n();
 
   const [query, setQuery] = useState<string>('');
   const [filterLang, setFilterLang] = useState<'all' | LanguageCode>('all');
@@ -340,7 +340,7 @@ export default function DictionaryPage() {
   };
 
   const langTabsRef = useRef<HTMLDivElement | null>(null);
-  const langPill = useSlidingIndicator(langTabsRef, filterLang, [lang]);
+  const langPill = useSlidingIndicator(langTabsRef, filterLang, [lang, fontScale]);
 
   const mobileSearchPlaceholder =
     lang === 'de'
@@ -476,15 +476,15 @@ export default function DictionaryPage() {
           ref={langTabsRef}
           role="group"
           aria-label={t('dictionary.filterLanguage')}
-          className="relative grid w-full grid-cols-4 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 md:inline-flex md:w-auto md:flex-nowrap md:rounded-full"
+          className="relative isolate grid w-full grid-cols-4 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 md:inline-flex md:w-auto md:flex-nowrap md:rounded-full"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#0B1A33] shadow-xs md:rounded-full"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-xl bg-[#0B1A33] shadow-xs md:rounded-full"
             style={{
               width: langPill.width,
               transform: `translate3d(${langPill.left}px, 0, 0)`,
-              opacity: langPill.ready ? 1 : 0,
+              opacity: langPill.ready && langPill.width > 0 ? 1 : 0,
               transition: langPill.transition,
             }}
           />

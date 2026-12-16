@@ -51,7 +51,7 @@ const DIFFICULTY_STYLES: Record<Difficulty, string> = {
 };
 
 export default function SpeakingPracticePage() {
-  const { lang: uiLang, t, isOnline } = useI18n();
+  const { lang: uiLang, fontScale, t, isOnline } = useI18n();
 
   const [practiceLang, setPracticeLang] = useState<LanguageCode>('de');
   const [boardDirectSentence, setBoardDirectSentence] = useState<PracticeSentenceItem | null>(null);
@@ -270,7 +270,7 @@ export default function SpeakingPracticePage() {
   const activeFilterCount =
     (difficultyFilter !== 'all' ? 1 : 0) + (sourceFilter !== 'all' ? 1 : 0);
   const langTabsRef = useRef<HTMLDivElement | null>(null);
-  const langTabPill = useSlidingIndicator(langTabsRef, practiceLang, [uiLang]);
+  const langTabPill = useSlidingIndicator(langTabsRef, practiceLang, [uiLang, fontScale]);
 
   const sourceOptions = [
     { value: 'all' as const, label: t('common.all') },
@@ -405,15 +405,15 @@ export default function SpeakingPracticePage() {
           ref={langTabsRef}
           role="tablist"
           aria-label={t('speaking.filterByLanguage')}
-          className="relative grid w-full grid-cols-3 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 md:inline-flex md:w-auto md:rounded-full"
+          className="relative isolate grid w-full grid-cols-3 items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 md:inline-flex md:w-auto md:rounded-full"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#0B1A33] shadow-xs md:rounded-full"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-xl bg-[#0B1A33] shadow-xs md:rounded-full"
             style={{
               width: langTabPill.width,
               transform: `translate3d(${langTabPill.left}px, 0, 0)`,
-              opacity: langTabPill.ready ? 1 : 0,
+              opacity: langTabPill.ready && langTabPill.width > 0 ? 1 : 0,
               transition: langTabPill.transition,
             }}
           />

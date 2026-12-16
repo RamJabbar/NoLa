@@ -55,7 +55,7 @@ export function ScrollReveal({
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
 
@@ -64,6 +64,13 @@ export function ScrollReveal({
       !('IntersectionObserver' in window) ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
+      setVisible(true);
+      return;
+    }
+
+    // Fast-path elements already inside the initial viewport so route transitions never double-flash
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 24 && rect.bottom > -24) {
       setVisible(true);
       return;
     }
@@ -104,7 +111,7 @@ export function ScrollReveal({
  * and returns GPU-friendly left offset & width for a smooth sliding pill.
  */
 const SLIDE_PILL_TRANSITION =
-  'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease';
+  'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease';
 const FADE_PILL_TRANSITION = 'opacity 180ms ease';
 
 export function useSlidingIndicator(

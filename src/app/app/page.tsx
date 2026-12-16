@@ -148,11 +148,11 @@ export default function WorkspacePage() {
 
       {/* Primary Role Entry — routes cleanly according to single active account */}
       {admin ? (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5">
           <ScrollReveal delay={50} className="h-full sm:col-span-2">
             <Link
               href="/app/manajemen"
-              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-[#0B1A33] px-6 py-6 text-white shadow-[0_6px_0_#FF6B1A] transition-all duration-200 hover:-translate-y-1 active:translate-y-0.5"
+              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-[#0B1A33] px-5 py-5 text-white shadow-[0_6px_0_#FF6B1A] transition-[transform,box-shadow] duration-200 hover:-translate-y-1 active:translate-y-0.5 sm:px-6 sm:py-6"
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FF6B1A] text-white">
                 <ShieldCheck aria-hidden="true" size={24} />
@@ -364,11 +364,11 @@ export default function WorkspacePage() {
           </ScrollReveal>
         </div>
       ) : (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5">
           <ScrollReveal delay={50} className="h-full">
             <Link
               href="/app/login?role=teacher"
-              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] px-6 py-6 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_8px_0_#0B1A33,0_18px_34px_rgba(255,107,26,0.3)] active:translate-y-0.5"
+              className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#FF7B2E] via-[#FF6B1A] to-[#EA580C] px-5 py-5 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_6px_0_#0B1A33,0_14px_28px_rgba(255,107,26,0.24)] transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_8px_0_#0B1A33,0_18px_34px_rgba(255,107,26,0.3)] active:translate-y-0.5 sm:px-6 sm:py-6"
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/20 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
                 <GraduationCap aria-hidden="true" size={24} />
@@ -392,7 +392,7 @@ export default function WorkspacePage() {
           <ScrollReveal delay={110} className="h-full">
             <Link
               href="/app/join"
-              className="nola-card-interactive group flex h-full items-center gap-4 px-6 py-6 text-[#0B1A33]"
+              className="nola-card-interactive group flex h-full items-center gap-4 px-5 py-5 text-[#0B1A33] sm:px-6 sm:py-6"
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0B1A33] text-white transition-all duration-200 group-hover:scale-105 group-hover:rotate-3 group-hover:bg-[#165DFC]">
                 <QrCode aria-hidden="true" size={24} />
@@ -417,7 +417,7 @@ export default function WorkspacePage() {
 
       {/* Self-Study Tools */}
       <ScrollReveal delay={160}>
-        <div className="mt-12">
+        <div className="mt-9 sm:mt-12">
           <h2 className="inline-block rounded-full border border-[#FF6B1A]/25 bg-[#FFF4EB] px-4 py-1 font-serif text-xl italic text-[#EA580C]">
             {m.landing.selfStudy}
           </h2>

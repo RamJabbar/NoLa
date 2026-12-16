@@ -105,9 +105,11 @@
     cursor: pointer;
   }
 
-  /* Tactile springy press & hover lift on buttons and CTA links (overridable by Tailwind utilities) */
-  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a.inline-flex, a.flex):not(.absolute):not(.fixed):not([class*="translate-"]):not([class*="scale-"]):not(.transition-none):not(.no-nola-motion):not(.nola-flip-card):not(.nola-flip-scene):hover {
-    transform: translate3d(0, -1.5px, 0);
+  /* Tactile springy press & hover lift on buttons and CTA links (hover gated to fine pointers so touch never stutters) */
+  @media (hover: hover) {
+    :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a.inline-flex, a.flex):not(.absolute):not(.fixed):not([class*="translate-"]):not([class*="scale-"]):not(.transition-none):not(.no-nola-motion):not(.nola-flip-card):not(.nola-flip-scene):hover {
+      transform: translate3d(0, -1.5px, 0);
+    }
   }
 
   :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a.inline-flex, a.flex):not(.absolute):not(.fixed):not([class*="translate-"]):not([class*="scale-"]):not(.transition-none):not(.no-nola-motion):not(.nola-flip-card):not(.nola-flip-scene):active {
@@ -361,11 +363,11 @@
 @keyframes nola-page-enter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 7px, 0);
   }
   100% {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -507,7 +509,8 @@
 }
 
 .nola-page-enter {
-  animation: nola-page-enter 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: nola-page-enter 210ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  backface-visibility: hidden;
 }
 
 .nola-bg-anim-drift-a {
@@ -566,10 +569,9 @@
 /* Scroll-triggered reveal with stagger delay support */
 .nola-reveal {
   opacity: 0;
-  transform: translate3d(0, 20px, 0);
-  transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--nola-delay, 0ms),
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--nola-delay, 0ms);
-  will-change: opacity, transform;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1) var(--nola-delay, 0ms),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1) var(--nola-delay, 0ms);
 }
 
 .nola-reveal[data-visible="true"] {
@@ -816,5 +818,15 @@ input[type='password']::-ms-clear {
   textarea,
   select {
     font-size: 16px;
+  }
+
+  /* Keep mobile scrolling & page transitions locked at 60fps by pausing heavy infinite backdrop loops */
+  .nola-bg-anim-drift-a,
+  .nola-bg-anim-drift-b,
+  .nola-bg-anim-wave,
+  .nola-bg-anim-orbit,
+  .nola-bg-anim-bob {
+    animation: none;
+    will-change: auto;
   }
 }

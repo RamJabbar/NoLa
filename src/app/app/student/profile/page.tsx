@@ -633,21 +633,21 @@ export default function StudentProfilePage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-editorial truncate text-2xl font-normal text-[#0B1A33] sm:text-3xl">
+                  <h1 className="font-editorial break-words text-2xl font-normal leading-tight text-[#0B1A33] sm:text-3xl">
                     {student.nickname}
                   </h1>
-                  <span className="rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-2.5 py-0.5 text-xs font-extrabold text-[#B94100]">
+                  <span className="shrink-0 rounded-full border border-[#FF6B1A]/30 bg-[#FFF3EB] px-2.5 py-0.5 text-xs font-extrabold text-[#B94100]">
                     {t('profile.levelLabel', { level: student.level })}
                   </span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#4A5568]">
+                <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-semibold text-[#4A5568]">
                   {student.className && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF6EE] px-2.5 py-0.5 text-[#0B1A33]">
+                    <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-[#FBF6EE] px-2.5 py-0.5 text-[#0B1A33]">
                       <GraduationCap
-                        className="h-3.5 w-3.5 text-[#165DFC]"
+                        className="h-3.5 w-3.5 shrink-0 text-[#165DFC]"
                         aria-hidden="true"
                       />
-                      <span className="truncate">{student.className}</span>
+                      <span className="min-w-0 truncate">{student.className}</span>
                     </span>
                   )}
                   {student.classCode && (
@@ -883,13 +883,15 @@ export default function StudentProfilePage() {
             </ScrollReveal>
           )}
 
-          {/* Interactive Segmented Tabs */}
+          {/* Interactive Segmented Tabs (strict single-row grid on mobile -> zero wrap / zero sliding pill break) */}
           <div className="flex justify-start">
             <div
               ref={tabTrackRef}
               role="tablist"
               aria-label={messages.profile.title}
-              className="relative inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 sm:rounded-full"
+              className={`relative grid w-full items-center gap-1 rounded-2xl border border-[#E7DFD3] bg-[#F7F1E6] p-1 sm:inline-flex sm:w-auto sm:flex-nowrap sm:rounded-full ${
+                tabItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+              }`}
             >
               <span
                 aria-hidden="true"
@@ -911,7 +913,7 @@ export default function StudentProfilePage() {
                     data-slide-key={tab.key}
                     aria-selected={selected}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`relative z-10 inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 py-1.5 text-xs font-bold transition-colors sm:min-h-9 sm:rounded-full sm:text-sm ${
+                    className={`relative z-10 inline-flex min-h-[44px] min-w-0 items-center justify-center whitespace-nowrap rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition-colors sm:min-h-9 sm:rounded-full sm:px-4 sm:text-sm ${
                       selected
                         ? tabPill.ready
                           ? 'text-white'
@@ -919,7 +921,7 @@ export default function StudentProfilePage() {
                         : 'text-[#4A5568] hover:text-[#0B1A33]'
                     }`}
                   >
-                    {tab.label}
+                    <span className="truncate">{tab.label}</span>
                   </button>
                 );
               })}
@@ -937,15 +939,15 @@ export default function StudentProfilePage() {
             >
               {/* Challenge History */}
               {(activeTab === 'all' || activeTab === 'challenges') && (
-                <section className="nola-card p-5">
+                <section className="nola-card min-w-0 overflow-hidden p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0B1A33]">
+                    <h2 className="flex min-w-0 items-center gap-2 text-base font-extrabold text-[#0B1A33]">
                       <Trophy className="h-5 w-5 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
-                      <span>{messages.profile.recentSubmissions}</span>
+                      <span className="truncate">{messages.profile.recentSubmissions}</span>
                     </h2>
                     <Link
                       href="/app/student/challenges"
-                      className="inline-flex min-h-9 items-center text-xs font-bold text-[#165DFC] hover:underline"
+                      className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap text-xs font-bold text-[#165DFC] hover:underline"
                     >
                       {messages.nav.challenges} →
                     </Link>
@@ -1022,15 +1024,15 @@ export default function StudentProfilePage() {
 
               {/* Speaking Practice History */}
               {(activeTab === 'all' || activeTab === 'speaking') && (
-                <section className="nola-card p-5">
+                <section className="nola-card min-w-0 overflow-hidden p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0B1A33]">
+                    <h2 className="flex min-w-0 items-center gap-2 text-base font-extrabold text-[#0B1A33]">
                       <Mic className="h-5 w-5 shrink-0 text-[#165DFC]" aria-hidden="true" />
-                      <span>{messages.profile.speakingHistory}</span>
+                      <span className="truncate">{messages.profile.speakingHistory}</span>
                     </h2>
                     <Link
                       href="/app/speaking"
-                      className="inline-flex min-h-9 items-center text-xs font-bold text-[#165DFC] hover:underline"
+                      className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap text-xs font-bold text-[#165DFC] hover:underline"
                     >
                       {messages.nav.speaking} →
                     </Link>
@@ -1107,7 +1109,7 @@ export default function StudentProfilePage() {
           {/* OPTIONAL CLASS LEADERBOARD — ONLY shown when Teacher explicitly enables it! */}
           {showLeaderboard &&
             (activeTab === 'all' || activeTab === 'leaderboard') && (
-              <section className="nola-card p-5">
+              <section className="nola-card min-w-0 overflow-hidden p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0B1A33]">
                     <Award className="h-5 w-5 text-[#FF6B1A]" aria-hidden="true" />

@@ -7,11 +7,11 @@ type BackdropVariant = 'landing' | 'studio' | 'teacher' | 'student' | 'archive';
 
 interface VariantConfig {
   primaryPos: string;
-  primaryColor: string;
+  primaryGradient: string;
   secondaryPos: string;
-  secondaryColor: string;
+  secondaryGradient: string;
   accentPos: string;
-  accentColor: string;
+  accentGradient: string;
   halftoneTopClass: string;
   halftoneBottomClass: string;
   waveFlip: boolean;
@@ -20,72 +20,81 @@ interface VariantConfig {
   studioQuiet: boolean;
 }
 
+const BLUE_BLOOM_STRONG =
+  'radial-gradient(circle at center, rgba(22, 93, 252, 0.16) 0%, rgba(22, 93, 252, 0.06) 42%, rgba(22, 93, 252, 0) 72%)';
+const BLUE_BLOOM_SOFT =
+  'radial-gradient(circle at center, rgba(22, 93, 252, 0.11) 0%, rgba(22, 93, 252, 0.035) 45%, rgba(22, 93, 252, 0) 72%)';
+const ORANGE_BLOOM_STRONG =
+  'radial-gradient(circle at center, rgba(255, 107, 26, 0.17) 0%, rgba(255, 107, 26, 0.065) 42%, rgba(255, 107, 26, 0) 72%)';
+const ORANGE_BLOOM_SOFT =
+  'radial-gradient(circle at center, rgba(255, 107, 26, 0.11) 0%, rgba(255, 107, 26, 0.04) 45%, rgba(255, 107, 26, 0) 72%)';
+
 const VARIANT_CONFIG: Record<BackdropVariant, VariantConfig> = {
   landing: {
-    primaryPos: '-top-28 -left-24 h-[540px] w-[540px]',
-    primaryColor: 'bg-[#165DFC]/[0.14]',
-    secondaryPos: 'top-16 -right-28 h-[480px] w-[480px]',
-    secondaryColor: 'bg-[#FF6B1A]/[0.15]',
-    accentPos: 'bottom-[-130px] left-[28%] h-[440px] w-[580px]',
-    accentColor: 'bg-[#165DFC]/[0.095]',
-    halftoneTopClass: 'top-16 right-[5%] h-56 w-56 opacity-[0.72]',
-    halftoneBottomClass: 'bottom-12 left-[4%] h-48 w-64 opacity-[0.65]',
+    primaryPos: '-top-32 -left-28 h-[640px] w-[640px]',
+    primaryGradient: BLUE_BLOOM_STRONG,
+    secondaryPos: 'top-8 -right-32 h-[600px] w-[600px]',
+    secondaryGradient: ORANGE_BLOOM_STRONG,
+    accentPos: 'bottom-[-160px] left-[24%] h-[540px] w-[680px]',
+    accentGradient: BLUE_BLOOM_SOFT,
+    halftoneTopClass: 'top-16 right-[5%] h-56 w-56 opacity-[0.68]',
+    halftoneBottomClass: 'bottom-12 left-[4%] h-48 w-64 opacity-[0.6]',
     waveFlip: false,
     ringPositionClass: 'top-24 right-[6%]',
     crosshairClass: 'bottom-20 left-[6%]',
     studioQuiet: false,
   },
   studio: {
-    primaryPos: '-top-32 left-[12%] h-[380px] w-[440px]',
-    primaryColor: 'bg-[#165DFC]/[0.085]',
-    secondaryPos: 'bottom-[-120px] -right-20 h-[400px] w-[400px]',
-    secondaryColor: 'bg-[#FF6B1A]/[0.095]',
-    accentPos: 'bottom-10 -left-24 h-[320px] w-[320px]',
-    accentColor: 'bg-[#165DFC]/[0.065]',
-    halftoneTopClass: 'top-20 left-[3%] h-40 w-40 opacity-[0.45]',
-    halftoneBottomClass: 'bottom-14 right-[3%] h-40 w-48 opacity-[0.45]',
+    primaryPos: '-top-36 left-[10%] h-[480px] w-[540px]',
+    primaryGradient: BLUE_BLOOM_SOFT,
+    secondaryPos: 'bottom-[-140px] -right-24 h-[500px] w-[500px]',
+    secondaryGradient: ORANGE_BLOOM_SOFT,
+    accentPos: 'bottom-8 -left-28 h-[420px] w-[420px]',
+    accentGradient: BLUE_BLOOM_SOFT,
+    halftoneTopClass: 'top-20 left-[3%] h-40 w-40 opacity-[0.42]',
+    halftoneBottomClass: 'bottom-14 right-[3%] h-40 w-48 opacity-[0.42]',
     waveFlip: true,
     ringPositionClass: 'bottom-12 right-[4%]',
     crosshairClass: 'top-24 left-[4%]',
     studioQuiet: true,
   },
   teacher: {
-    primaryPos: '-top-24 right-[6%] h-[480px] w-[480px]',
-    primaryColor: 'bg-[#165DFC]/[0.13]',
-    secondaryPos: 'bottom-[-110px] -left-20 h-[460px] w-[460px]',
-    secondaryColor: 'bg-[#FF6B1A]/[0.14]',
-    accentPos: 'top-[42%] left-[48%] h-[360px] w-[440px]',
-    accentColor: 'bg-[#FF6B1A]/[0.075]',
-    halftoneTopClass: 'top-24 left-[4%] h-48 w-56 opacity-[0.68]',
-    halftoneBottomClass: 'bottom-16 right-[5%] h-48 w-48 opacity-[0.62]',
+    primaryPos: '-top-28 right-[4%] h-[580px] w-[580px]',
+    primaryGradient: BLUE_BLOOM_STRONG,
+    secondaryPos: 'bottom-[-130px] -left-24 h-[560px] w-[560px]',
+    secondaryGradient: ORANGE_BLOOM_STRONG,
+    accentPos: 'top-[40%] left-[44%] h-[460px] w-[540px]',
+    accentGradient: ORANGE_BLOOM_SOFT,
+    halftoneTopClass: 'top-24 left-[4%] h-48 w-56 opacity-[0.64]',
+    halftoneBottomClass: 'bottom-16 right-[5%] h-48 w-48 opacity-[0.58]',
     waveFlip: true,
     ringPositionClass: 'top-28 left-[5%]',
     crosshairClass: 'bottom-20 right-[7%]',
     studioQuiet: false,
   },
   student: {
-    primaryPos: '-top-20 -left-16 h-[460px] w-[460px]',
-    primaryColor: 'bg-[#FF6B1A]/[0.15]',
-    secondaryPos: 'bottom-[-100px] -right-16 h-[480px] w-[480px]',
-    secondaryColor: 'bg-[#165DFC]/[0.13]',
-    accentPos: 'top-[32%] right-[14%] h-[320px] w-[320px]',
-    accentColor: 'bg-[#FF6B1A]/[0.085]',
-    halftoneTopClass: 'top-20 right-[5%] h-52 w-48 opacity-[0.7]',
-    halftoneBottomClass: 'bottom-16 left-[5%] h-44 w-56 opacity-[0.65]',
+    primaryPos: '-top-24 -left-20 h-[560px] w-[560px]',
+    primaryGradient: ORANGE_BLOOM_STRONG,
+    secondaryPos: 'bottom-[-120px] -right-20 h-[580px] w-[580px]',
+    secondaryGradient: BLUE_BLOOM_STRONG,
+    accentPos: 'top-[30%] right-[10%] h-[420px] w-[420px]',
+    accentGradient: ORANGE_BLOOM_SOFT,
+    halftoneTopClass: 'top-20 right-[5%] h-52 w-48 opacity-[0.65]',
+    halftoneBottomClass: 'bottom-16 left-[5%] h-44 w-56 opacity-[0.6]',
     waveFlip: false,
     ringPositionClass: 'bottom-20 left-[6%]',
     crosshairClass: 'top-28 right-[8%]',
     studioQuiet: false,
   },
   archive: {
-    primaryPos: '-top-28 left-[24%] h-[440px] w-[540px]',
-    primaryColor: 'bg-[#FF6B1A]/[0.12]',
-    secondaryPos: 'bottom-[-120px] right-[8%] h-[460px] w-[460px]',
-    secondaryColor: 'bg-[#165DFC]/[0.12]',
-    accentPos: 'top-[48%] -left-24 h-[360px] w-[360px]',
-    accentColor: 'bg-[#165DFC]/[0.08]',
-    halftoneTopClass: 'top-20 right-[7%] h-44 w-52 opacity-[0.62]',
-    halftoneBottomClass: 'bottom-14 left-[6%] h-48 w-48 opacity-[0.62]',
+    primaryPos: '-top-32 left-[20%] h-[540px] w-[640px]',
+    primaryGradient: ORANGE_BLOOM_SOFT,
+    secondaryPos: 'bottom-[-140px] right-[6%] h-[560px] w-[560px]',
+    secondaryGradient: BLUE_BLOOM_SOFT,
+    accentPos: 'top-[44%] -left-28 h-[460px] w-[460px]',
+    accentGradient: BLUE_BLOOM_SOFT,
+    halftoneTopClass: 'top-20 right-[7%] h-44 w-52 opacity-[0.58]',
+    halftoneBottomClass: 'bottom-14 left-[6%] h-48 w-48 opacity-[0.58]',
     waveFlip: true,
     ringPositionClass: 'top-24 right-[6%]',
     crosshairClass: 'bottom-20 left-[7%]',
@@ -117,28 +126,25 @@ export function NolaBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="no-print pointer-events-none fixed inset-0 z-[-1] select-none overflow-hidden"
+      className="no-print pointer-events-none fixed inset-0 z-[-1] select-none overflow-hidden [contain:strict]"
     >
-      {/* Layer 1: Soft ambient multi-tone lighting blooms with slow organic drift */}
-      <div
-        className={`absolute transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.primaryPos}`}
-      >
+      {/* Layer 1: Pre-feathered radial-gradient blooms (zero Gaussian blur pass -> locked 60fps) */}
+      <div className={`absolute ${cfg.primaryPos}`}>
         <div
-          className={`nola-bg-anim-drift-a h-full w-full rounded-full blur-[92px] transition-colors duration-1000 ${cfg.primaryColor}`}
+          className="nola-bg-anim-drift-a h-full w-full rounded-full"
+          style={{ background: cfg.primaryGradient }}
         />
       </div>
-      <div
-        className={`absolute transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.secondaryPos}`}
-      >
+      <div className={`absolute ${cfg.secondaryPos}`}>
         <div
-          className={`nola-bg-anim-drift-b h-full w-full rounded-full blur-[92px] transition-colors duration-1000 ${cfg.secondaryColor}`}
+          className="nola-bg-anim-drift-b h-full w-full rounded-full"
+          style={{ background: cfg.secondaryGradient }}
         />
       </div>
-      <div
-        className={`absolute transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.accentPos}`}
-      >
+      <div className={`hidden absolute sm:block ${cfg.accentPos}`}>
         <div
-          className={`nola-bg-anim-drift-a h-full w-full rounded-full blur-[104px] transition-colors duration-1000 ${cfg.accentColor}`}
+          className="nola-bg-anim-drift-a h-full w-full rounded-full"
+          style={{ background: cfg.accentGradient }}
         />
       </div>
 
@@ -146,33 +152,16 @@ export function NolaBackdrop() {
       <div className="nola-bg-grid absolute inset-0" />
 
       {/* Layer 2b: Accent halftone dot matrices at balanced periphery */}
-      <div
-        className={`nola-bg-halftone absolute rounded-full transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.halftoneTopClass}`}
-      >
+      <div className={`nola-bg-halftone absolute rounded-full transition-opacity duration-500 ${cfg.halftoneTopClass}`}>
         <div className="nola-bg-anim-bob h-full w-full" />
       </div>
-      <div
-        className={`nola-bg-halftone-warm absolute rounded-full transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.halftoneBottomClass}`}
-      >
+      <div className={`nola-bg-halftone-warm absolute rounded-full transition-opacity duration-500 ${cfg.halftoneBottomClass}`}>
         <div className="nola-bg-anim-drift-b h-full w-full" />
       </div>
 
-      {/* Layer 2c: Ultrafine craft-paper grain overlay */}
-      <svg className="absolute inset-0 h-full w-full opacity-[0.035] mix-blend-multiply">
-        <filter id="nola-paper-grain">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.82"
-            numOctaves="3"
-            stitchTiles="stitch"
-          />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#nola-paper-grain)" />
-      </svg>
-
-      {/* Layer 3: Flowing organic voice-wave lines framed neatly at outer margins */}
+      {/* Layer 3: Flowing organic voice-wave lines framed neatly at outer margins (GPU transform only) */}
       <div
-        className={`absolute inset-0 transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`absolute inset-0 transition-opacity duration-500 ${
           cfg.waveFlip ? '-scale-x-100' : ''
         } ${cfg.studioQuiet ? 'opacity-50' : 'opacity-90'}`}
         style={{
@@ -201,7 +190,6 @@ export function NolaBackdrop() {
             strokeOpacity="0.16"
             strokeWidth="1.4"
             strokeDasharray="6 8"
-            className="nola-bg-anim-dash"
           />
           <path
             d="M-60 795 C 260 735, 520 845, 860 785 S 1240 715, 1510 785"
@@ -217,14 +205,13 @@ export function NolaBackdrop() {
             strokeOpacity="0.12"
             strokeWidth="1.25"
             strokeDasharray="10 10"
-            className="nola-bg-anim-dash"
           />
         </svg>
       </div>
 
       {/* Layer 4: Sleek editorial geometric accents */}
       <div
-        className={`absolute transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.ringPositionClass} ${
+        className={`absolute transition-opacity duration-500 ${cfg.ringPositionClass} ${
           cfg.studioQuiet ? 'opacity-55' : 'opacity-95'
         }`}
       >
@@ -252,7 +239,7 @@ export function NolaBackdrop() {
       </div>
 
       <div
-        className={`absolute transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${cfg.crosshairClass} ${
+        className={`absolute transition-opacity duration-500 ${cfg.crosshairClass} ${
           cfg.studioQuiet ? 'opacity-50' : 'opacity-90'
         }`}
       >
