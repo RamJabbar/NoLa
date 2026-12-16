@@ -786,10 +786,10 @@ export default function HomePage() {
             {/* Single Entry CTA to Core App */}
             <Link
               href="/app"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#F25C05] px-5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(242,92,5,0.25)] transition-all duration-150 hover:bg-[#E05200] active:scale-[0.98] sm:text-sm"
+              className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#F25C05] px-3 text-[11px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(242,92,5,0.25)] transition-all duration-150 hover:bg-[#E05200] active:scale-[0.98] sm:gap-1.5 sm:px-5 sm:text-sm"
             >
               <span>{copy.openAppCta}</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Link>
 
             <button
@@ -797,7 +797,7 @@ export default function HomePage() {
               onClick={() => setMobileMenuOpen((open) => !open)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? m.common.close : 'Menu'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] lg:hidden"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -841,10 +841,10 @@ export default function HomePage() {
               <Link
                 href="/app"
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#F25C05] px-4 py-2 text-xs font-bold text-white"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F25C05] px-4 py-2 text-xs font-bold text-white"
               >
                 <span>{copy.openAppCta}</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -968,7 +968,7 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl bg-[#F8FAFC] p-3 sm:gap-2.5 sm:p-3.5">
+                  <div className="mt-3.5 grid grid-cols-1 gap-2 rounded-xl bg-[#F8FAFC] p-3 min-[420px]:grid-cols-2 sm:gap-2.5 sm:p-3.5">
                     {(
                       [
                         { id: 'evap', label: 'Evaporation', dot: 'bg-[#165DFC]' },
@@ -981,7 +981,7 @@ export default function HomePage() {
                           key={node.id}
                           type="button"
                           onClick={() => setActiveNode(node.id)}
-                          className={`flex items-center rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-tight transition-all duration-200 sm:px-3 sm:text-xs ${
+                          className={`flex min-w-0 items-center rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-tight transition-all duration-200 sm:px-3 sm:text-xs ${
                             active
                               ? 'border-[#165DFC] bg-blue-50 text-[#165DFC] shadow-xs -translate-y-0.5'
                               : 'border-slate-200 bg-white text-[#0B1A33] hover:-translate-y-0.5 hover:border-slate-300'
@@ -996,7 +996,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setActiveNode('water')}
-                      className={`col-span-2 mx-auto rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 ${
+                      className={`mx-auto rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 min-[420px]:col-span-2 ${
                         activeNode === 'water'
                           ? 'bg-[#0B1A33] ring-4 ring-[#165DFC]/20'
                           : 'bg-[#0B1A33]/90 hover:bg-[#0B1A33]'
@@ -1005,11 +1005,11 @@ export default function HomePage() {
                       Water Cycle
                     </button>
 
-                    <div className="inline-flex min-w-0 items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-[10px] font-bold leading-tight text-[#165DFC] transition-all duration-200 sm:gap-1.5 sm:px-2.5 sm:text-[11px]">
+                    <div className="inline-flex min-w-0 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold leading-tight text-[#165DFC] transition-all duration-200">
                       <span className="shrink-0 rounded bg-[#165DFC] px-1 py-0.5 text-[9px] text-white">
                         DE
                       </span>
-                      <span className="min-w-0 break-all sm:break-words">{HERO_NODES[activeNode].de}</span>
+                      <span className="min-w-0 break-words">{HERO_NODES[activeNode].de}</span>
                     </div>
 
                     <button
@@ -1218,10 +1218,10 @@ export default function HomePage() {
                 {copy.s02Desc}
               </p>
 
-              <div className="mt-8 rounded-2xl bg-white p-4 text-[#0B1A33] shadow-2xl sm:p-6">
+              <div className="mt-8 min-w-0 overflow-hidden rounded-2xl bg-white p-4 text-[#0B1A33] shadow-2xl sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <NolaLogo />
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
                     <span>{copy.s02Class}</span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -1230,11 +1230,11 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-                  <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5">
+                <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[1.5fr_1fr]">
+                  <div className="min-w-0 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 sm:p-5">
                     {/* Interactive Board Mode Tabs */}
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5">
+                      <div className="flex max-w-full flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1 sm:inline-flex sm:flex-nowrap sm:rounded-full sm:p-0.5">
                         {(
                           [
                             { id: 'vocab', label: copy.s02Tabs.vocab },

@@ -669,7 +669,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`}
                       aria-hidden="true"
                     />
-                    <span className="truncate">{label}</span>
+                    <span className="leading-tight">{label}</span>
                   </Link>
                 );
               })}
