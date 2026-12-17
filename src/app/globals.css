@@ -740,6 +740,19 @@
   transform: translate3d(-50%, 0, 0) scale(1);
 }
 
+.nola-tip.nola-tip-right {
+  bottom: auto;
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translate3d(-4px, -50%, 0) scale(0.96);
+}
+
+.nola-tip-wrap:hover > .nola-tip.nola-tip-right,
+.nola-tip-wrap:focus-within > .nola-tip.nola-tip-right {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0) scale(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   *,

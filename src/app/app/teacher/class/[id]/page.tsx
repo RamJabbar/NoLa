@@ -37,6 +37,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
   SplitSquareHorizontal,
   Square,
   Table2,
@@ -466,6 +467,7 @@ export default function TeacherClassStudioPage() {
   const [agentCursor, setAgentCursor] = useState<AgentCursorState | null>(null);
   const [animatingElements, setAnimatingElements] = useState<BoardElement[] | null>(null);
   const [canvasFocusTrigger, setCanvasFocusTrigger] = useState<number>(0);
+  const [aiBarOpen, setAiBarOpen] = useState<boolean>(false);
   const agentAnimTokenRef = useRef<number>(0);
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -817,7 +819,7 @@ export default function TeacherClassStudioPage() {
               phase: 'clicking',
               clickSeq: ++clickSeq,
             });
-            await sleep(280);
+            await sleep(550);
             if (agentAnimTokenRef.current !== token) return;
 
             const allShapes = el.content.shapes as Array<{
@@ -841,9 +843,9 @@ export default function TeacherClassStudioPage() {
               phase: 'clicking',
               clickSeq: ++clickSeq,
             });
-            await sleep(240);
+            await sleep(480);
 
-            const stepDelay = Math.max(65, Math.min(140, Math.round(1800 / Math.max(1, allShapes.length))));
+            const stepDelay = Math.max(220, Math.min(380, Math.round(4200 / Math.max(1, allShapes.length))));
             const drawnShapes: unknown[] = [];
 
             for (const shape of allShapes) {
@@ -882,11 +884,11 @@ export default function TeacherClassStudioPage() {
               phase: 'placing',
               clickSeq: ++clickSeq,
             });
-            await sleep(260);
+            await sleep(520);
             if (agentAnimTokenRef.current !== token) return;
             working.push(el);
             setAnimatingElements([...working]);
-            await sleep(160);
+            await sleep(360);
           }
         }
 
@@ -904,7 +906,7 @@ export default function TeacherClassStudioPage() {
           phase: 'done',
         });
         showToast('success', `${created.length} elemen berhasil dibuat oleh NoLa AI.`);
-        await sleep(1000);
+        await sleep(1400);
         if (agentAnimTokenRef.current === token) {
           setAgentCursor(null);
         }
@@ -1674,7 +1676,7 @@ export default function TeacherClassStudioPage() {
                 {presentCount}
               </span>
             </button>
-            <span className="nola-tip" role="tooltip">
+            <span className="nola-tip nola-tip-right" role="tooltip">
               Presensi &amp; Spin Wheel
             </span>
           </span>
@@ -1703,7 +1705,7 @@ export default function TeacherClassStudioPage() {
                 <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
               )}
             </button>
-            <span className="nola-tip" role="tooltip">
+            <span className="nola-tip nola-tip-right" role="tooltip">
               Kuis Live
             </span>
           </span>
@@ -1734,7 +1736,7 @@ export default function TeacherClassStudioPage() {
                 </span>
               )}
             </button>
-            <span className="nola-tip" role="tooltip">
+            <span className="nola-tip nola-tip-right" role="tooltip">
               Akses Edit Siswa
             </span>
           </span>
@@ -1760,7 +1762,7 @@ export default function TeacherClassStudioPage() {
             >
               <Trophy className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="nola-tip" role="tooltip">
+            <span className="nola-tip nola-tip-right" role="tooltip">
               Tantangan Kelas
             </span>
           </span>
@@ -1784,7 +1786,7 @@ export default function TeacherClassStudioPage() {
             >
               <MousePointer2 className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="nola-tip" role="tooltip">
+            <span className="nola-tip nola-tip-right" role="tooltip">
               Pilih / Pindah
             </span>
           </span>
@@ -1805,7 +1807,7 @@ export default function TeacherClassStudioPage() {
             >
               <Hand className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="nola-tip" role="tooltip">
+            <span className="nola-tip nola-tip-right" role="tooltip">
               Geser Kanvas
             </span>
           </span>
@@ -1828,7 +1830,7 @@ export default function TeacherClassStudioPage() {
               >
                 <Pencil className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="nola-tip" role="tooltip">
+              <span className="nola-tip nola-tip-right" role="tooltip">
                 Pena (Warna &amp; Ukuran)
               </span>
             </span>
@@ -1905,7 +1907,7 @@ export default function TeacherClassStudioPage() {
               >
                 <Square className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="nola-tip" role="tooltip">
+              <span className="nola-tip nola-tip-right" role="tooltip">
                 Bentuk (Kotak, Lingkaran, Panah)
               </span>
             </span>
@@ -1959,7 +1961,7 @@ export default function TeacherClassStudioPage() {
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="nola-tip" role="tooltip">
+              <span className="nola-tip nola-tip-right" role="tooltip">
                 Tambah Kartu Bahasa
               </span>
             </span>
@@ -2010,7 +2012,7 @@ export default function TeacherClassStudioPage() {
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="nola-tip" role="tooltip">
+              <span className="nola-tip nola-tip-right" role="tooltip">
                 Hapus Elemen Terpilih
               </span>
             </span>
@@ -2024,7 +2026,7 @@ export default function TeacherClassStudioPage() {
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="nola-tip" role="tooltip">
+              <span className="nola-tip nola-tip-right" role="tooltip">
                 Bersihkan Papan
               </span>
             </span>
@@ -2072,19 +2074,32 @@ export default function TeacherClassStudioPage() {
           </div>
         )}
 
-        {/* Bottom-Center Floating AI ADK Bar (auto-active!) */}
-        <div className="no-print absolute bottom-20 left-3 right-3 z-20 md:bottom-3 md:left-1/2 md:right-auto md:w-[min(620px,calc(100vw-20rem))] md:-translate-x-1/2">
-          <VoiceCommandBar
-            language={boardLang}
-            existingElements={elements}
-            disabled={generatingVoiceQuiz}
-            floating={true}
-            onElementsCreated={handleVoiceElementsCreated}
-            onQuizRequested={(count) => void handleVoiceQuizRequested(count)}
-            onFallbackTemplate={handleVoiceFallbackTemplate}
-            onAgentBusyChange={handleAgentBusyChange}
-          />
-        </div>
+        {/* Bottom-Center Collapsible AI ADK Toggle Pill / Compact Floating Bar */}
+        {!aiBarOpen ? (
+          <button
+            type="button"
+            onClick={() => setAiBarOpen(true)}
+            aria-label="Buka Asisten AI Papan Tulis"
+            className="no-print fixed bottom-20 left-1/2 z-30 inline-flex h-10 -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#0B1A33] bg-[#0B1A33] px-4 text-xs font-extrabold text-white shadow-[0_4px_0_#FF6B1A,0_10px_24px_rgba(11,26,51,0.22)] transition hover:-translate-y-0.5 hover:bg-[#162D54] active:translate-y-0 md:bottom-3.5"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
+            <span>AI Asisten</span>
+          </button>
+        ) : (
+          <div className="no-print absolute bottom-20 left-3 right-3 z-20 md:bottom-3 md:left-1/2 md:right-auto md:w-[min(520px,calc(100vw-20rem))] md:-translate-x-1/2">
+            <VoiceCommandBar
+              language={boardLang}
+              existingElements={elements}
+              disabled={generatingVoiceQuiz}
+              floating={true}
+              onClose={() => setAiBarOpen(false)}
+              onElementsCreated={handleVoiceElementsCreated}
+              onQuizRequested={(count) => void handleVoiceQuizRequested(count)}
+              onFallbackTemplate={handleVoiceFallbackTemplate}
+              onAgentBusyChange={handleAgentBusyChange}
+            />
+          </div>
+        )}
 
         {/* Collapsible Left Slide-Over Panel (Presensi / Kuis / Akses Edit) */}
         {drawerOpen && (

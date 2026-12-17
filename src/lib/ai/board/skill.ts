@@ -28,10 +28,15 @@ Follow the teacher's request in ID, EN, or DE.
   - Accent Orange: #FF6B1A (soft fill #FFF3EB)
   - Positive Green: #166534 (soft fill #ECFDF3)
   - Danger Red: #B91C1C (soft fill #FEF2F2)
-- **640x360 SVG Geometry Rules:**
-  - Compose in paint order (background shapes first, strokes/lines second, labels last).
-  - Reserve >= 24px margins from all edges (x in [24..616], y in [24..336]).
-  - Separate labels by >= 18px; avoid crossing lines over text or clipping.
+- **640x360 SVG Geometry & Anti-Collision Rules (STRICT):**
+  - Compose in paint order: filled boxes/circles first, connecting lines/curves second, text labels last.
+  - Reserve >= 28px margins from all edges (x in [28..612], y in [28..332]).
+  - Font is 14px (~8px per character). Keep every label concise (<= 24 chars).
+  - For labeled boxes: set width >= label.length * 9 + 32 and height >= 42. Place the label at exact center: centerX = rectX + rectW/2, baselineY = rectY + rectH/2 + 5.
+  - Leave >= 32px horizontal gap and >= 28px vertical gap between sibling boxes/circles.
+  - Connectors (line/curve) MUST start and end at box/circle outer edges—NEVER draw a line across the inside of a box or through any text label.
+  - Place connector labels >= 14px above or below the line (never directly on the stroke).
+  - Separate all labels by >= 22px vertically.
   - Primitives: rect [x,y,w,h], circle [cx,cy,r], line [x1,y1,x2,y2], polyline/polygon flat xy pairs, curve [x,y,c1x,c1y,c2x,c2y,endX,endY], label [centerX,baselineY] plus label string.
   - No HTML/SVG markup, no scripts, no event attributes.
 - **Language Accuracy:** Preserve German articles (der/die/das), capitalization, and umlauts (ä, ö, ü, ß).

@@ -93,6 +93,7 @@ export interface VoiceCommandBarProps {
   existingElements: BoardElement[];
   disabled?: boolean;
   floating?: boolean;
+  onClose?: () => void;
   onElementsCreated: (els: BoardElement[]) => void;
   onQuizRequested: (count: number) => void;
   onFallbackTemplate?: (transcript: string, fallbackEl?: BoardElement) => void;
@@ -113,6 +114,7 @@ export function VoiceCommandBar({
   existingElements,
   disabled = false,
   floating = false,
+  onClose,
   onElementsCreated,
   onQuizRequested,
   onFallbackTemplate,
@@ -528,38 +530,51 @@ export function VoiceCommandBar({
             </span>
           </button>
         </div>
-        {mode === 'adk' && (
-          <div
-            role="group"
-            aria-label="Mode izin AI Agent"
-            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[11px] font-bold"
-          >
+        <div className="flex items-center gap-1.5">
+          {mode === 'adk' && (
+            <div
+              role="group"
+              aria-label="Mode izin AI Agent"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[11px] font-bold"
+            >
+              <button
+                type="button"
+                onClick={() => setPermissionMode('auto')}
+                title="Agent langsung menggambar & membuat materi tanpa perlu konfirmasi"
+                className={`rounded-full px-2.5 py-0.5 transition ${
+                  permissionMode === 'auto'
+                    ? 'bg-[#FF6B1A] text-white shadow-2xs'
+                    : 'text-[#4A5568] hover:text-[#0B1A33]'
+                }`}
+              >
+                {lang === 'de' ? 'Auto' : lang === 'en' ? 'Auto' : 'Auto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermissionMode('confirm')}
+                title="Agent meminta konfirmasi pratinjau sebelum diterapkan ke papan"
+                className={`rounded-full px-2.5 py-0.5 transition ${
+                  permissionMode === 'confirm'
+                    ? 'bg-[#0B1A33] text-white shadow-2xs'
+                    : 'text-[#4A5568] hover:text-[#0B1A33]'
+                }`}
+              >
+                {lang === 'de' ? 'Freigabe' : lang === 'en' ? 'Ask' : 'Izin'}
+              </button>
+            </div>
+          )}
+          {onClose && (
             <button
               type="button"
-              onClick={() => setPermissionMode('auto')}
-              title="Agent langsung menggambar & membuat materi tanpa perlu konfirmasi"
-              className={`rounded-full px-2.5 py-0.5 transition ${
-                permissionMode === 'auto'
-                  ? 'bg-[#FF6B1A] text-white shadow-2xs'
-                  : 'text-[#4A5568] hover:text-[#0B1A33]'
-              }`}
+              onClick={onClose}
+              aria-label="Sembunyikan panel AI"
+              title="Sembunyikan"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
             >
-              {lang === 'de' ? 'Auto (Direkt)' : lang === 'en' ? 'Auto (Direct)' : 'Auto (Langsung)'}
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => setPermissionMode('confirm')}
-              title="Agent meminta konfirmasi pratinjau sebelum diterapkan ke papan"
-              className={`rounded-full px-2.5 py-0.5 transition ${
-                permissionMode === 'confirm'
-                  ? 'bg-[#0B1A33] text-white shadow-2xs'
-                  : 'text-[#4A5568] hover:text-[#0B1A33]'
-              }`}
-            >
-              {lang === 'de' ? 'Mit Freigabe' : lang === 'en' ? 'Ask First' : 'Minta Izin'}
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <form
@@ -788,7 +803,7 @@ export function VoiceCommandBar({
         </p>
       )}
 
-      {!speechSupported && !errorMsg && (
+      {!floating && !speechSupported && !errorMsg && (
         <p className="mt-2 text-xs text-[var(--nola-ink-muted)]">
           {messages.whiteboard.voiceUnsupported}
         </p>

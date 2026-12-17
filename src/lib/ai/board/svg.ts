@@ -28,10 +28,10 @@ function render(shape: z.infer<typeof drawing>) {
   switch (kind) {
     case 'rect':
       if (p.length !== 4 || !a || !b || x+a > 640 || y+b > 360) invalid();
-      return `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="6" ${style}/>`;
+      return `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="10" ${style}/>`;
     case 'label':
-      if (p.length !== 2 || !label || y < 16 || y > 355) return invalid();
-      return `<text x="${x}" y="${y}" fill="${ink}" text-anchor="middle">${xml(label)}</text>`;
+      if (p.length !== 2 || !label || y < 14 || y > 355) return invalid();
+      return `<text x="${x}" y="${y}" fill="${ink}" stroke="#ffffff" stroke-width="4" paint-order="stroke" font-weight="600" text-anchor="middle">${xml(label)}</text>`;
     case 'curve':
       if (p.length !== 8) invalid();
       return `<path d="M${x} ${y} C${p.slice(2).join(' ')}" ${style}/>`;
@@ -44,6 +44,13 @@ function render(shape: z.infer<typeof drawing>) {
   }
 }
 
+function shapeLayer(kind: z.infer<typeof drawing>['kind']): number {
+  if (kind === 'rect' || kind === 'polygon' || kind === 'circle') return 0;
+  if (kind === 'line' || kind === 'curve' || kind === 'polyline') return 1;
+  return 2; // labels always on top
+}
+
 export function renderSvg(title: string, shapes: z.infer<typeof drawing>[]) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" font-family="sans-serif" font-size="18" stroke-width="2" stroke-linejoin="round"><title>${xml(title)}</title><rect width="640" height="360" fill="#ffffff"/>${shapes.map(render).join('')}</svg>`;
+  const ordered = [...shapes].sort((a, b) => shapeLayer(a.kind) - shapeLayer(b.kind));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" font-family="system-ui, -apple-system, sans-serif" font-size="14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>${xml(title)}</title><rect width="640" height="360" fill="#ffffff"/>${ordered.map(render).join('')}</svg>`;
 }

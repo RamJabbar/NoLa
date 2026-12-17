@@ -220,13 +220,21 @@ function renderElementBody(el: BoardElement) {
     case 'sketch': {
       const kind = String(c.kind ?? 'pen');
       if (kind === 'adk_svg' && Array.isArray(c.shapes)) {
-        const shapes = c.shapes as Array<{
+        const shapes = [...(c.shapes as Array<{
           kind?: string;
           points?: number[];
           ink?: string;
           fill?: string;
           label?: string;
-        }>;
+        }>)].sort((a, b) => {
+          const rank = (k?: string) =>
+            k === 'rect' || k === 'polygon' || k === 'circle'
+              ? 0
+              : k === 'line' || k === 'curve' || k === 'polyline'
+                ? 1
+                : 2;
+          return rank(a.kind) - rank(b.kind);
+        });
         const alt = String(c.alt ?? el.title ?? 'Ilustrasi papan tulis');
         return (
           <div className="space-y-1.5">
@@ -234,10 +242,11 @@ function renderElementBody(el: BoardElement) {
               viewBox="0 0 640 360"
               role="img"
               aria-label={alt}
-              className="h-auto w-full rounded-lg border border-[#E7DFD3] bg-white"
-              fontFamily="sans-serif"
-              fontSize="18"
+              className="h-auto w-full rounded-xl border border-[#E7DFD3] bg-white"
+              fontFamily="system-ui, -apple-system, sans-serif"
+              fontSize="14"
               strokeWidth="2"
+              strokeLinecap="round"
               strokeLinejoin="round"
             >
               <rect width="640" height="360" fill="#ffffff" />
@@ -256,7 +265,7 @@ function renderElementBody(el: BoardElement) {
                       y={p[1]}
                       width={p[2]}
                       height={p[3]}
-                      rx={6}
+                      rx={10}
                       stroke={ink}
                       fill={fill}
                     />
@@ -267,7 +276,17 @@ function renderElementBody(el: BoardElement) {
                 }
                 if (shape.kind === 'label' && p.length >= 2 && shape.label) {
                   return (
-                    <text key={idx} x={p[0]} y={p[1]} fill={ink} textAnchor="middle">
+                    <text
+                      key={idx}
+                      x={p[0]}
+                      y={p[1]}
+                      fill={ink}
+                      stroke="#ffffff"
+                      strokeWidth="4"
+                      paintOrder="stroke"
+                      fontWeight="600"
+                      textAnchor="middle"
+                    >
                       {shape.label}
                     </text>
                   );
@@ -2009,7 +2028,7 @@ export function WhiteboardCanvas({
               aria-live="polite"
               style={{
                 transform: `translate3d(${agentCursor.x}px, ${agentCursor.y}px, 0)`,
-                transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               className="pointer-events-none absolute left-0 top-0 z-50 will-change-transform"
             >
