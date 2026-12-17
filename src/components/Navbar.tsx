@@ -63,6 +63,10 @@ const FONT_SCALE_OPTIONS: Array<{ value: FontScale; label: string; aria: string 
   { value: 'xlarge', label: 'A++', aria: '125%' },
 ];
 
+// Preserve hydrated auth across fullscreen workspace unmounts (e.g., /app/class/* -> /app)
+// so returning to normal pages never flickers back to the Guest navbar.
+let cachedNavbarAuth: AuthMeResponse | null = null;
+
 export function Navbar() {
   const pathname = usePathname();
   const isLearningSession =
@@ -93,11 +97,15 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   const [appearanceMenuOpen, setAppearanceMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [auth, setAuth] = useState<AuthMeResponse>({
-    teacher: null,
-    student: null,
-    admin: null,
-  });
+  const [auth, setAuth] = useState<AuthMeResponse>(
+    () =>
+      cachedNavbarAuth ?? {
+        teacher: null,
+        student: null,
+        admin: null,
+      }
+  );
+  const [authLoaded, setAuthLoaded] = useState<boolean>(() => cachedNavbarAuth !== null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const headerRef = useRef<HTMLElement>(null);
@@ -123,13 +131,17 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       });
       if (!res.ok) return;
       const data = (await res.json()) as AuthMeResponse;
-      setAuth({
+      const nextAuth: AuthMeResponse = {
         teacher: data.teacher ?? null,
         student: data.student ?? null,
         admin: data.admin ?? null,
-      });
+      };
+      cachedNavbarAuth = nextAuth;
+      setAuth(nextAuth);
+      setAuthLoaded(true);
     } catch {
       // Offline or unreachable server — preserve existing UI state quietly
+      setAuthLoaded(true);
     }
   }, []);
 
@@ -240,7 +252,10 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       } catch {
         // Ignore storage restrictions
       }
-      setAuth({ teacher: null, student: null, admin: null });
+      const cleared: AuthMeResponse = { teacher: null, student: null, admin: null };
+      cachedNavbarAuth = cleared;
+      setAuth(cleared);
+      setAuthLoaded(true);
       notifyAuthChanged();
       if (
         pathname?.startsWith('/app/teacher') ||
@@ -317,23 +332,16 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
         ]
       : auth.student
         ? [
-            auth.student.classCode
-              ? {
-                  href: `/app/class/${encodeURIComponent(auth.student.classCode)}`,
-                  label:
-                    lang === 'de'
-                      ? 'Meine Klasse'
-                      : lang === 'en'
-                        ? 'My Class'
-                        : 'Kelasku',
-                  icon: GraduationCap,
-                  badge: auth.student.classCode,
-                }
-              : {
-                  href: '/app/join',
-                  label: messages.nav.joinClass,
-                  icon: QrCode,
-                },
+            {
+              href: '/app/student/classes',
+              label:
+                lang === 'de'
+                  ? 'Meine Klassen'
+                  : lang === 'en'
+                    ? 'My Classes'
+                    : 'Kelasku',
+              icon: GraduationCap,
+            },
             {
               href: '/app/student/challenges',
               label: messages.nav.challenges,
@@ -383,6 +391,12 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       return (
         pathname === '/app/teacher' ||
         Boolean(pathname?.startsWith('/app/teacher/class/'))
+      );
+    }
+    if (href === '/app/student/classes') {
+      return (
+        pathname === '/app/student/classes' ||
+        Boolean(pathname?.startsWith('/app/class/'))
       );
     }
     if (href === '/app') return pathname === '/app';
@@ -462,15 +476,13 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
     : auth.student
       ? [
           {
-            href: auth.student.classCode
-              ? `/app/class/${encodeURIComponent(auth.student.classCode)}`
-              : '/app/join',
+            href: '/app/student/classes',
             label:
-              lang === 'de' ? 'Klasse' : lang === 'en' ? 'Class' : 'Kelasku',
-            icon: auth.student.classCode ? GraduationCap : QrCode,
-            active: auth.student.classCode
-              ? Boolean(pathname?.startsWith('/app/class/'))
-              : Boolean(pathname?.startsWith('/app/join')),
+              lang === 'de' ? 'Klassen' : lang === 'en' ? 'Classes' : 'Kelasku',
+            icon: GraduationCap,
+            active:
+              pathname === '/app/student/classes' ||
+              Boolean(pathname?.startsWith('/app/class/')),
           },
           {
             href: '/app/student/challenges',
@@ -919,7 +931,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                       )}
                     </Link>
                     <Link
-                      href="/app/join"
+                      href="/app/student/classes"
                       role="menuitem"
                       onClick={() => setAccountMenuOpen(false)}
                       className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#0B1A33] transition-colors hover:bg-[#FBF6EE]"
@@ -944,6 +956,11 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   </div>
                 )}
               </div>
+            ) : !authLoaded ? (
+              <div
+                className="hidden h-9 w-36 animate-pulse rounded-full bg-[#F7F1E6] sm:block"
+                aria-hidden="true"
+              />
             ) : (
               <div className="hidden items-center gap-1.5 md:flex">
                 <Link

@@ -95,6 +95,7 @@ function JoinClassForm() {
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         requiresPin?: boolean;
+        classId?: string;
         classCode?: string;
       };
 
@@ -107,8 +108,11 @@ function JoinClassForm() {
       }
 
       notifyAuthChanged();
-      const targetCode = data.classCode || cleanCode;
-      router.push(`/app/class/${encodeURIComponent(targetCode)}`);
+      if (data.classId) {
+        router.push(`/app/class/${encodeURIComponent(data.classId)}`);
+      } else {
+        router.push('/app/student/classes');
+      }
     } catch {
       setError(messages.common.error);
     } finally {
@@ -156,12 +160,12 @@ function JoinClassForm() {
               </p>
             )}
           </div>
-          {activeStudent.classCode && (
+          {activeStudent.classId && (
             <Link
-              href={`/app/class/${encodeURIComponent(activeStudent.classCode)}`}
+              href={`/app/class/${encodeURIComponent(activeStudent.classId)}`}
               className="nola-btn-primary !min-h-8 !px-3 !text-xs"
             >
-              <span>{activeStudent.classCode}</span>
+              <span>{activeStudent.classCode || activeStudent.kelas}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           )}
@@ -324,29 +328,63 @@ function JoinClassForm() {
         </button>
       </form>
 
-      {/* Account Auth Cross-links */}
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-center">
-        <Link
-          href="/app/login?role=student&tab=register"
-          className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
-        >
-          <User className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
-          <span>
-            {lang === 'de'
-              ? 'Schüler-Konto registrieren'
-              : lang === 'en'
-                ? 'Register / Login Student (NIS)'
-                : 'Daftar / Login Siswa (NIS)'}
-          </span>
-        </Link>
-        <Link
-          href="/app/login?role=teacher"
-          className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
-        >
-          <GraduationCap className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
-          <span>{messages.landing.startAsTeacher}</span>
-        </Link>
-      </div>
+      {/* Account Auth Cross-links (only for guests, or back-to-classes for signed-in users) */}
+      {!activeStudent && !activeTeacher ? (
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-center">
+          <Link
+            href="/app/login?role=student&tab=register"
+            className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
+          >
+            <User className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
+            <span>
+              {lang === 'de'
+                ? 'Schüler-Konto registrieren'
+                : lang === 'en'
+                  ? 'Register / Login Student (NIS)'
+                  : 'Daftar / Login Siswa (NIS)'}
+            </span>
+          </Link>
+          <Link
+            href="/app/login?role=teacher"
+            className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
+          >
+            <GraduationCap className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+            <span>{messages.landing.startAsTeacher}</span>
+          </Link>
+        </div>
+      ) : activeStudent ? (
+        <div className="mt-6 flex justify-center">
+          <Link
+            href="/app/student/classes"
+            className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
+          >
+            <GraduationCap className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
+            <span>
+              {lang === 'de'
+                ? 'Alle meine Klassen ansehen'
+                : lang === 'en'
+                  ? 'View All My Classes'
+                  : 'Lihat Semua Kelasku'}
+            </span>
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-6 flex justify-center">
+          <Link
+            href="/app/teacher"
+            className="nola-btn-secondary !min-h-10 !px-4 !text-sm"
+          >
+            <GraduationCap className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+            <span>
+              {lang === 'de'
+                ? 'Zurück zu meinen Klassen'
+                : lang === 'en'
+                  ? 'Back to My Classes'
+                  : 'Kembali ke Kelas Saya'}
+            </span>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

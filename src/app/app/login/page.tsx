@@ -249,7 +249,7 @@ function UnifiedAuthContent() {
           token?: string;
           isGuru?: boolean;
           teacher?: { preferredLanguage?: 'id' | 'en' | 'de' };
-          student?: { classCode?: string };
+          student?: { classId?: string; classCode?: string };
         };
 
         if (!res.ok) {
@@ -265,10 +265,10 @@ function UnifiedAuthContent() {
 
         if (isGuru) {
           router.push('/app/teacher');
-        } else if (data.student?.classCode) {
-          router.push(`/app/class/${encodeURIComponent(data.student.classCode)}`);
+        } else if (data.student?.classId) {
+          router.push(`/app/class/${encodeURIComponent(data.student.classId)}`);
         } else {
-          router.push('/app/join');
+          router.push('/app/student/classes');
         }
         return;
       }
@@ -417,7 +417,7 @@ function UnifiedAuthContent() {
       }
       persistJwt(data.token);
       notifyAuthChanged();
-      router.push(data.redirectTo ?? '/app/class/NOLA26');
+      router.push(data.redirectTo ?? '/app/student/classes');
     } catch {
       setError(messages.common.error);
     } finally {

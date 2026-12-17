@@ -6,24 +6,30 @@ import { useParams } from 'next/navigation';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowUpRight,
   BookOpen,
   BookmarkPlus,
   Check,
   CheckCircle2,
   ChevronDown,
+  Circle,
   ClipboardList,
   Columns2,
   Copy,
   Download,
   FileDown,
   FileText,
+  Hand,
   KeyRound,
   List,
   Loader2,
+  Minus,
   MoreHorizontal,
+  MousePointer2,
   Network,
   PanelRightClose,
   PanelRightOpen,
+  Pencil,
   Plus,
   QrCode,
   Redo2,
@@ -31,8 +37,10 @@ import {
   ShieldCheck,
   ShieldOff,
   SplitSquareHorizontal,
+  Square,
   Table2,
   Trash2,
+  Trophy,
   Undo2,
   Users,
   Wifi,
@@ -48,7 +56,10 @@ import { ClassQrModal } from '@/components/class/ClassQrModal';
 import { LiveQuizPanel } from '@/components/class/LiveQuizPanel';
 import { SaveMaterialModal } from '@/components/class/SaveMaterialModal';
 import { VoiceCommandBar } from '@/components/class/VoiceCommandBar';
-import { WhiteboardCanvas } from '@/components/whiteboard/WhiteboardCanvas';
+import {
+  WhiteboardCanvas,
+  type CanvasTool,
+} from '@/components/whiteboard/WhiteboardCanvas';
 import { useLiveSession } from '@/hooks/useLiveSession';
 import {
   buildLanguageCompareTemplate,
@@ -178,6 +189,9 @@ function extractReadableTextFromElement(el: BoardElement): string {
       const right = String(c.rightSentence ?? '').trim();
       return [left, right].filter(Boolean).join(' / ');
     }
+    case 'sketch': {
+      return String(c.alt ?? el.title ?? '').trim();
+    }
   }
 }
 
@@ -230,7 +244,7 @@ function findFreeBoardPosition(
 }
 
 function buildManualElement(
-  type: Exclude<BoardElementType, 'translation' | 'groups'>,
+  type: Exclude<BoardElementType, 'translation' | 'groups' | 'sketch'>,
   existing: BoardElement[],
   lang: LanguageCode
 ): BoardElement {
@@ -428,8 +442,12 @@ export default function TeacherClassStudioPage() {
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [translatingId, setTranslatingId] = useState<string | null>(null);
 
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('attendance');
+  const [activeTool, setActiveTool] = useState<CanvasTool>('select');
+  const [strokeColor, setStrokeColor] = useState<string>('#0B1A33');
+  const [strokeWidth, setStrokeWidth] = useState<number>(4);
+  const [leftPopover, setLeftPopover] = useState<'none' | 'pen' | 'shapes' | 'cards'>('none');
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -698,7 +716,7 @@ export default function TeacherClassStudioPage() {
     }
   };
 
-  const handleManualAdd = (type: Exclude<BoardElementType, 'translation' | 'groups'>) => {
+  const handleManualAdd = (type: Exclude<BoardElementType, 'translation' | 'groups' | 'sketch'>) => {
     const newEl = buildManualElement(type, elementsRef.current, boardLang);
     appendElements([newEl]);
     setSelectedElementId(newEl.id);
@@ -1186,178 +1204,107 @@ export default function TeacherClassStudioPage() {
   })();
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-4 overflow-x-clip px-3 pb-24 sm:px-6 md:pb-5">
-      {/* Studio Top Bar — Minimal Native Top Bar on Mobile (< md), Unchanged 3-Tier Studio Header on Desktop (>= md) */}
-      <header className="no-print sticky top-0 z-30 -mx-3 border-b border-[#EBE3D9] bg-[#FDF8F2]/95 px-3 py-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-md sm:-mx-6 sm:px-6 md:static md:py-3">
-        {/* Mobile Compact Header (< 768px) — Back + Truncated Title + Save CTA + More Sheet Trigger */}
-        <div className="flex items-center justify-between gap-2 md:hidden">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Link
-              href="/app/teacher"
-              aria-label="Kembali ke Hub Guru"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#EBE3D9] bg-white text-[#0F172A] shadow-2xs transition-transform duration-150 active:scale-[0.97]"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <div className="min-w-0">
-              <h1 className="max-w-[175px] truncate font-sans text-[15px] font-extrabold leading-tight tracking-tight text-[#0F172A]">
-                {classRoom.name}
-              </h1>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] leading-none">
-                {connectionStatus === 'connected' ? (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F766E]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
-                    <span>{messages.sync.connected}</span>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={reconnectNow}
-                    className="inline-flex items-center gap-1 font-semibold text-[#B45309]"
-                  >
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    <span className="truncate">{messages.sync.reconnecting}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+    <div className="relative h-dvh w-full overflow-hidden bg-[#FBF6EE]">
+      {/* Floating Top-Left Mini Pill: Back + Class Name + Live Dot + Three-Dot (⋯) Menu */}
+      <div className="no-print fixed left-3 top-3 z-40 flex items-center gap-1.5 rounded-full border border-[#EBE3D9] bg-white/95 px-2 py-1 shadow-[0_8px_24px_rgba(11,26,51,0.1)] backdrop-blur-md">
+        <Link
+          href="/app/teacher"
+          aria-label="Kembali ke Hub Guru"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#0F172A] transition hover:bg-[#F7F1E6] hover:text-[#F25C05]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        </Link>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSaveMaterialOpen(true)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#F25C05] px-3.5 text-xs font-bold text-white shadow-[0_2px_6px_rgba(242,92,5,0.28)] transition-transform duration-150 active:scale-[0.97]"
-            >
-              <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
-              <span>Simpan</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMoreSheetOpen(true)}
-              aria-label="Menu utilitas kelas"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#EBE3D9] bg-white text-[#0F172A] shadow-2xs transition-transform duration-150 active:scale-[0.97]"
-            >
-              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
-            </button>
+        <div className="min-w-0 max-w-[140px] pr-1 sm:max-w-[220px]">
+          <p className="truncate text-xs font-extrabold leading-tight text-[#0F172A] sm:text-[13px]">
+            {classRoom.name}
+          </p>
+          <div className="flex items-center gap-1.5 text-[10.5px] leading-none">
+            {connectionStatus === 'connected' ? (
+              <span className="inline-flex items-center gap-1 font-semibold text-[#0F766E]">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
+                <span>Live</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={reconnectNow}
+                className="inline-flex items-center gap-1 font-semibold text-[#B45309]"
+              >
+                <Loader2 className="h-2.5 w-2.5 animate-spin" aria-hidden="true" />
+                <span className="truncate">
+                  {connectionStatus === 'offline' ? 'Offline' : 'Sync...'}
+                </span>
+              </button>
+            )}
+            <span className="hidden text-[#94A3B8] sm:inline">·</span>
+            <span className="hidden truncate font-mono text-[10px] font-bold text-[#1D4ED8] sm:inline">
+              {classRoom.classCode}
+            </span>
           </div>
         </div>
 
-        {/* Desktop 3-Tier Header (>= 768px) — UNCHANGED */}
-        <div className="hidden min-h-[44px] flex-wrap items-center justify-between gap-4 md:flex">
-          {/* Left Zone: Navigation & Class Identity */}
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="nola-tip-wrap">
-              <Link
-                href="/app/teacher"
-                aria-label="Kembali ke Hub Guru"
-                className="group inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#EBE3D9] bg-white text-[#0F172A] shadow-xs transition-all duration-150 hover:border-[#F25C05]/40 hover:text-[#F25C05]"
-              >
-                <ArrowLeft className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
-              </Link>
-              <span className="nola-tip nola-tip-bottom" role="tooltip">
-                Kembali ke Hub Guru
-              </span>
-            </span>
+        {/* Three-Dot (⋯) Menu: QR, Copy Code, Bahasa, Sesi Baru, Ekspor, Simpan */}
+        <div ref={exportMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setExportMenuOpen((o) => !o)}
+            aria-expanded={exportMenuOpen}
+            aria-label="Menu papan tulis lainnya"
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+              exportMenuOpen
+                ? 'bg-[#0B1A33] text-white'
+                : 'bg-[#F7F1E6] text-[#0F172A] hover:bg-[#EFE7DC]'
+            }`}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-            <div className="min-w-0">
-              <h1 className="truncate font-sans text-[18px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
-                {classRoom.name}
-              </h1>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] leading-none">
-                <span className="truncate font-medium text-[#64748B]">{cleanSessionTitle}</span>
-                <span aria-hidden="true" className="text-[#CBD5E1]">
-                  ·
-                </span>
-                {connectionStatus === 'connected' && (
-                  <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#0F766E]">
-                    <span
-                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 ring-4 ring-emerald-500/15"
-                      aria-hidden="true"
-                    />
-                    <span>{messages.sync.connected}</span>
-                  </span>
-                )}
-                {(connectionStatus === 'connecting' || connectionStatus === 'reconnecting') && (
+          {exportMenuOpen && (
+            <div className="nola-dropdown-in absolute left-0 top-full z-50 mt-2 w-60 rounded-2xl border border-[#EBE3D9] bg-white p-2 shadow-2xl">
+              <div className="mb-1.5 flex items-center justify-between gap-1.5 rounded-xl bg-[#EFF6FF] px-2.5 py-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                    Kode Kelas
+                  </p>
+                  <p className="font-mono text-sm font-extrabold text-[#1D4ED8]">
+                    {classRoom.classCode}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={reconnectNow}
-                    className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#B45309] transition-colors duration-150 hover:text-[#0F172A]"
+                    onClick={() => void handleCopyCode()}
+                    aria-label="Salin kode kelas"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#1D4ED8] shadow-2xs hover:bg-[#DBEAFE]"
                   >
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    <span>{messages.sync.reconnecting}</span>
+                    {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                   </button>
-                )}
-                {connectionStatus === 'offline' && (
                   <button
                     type="button"
-                    onClick={reconnectNow}
-                    title={messages.sync.offlineModeNotice}
-                    className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#B91C1C] transition-colors duration-150 hover:underline"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      setQrModalOpen(true);
+                    }}
+                    aria-label="Tampilkan QR Kelas"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2 text-xs font-bold text-[#F25C05] shadow-2xs hover:bg-[#FFF4EB]"
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-red-500 ring-4 ring-red-500/15" aria-hidden="true" />
-                    <span>Offline (Papan Lokal)</span>
+                    <QrCode className="h-3.5 w-3.5" />
+                    <span>QR</span>
                   </button>
-                )}
+                </div>
               </div>
-            </div>
-          </div>
 
-          {/* Right Zone: 3-Tier NoLa Toolbar */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Tier 1: Class Session (NOLA26 & QR Kelas) */}
-            <div className="flex items-center gap-1.5">
-              <span className="nola-tip-wrap">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyCode()}
-                  aria-label="Salin kode kelas"
-                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[#BFDBFE]/80 bg-[#EFF6FF] px-3 font-mono text-[12.5px] font-semibold tracking-wider text-[#1D4ED8] tabular-nums transition-colors duration-150 hover:bg-[#DBEAFE]"
-                >
-                  <span>{classRoom.classCode}</span>
-                  {copiedCode ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 text-[#2563EB]/80" aria-hidden="true" />
-                  )}
-                </button>
-                <span className="nola-tip nola-tip-bottom" role="tooltip">
-                  {copiedCode ? 'Disalin' : 'Salin kode kelas'}
-                </span>
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setQrModalOpen(true)}
-                aria-label="Tampilkan QR Kelas"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#EBE3D9] bg-white px-3.5 text-[13px] font-medium text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-[#F25C05]/40 active:scale-[0.98]"
-              >
-                <QrCode className="h-3.5 w-3.5 text-[#F25C05]" aria-hidden="true" />
-                <span>QR Kelas</span>
-                <span className="rounded-full bg-[#FFF4EB] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-[#EA580C] tabular-nums">
-                  {presentCount}
-                </span>
-              </button>
-            </div>
-
-            <span className="hidden h-4 w-px bg-[#EBE3D9] sm:inline-block" aria-hidden="true" />
-
-            {/* Tier 2: Editor Controls (Language Pill Track + Borderless Ghost Icons) */}
-            <div className="flex items-center gap-1">
-              <div
-                className="mr-1 inline-flex h-9 items-center rounded-full border border-[#EBE3D9] bg-[#F7F2EB] p-0.5"
-                role="group"
-                aria-label="Bahasa papan tulis & suara"
-              >
+              <div className="mb-1.5 grid grid-cols-3 gap-1 rounded-xl bg-[#F7F2EB] p-1">
                 {(['id', 'en', 'de'] as LanguageCode[]).map((code) => (
                   <button
                     key={code}
                     type="button"
                     onClick={() => setBoardLang(code)}
-                    className={`h-7 rounded-full px-2.5 text-[11px] uppercase transition-all duration-150 ${
+                    className={`rounded-lg py-1 text-[11px] font-bold uppercase transition ${
                       boardLang === code
-                        ? 'bg-[#0F172A] font-semibold text-white shadow-xs'
-                        : 'font-medium text-[#64748B] hover:text-[#0F172A]'
+                        ? 'bg-[#0F172A] text-white shadow-xs'
+                        : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
                   >
                     {code}
@@ -1365,162 +1312,108 @@ export default function TeacherClassStudioPage() {
                 ))}
               </div>
 
-              <span className="nola-tip-wrap">
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={undoStack.length === 0}
-                  aria-label="Undo perubahan papan"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:pointer-events-none disabled:opacity-35"
-                >
-                  <Undo2 className="h-4 w-4" />
-                </button>
-                <span className="nola-tip nola-tip-bottom" role="tooltip">
-                  Undo (Ctrl+Z)
-                </span>
-              </span>
-
-              <span className="nola-tip-wrap">
-                <button
-                  type="button"
-                  onClick={handleRedo}
-                  disabled={redoStack.length === 0}
-                  aria-label="Redo perubahan papan"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:pointer-events-none disabled:opacity-35"
-                >
-                  <Redo2 className="h-4 w-4" />
-                </button>
-                <span className="nola-tip nola-tip-bottom" role="tooltip">
-                  Redo (Ctrl+Y)
-                </span>
-              </span>
-
-              <span className="nola-tip-wrap">
-                <button
-                  type="button"
-                  onClick={() => void handleStartNewSession()}
-                  disabled={creatingSession}
-                  aria-label="Sesi Baru"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-50"
-                >
-                  {creatingSession ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#F25C05]" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                </button>
-                <span className="nola-tip nola-tip-bottom" role="tooltip">
-                  Mulai Sesi Baru
-                </span>
-              </span>
-
-              <div ref={exportMenuRef} className="relative">
-                <span className="nola-tip-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setExportMenuOpen((o) => !o)}
-                    aria-expanded={exportMenuOpen}
-                    aria-label="Ekspor papan (PNG / PDF)"
-                    className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[#475569] transition-colors duration-150 hover:bg-[#F3ECE2] hover:text-[#0F172A] ${
-                      exportMenuOpen ? 'bg-[#F3ECE2] text-[#0F172A]' : ''
-                    }`}
-                  >
-                    <Download className="h-4 w-4" />
-                    <ChevronDown className="h-3 w-3 opacity-75" />
-                  </button>
-                  {!exportMenuOpen && (
-                    <span className="nola-tip nola-tip-bottom" role="tooltip">
-                      Ekspor PNG / PDF
-                    </span>
-                  )}
-                </span>
-
-                {exportMenuOpen && (
-                  <div className="nola-dropdown-in absolute right-0 top-full z-50 mt-2 w-40 rounded-xl border border-[#EBE3D9] bg-white p-1 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        try {
-                          exportBoardToPng(elements, sessionTitle || classRoom.name);
-                          showToast('success', 'Papan tulis berhasil diekspor sebagai PNG.');
-                        } catch (err) {
-                          showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PNG.');
-                        }
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#FAF5EE]"
-                    >
-                      <Download className="h-3.5 w-3.5 text-[#2563EB]" />
-                      <span>Ekspor PNG</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        try {
-                          exportBoardToPdf(elements, sessionTitle || classRoom.name);
-                        } catch (err) {
-                          showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PDF.');
-                        }
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#FAF5EE]"
-                    >
-                      <FileDown className="h-3.5 w-3.5 text-[#F25C05]" />
-                      <span>Ekspor PDF</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <span className="hidden h-4 w-px bg-[#EBE3D9] sm:inline-block" aria-hidden="true" />
-
-            {/* Tier 3: Workspace Toggle & Signature NoLa Tangerine Primary CTA */}
-            <div className="flex items-center gap-2">
-              <span className="nola-tip-wrap">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen((o) => !o)}
-                  aria-label={drawerOpen ? 'Tutup panel kelas' : 'Buka panel kelas'}
-                  className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150 ${
-                    drawerOpen
-                      ? 'border-[#D5CBBF] bg-[#EFE7DC] text-[#0F172A]'
-                      : 'border-[#EBE3D9] bg-[#F7F2EB] text-[#0F172A] hover:bg-[#EFE7DC]'
-                  }`}
-                >
-                  {drawerOpen ? (
-                    <PanelRightClose className="h-4 w-4" />
-                  ) : (
-                    <PanelRightOpen className="h-4 w-4" />
-                  )}
-                  {(editRequests.length > 0 || activeQuiz?.quiz?.isOpen) && (
-                    <span className="absolute right-0.5 top-0.5 inline-flex h-2 w-2 rounded-full bg-[#F25C05] ring-2 ring-[#FDF8F2]" />
-                  )}
-                </button>
-                <span className="nola-tip nola-tip-bottom" role="tooltip">
-                  {drawerOpen ? 'Tutup Panel Kelas' : 'Buka Panel Kelas'}
-                </span>
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  void handleStartNewSession();
+                }}
+                disabled={creatingSession}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF5EE]"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#F25C05]" />
+                <span>Mulai Sesi Baru</span>
+              </button>
 
               <button
                 type="button"
-                onClick={() => setSaveMaterialOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#F25C05] px-4 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_6px_rgba(242,92,5,0.28)] transition-all duration-150 hover:bg-[#E05200] active:scale-[0.98]"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  try {
+                    exportBoardToPng(elements, sessionTitle || classRoom.name);
+                    showToast('success', 'Papan tulis berhasil diekspor sebagai PNG.');
+                  } catch (err) {
+                    showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PNG.');
+                  }
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF5EE]"
               >
-                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 text-[#2563EB]" />
+                <span>Ekspor PNG</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  try {
+                    exportBoardToPdf(elements, sessionTitle || classRoom.name);
+                  } catch (err) {
+                    showToast('error', err instanceof Error ? err.message : 'Gagal ekspor PDF.');
+                  }
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF5EE]"
+              >
+                <FileDown className="h-3.5 w-3.5 text-[#F25C05]" />
+                <span>Ekspor PDF</span>
+              </button>
+
+              <div className="my-1 border-t border-[#EBE3D9]" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  setSaveMaterialOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-xl bg-[#FFF3EB] px-2.5 py-2 text-xs font-bold text-[#B94100] hover:bg-[#FFE6D5]"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" />
                 <span>Simpan Materi</span>
               </button>
             </div>
-          </div>
+          )}
         </div>
-      </header>
+      </div>
 
-      {/* Accessible Toast / Alert Bar */}
+      {/* Floating Top-Right Mini Pill: Undo / Redo + Save */}
+      <div className="no-print fixed right-3 top-3 z-40 flex items-center gap-1 rounded-full border border-[#EBE3D9] bg-white/95 p-1 shadow-[0_8px_24px_rgba(11,26,51,0.1)] backdrop-blur-md">
+        <button
+          type="button"
+          onClick={handleUndo}
+          disabled={undoStack.length === 0}
+          aria-label="Undo perubahan papan"
+          title="Undo"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-30"
+        >
+          <Undo2 className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={handleRedo}
+          disabled={redoStack.length === 0}
+          aria-label="Redo perubahan papan"
+          title="Redo"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-30"
+        >
+          <Redo2 className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setSaveMaterialOpen(true)}
+          className="inline-flex h-8 items-center gap-1 rounded-full bg-[#F25C05] px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-[#E05200]"
+        >
+          <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Simpan</span>
+        </button>
+      </div>
+
+      {/* Accessible Toast / Alert Bar (floating top-center over canvas) */}
       {toast && (
         <div
           role={toast.kind === 'error' ? 'alert' : 'status'}
           aria-live="polite"
-          className={`no-print flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+          className={`no-print fixed left-1/2 top-16 z-50 flex -translate-x-1/2 items-center justify-between gap-3 rounded-xl border px-4 py-2 text-xs font-semibold shadow-lg backdrop-blur-md sm:text-sm ${
             toast.kind === 'error'
               ? 'border-red-300 bg-[var(--nola-danger-soft)] text-[var(--nola-danger)]'
               : toast.kind === 'success'
@@ -1547,184 +1440,470 @@ export default function TeacherClassStudioPage() {
         </div>
       )}
 
-      {/* Main Studio Grid: Canvas Column + Responsive Collapsible Drawer */}
-      <div
-        className={`grid grid-cols-1 gap-4 ${
-          drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : ''
-        }`}
-      >
-        {/* Left/Main Column: Voice AI Bar + Manual Add Toolbar + Interactive Whiteboard Canvas */}
-        <section className="space-y-3 min-w-0">
-          {/* Voice AI Command Bar (PRD 5.1 & 5.1a) */}
+      {/* Full-Screen Whiteboard Workspace (100% viewport) */}
+      <div className="relative h-full w-full overflow-hidden">
+        {/* Edge-to-Edge Full-Screen Interactive Whiteboard */}
+        <WhiteboardCanvas
+          elements={elements}
+          editable={true}
+          selectedId={selectedElementId}
+          onSelect={setSelectedElementId}
+          onChangeElements={commitElements}
+          onTranslateElement={(el, targetLang) => void handleTranslateElement(el, targetLang)}
+          onAddWordToDictionary={(el) => void handleAddWordToDictionary(el)}
+          onMakeSpeakingPractice={handleMakeSpeakingPractice}
+          onGenerateQuizFromElement={(el) => void handleGenerateQuizFromElement(el)}
+          onPublishDraftElement={handlePublishDraftElement}
+          translatingId={translatingId}
+          heightClass="h-full"
+          activeTool={activeTool}
+          onActiveToolChange={setActiveTool}
+          strokeColor={strokeColor}
+          strokeWidth={strokeWidth}
+        />
+
+        {/* LEFT VERTICAL RAIL: Presensi, Kuis, Akses Edit, Tantangan + Pen, Shape, Size, Kartu, Edit/Hapus */}
+        <aside
+          aria-label="Alat papan tulis dan kontrol kelas"
+          className="no-print absolute left-3 top-16 z-30 hidden max-h-[calc(100%-5rem)] flex-col items-center gap-1 overflow-visible rounded-2xl border border-[#EBE3D9] bg-white/95 p-1 shadow-[0_10px_28px_rgba(11,26,51,0.1)] backdrop-blur-md md:flex"
+        >
+          {/* Classroom Controls (Presensi, Kuis, Akses Edit, Tantangan) */}
+          <span className="nola-tip-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setLeftPopover('none');
+                if (drawerOpen && drawerTab === 'attendance') {
+                  setDrawerOpen(false);
+                } else {
+                  setDrawerTab('attendance');
+                  setDrawerOpen(true);
+                }
+              }}
+              aria-label="Presensi & Spin Wheel"
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                drawerOpen && drawerTab === 'attendance'
+                  ? 'bg-[#0B1A33] text-white'
+                  : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+              }`}
+            >
+              <Users className="h-4 w-4" aria-hidden="true" />
+              <span className="absolute -right-1 -top-1 rounded-full bg-[#FF6B1A] px-1.5 py-0.5 font-mono text-[9px] font-extrabold leading-none text-white">
+                {presentCount}
+              </span>
+            </button>
+            <span className="nola-tip" role="tooltip">
+              Presensi &amp; Spin Wheel
+            </span>
+          </span>
+
+          <span className="nola-tip-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setLeftPopover('none');
+                if (drawerOpen && drawerTab === 'quiz') {
+                  setDrawerOpen(false);
+                } else {
+                  setDrawerTab('quiz');
+                  setDrawerOpen(true);
+                }
+              }}
+              aria-label="Kuis Live"
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                drawerOpen && drawerTab === 'quiz'
+                  ? 'bg-[#0B1A33] text-white'
+                  : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+              }`}
+            >
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              {activeQuiz?.quiz?.isOpen && (
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              )}
+            </button>
+            <span className="nola-tip" role="tooltip">
+              Kuis Live
+            </span>
+          </span>
+
+          <span className="nola-tip-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setLeftPopover('none');
+                if (drawerOpen && drawerTab === 'access') {
+                  setDrawerOpen(false);
+                } else {
+                  setDrawerTab('access');
+                  setDrawerOpen(true);
+                }
+              }}
+              aria-label="Akses Edit Siswa"
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                drawerOpen && drawerTab === 'access'
+                  ? 'bg-[#0B1A33] text-white'
+                  : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              {editRequests.length > 0 && (
+                <span className="absolute -right-1 -top-1 rounded-full bg-[#165DFC] px-1.5 py-0.5 font-mono text-[9px] font-extrabold leading-none text-white">
+                  {editRequests.length}
+                </span>
+              )}
+            </button>
+            <span className="nola-tip" role="tooltip">
+              Akses Edit Siswa
+            </span>
+          </span>
+
+          <span className="nola-tip-wrap">
+            <Link
+              href="/app/teacher/challenges"
+              aria-label="Kelola Tantangan"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#475569] transition hover:bg-[#FFF3EB] hover:text-[#FF6B1A]"
+            >
+              <Trophy className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <span className="nola-tip" role="tooltip">
+              Tantangan Kelas
+            </span>
+          </span>
+
+          <div className="my-1 h-px w-7 bg-[#E7DFD3]" aria-hidden="true" />
+
+          {/* Canvas & Drawing Tools (Select, Pan, Pen, Shapes, Size, Cards, Delete) */}
+          <span className="nola-tip-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTool('select');
+                setLeftPopover('none');
+              }}
+              aria-label="Alat Pilih & Geser Kartu"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                activeTool === 'select'
+                  ? 'bg-[#165DFC] text-white'
+                  : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+              }`}
+            >
+              <MousePointer2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="nola-tip" role="tooltip">
+              Pilih / Pindah
+            </span>
+          </span>
+
+          <span className="nola-tip-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTool('pan');
+                setLeftPopover('none');
+              }}
+              aria-label="Geser Kanvas"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                activeTool === 'pan'
+                  ? 'bg-[#165DFC] text-white'
+                  : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+              }`}
+            >
+              <Hand className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="nola-tip" role="tooltip">
+              Geser Kanvas
+            </span>
+          </span>
+
+          {/* Pen Tool + Size & Color Flyout */}
+          <div className="relative">
+            <span className="nola-tip-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTool('pen');
+                  setLeftPopover((p) => (p === 'pen' ? 'none' : 'pen'));
+                }}
+                aria-label="Pena & Ukuran"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                  activeTool === 'pen'
+                    ? 'bg-[#FF6B1A] text-white'
+                    : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+                }`}
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="nola-tip" role="tooltip">
+                Pena (Warna &amp; Ukuran)
+              </span>
+            </span>
+
+            {leftPopover === 'pen' && (
+              <div className="nola-dropdown-in absolute left-full top-0 z-40 ml-2.5 w-52 rounded-2xl border border-[#EBE3D9] bg-white p-3 shadow-xl">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                  Warna Pena
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  {['#0B1A33', '#165DFC', '#FF6B1A', '#166534', '#B91C1C'].map((clr) => (
+                    <button
+                      key={clr}
+                      type="button"
+                      onClick={() => {
+                        setStrokeColor(clr);
+                        setActiveTool('pen');
+                      }}
+                      aria-label={`Warna ${clr}`}
+                      className={`h-6 w-6 rounded-full border-2 transition ${
+                        strokeColor === clr ? 'scale-110 border-[#0B1A33] ring-2 ring-[#165DFC]/30' : 'border-white shadow-xs'
+                      }`}
+                      style={{ backgroundColor: clr }}
+                    />
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                  Ukuran / Ketebalan
+                </p>
+                <div className="mt-1.5 grid grid-cols-3 gap-1">
+                  {[
+                    { label: 'S', size: 2 },
+                    { label: 'M', size: 4 },
+                    { label: 'L', size: 8 },
+                  ].map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setStrokeWidth(opt.size);
+                        setActiveTool('pen');
+                      }}
+                      className={`rounded-lg border py-1 text-xs font-bold transition ${
+                        strokeWidth === opt.size
+                          ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
+                          : 'border-[#E7DFD3] bg-[#FBF6EE] text-[#0B1A33]'
+                      }`}
+                    >
+                      {opt.label} ({opt.size}px)
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Shapes Flyout (Kotak, Lingkaran, Garis, Panah) */}
+          <div className="relative">
+            <span className="nola-tip-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  setLeftPopover((p) => (p === 'shapes' ? 'none' : 'shapes'))
+                }
+                aria-label="Bentuk & Garis"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                  activeTool === 'rect' ||
+                  activeTool === 'circle' ||
+                  activeTool === 'line' ||
+                  activeTool === 'arrow'
+                    ? 'bg-[#165DFC] text-white'
+                    : 'text-[#475569] hover:bg-[#F7F1E6] hover:text-[#0B1A33]'
+                }`}
+              >
+                <Square className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="nola-tip" role="tooltip">
+                Bentuk (Kotak, Lingkaran, Panah)
+              </span>
+            </span>
+
+            {leftPopover === 'shapes' && (
+              <div className="nola-dropdown-in absolute left-full top-0 z-40 ml-2.5 w-48 rounded-2xl border border-[#EBE3D9] bg-white p-2 shadow-xl">
+                <p className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                  Bentuk Vektor
+                </p>
+                {[
+                  { tool: 'rect' as const, label: 'Kotak', icon: Square },
+                  { tool: 'circle' as const, label: 'Lingkaran', icon: Circle },
+                  { tool: 'line' as const, label: 'Garis Lurus', icon: Minus },
+                  { tool: 'arrow' as const, label: 'Panah', icon: ArrowUpRight },
+                ].map(({ tool, label, icon: Icon }) => (
+                  <button
+                    key={tool}
+                    type="button"
+                    onClick={() => {
+                      setActiveTool(tool);
+                      setLeftPopover('none');
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                      activeTool === tool
+                        ? 'bg-[#EEF4FF] text-[#165DFC]'
+                        : 'text-[#0B1A33] hover:bg-[#FBF6EE]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Add Language Cards Flyout */}
+          <div className="relative">
+            <span className="nola-tip-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  setLeftPopover((p) => (p === 'cards' ? 'none' : 'cards'))
+                }
+                aria-label="Tambah Kartu Bahasa"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                  leftPopover === 'cards'
+                    ? 'bg-[#0B1A33] text-white'
+                    : 'text-[#475569] hover:bg-[#FFF3EB] hover:text-[#FF6B1A]'
+                }`}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="nola-tip" role="tooltip">
+                Tambah Kartu Bahasa
+              </span>
+            </span>
+
+            {leftPopover === 'cards' && (
+              <div className="nola-dropdown-in absolute left-full top-0 z-40 ml-2.5 w-52 rounded-2xl border border-[#EBE3D9] bg-white p-2 shadow-xl">
+                <p className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                  Kartu Bahasa
+                </p>
+                {[
+                  { type: 'vocab_card' as const, label: 'Kartu Kosakata', icon: BookOpen, color: 'text-[#FF6B1A]' },
+                  { type: 'sentence_analysis' as const, label: 'Bedah Kalimat', icon: SplitSquareHorizontal, color: 'text-[#165DFC]' },
+                  { type: 'language_compare' as const, label: 'Bandingkan Bahasa', icon: Columns2, color: 'text-[#FF6B1A]' },
+                  { type: 'text' as const, label: 'Catatan Teks', icon: FileText, color: 'text-[#0B1A33]' },
+                  { type: 'concept_map' as const, label: 'Peta Konsep', icon: Network, color: 'text-[#165DFC]' },
+                  { type: 'list' as const, label: 'Daftar Poin', icon: List, color: 'text-[#0B1A33]' },
+                  { type: 'table' as const, label: 'Tabel', icon: Table2, color: 'text-[#0B1A33]' },
+                ].map(({ type, label, icon: Icon, color }) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => {
+                      handleManualAdd(type);
+                      setLeftPopover('none');
+                      setActiveTool('select');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-[#0B1A33] transition hover:bg-[#FBF6EE]"
+                  >
+                    <Icon className={`h-4 w-4 ${color}`} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Delete Selected Element or Clear Board */}
+          {selectedElementId ? (
+            <span className="nola-tip-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  commitElements(elements.filter((el) => el.id !== selectedElementId));
+                  setSelectedElementId(null);
+                }}
+                aria-label="Hapus elemen terpilih"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600 transition hover:bg-red-100"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="nola-tip" role="tooltip">
+                Hapus Elemen Terpilih
+              </span>
+            </span>
+          ) : elements.length > 0 ? (
+            <span className="nola-tip-wrap">
+              <button
+                type="button"
+                onClick={() => setConfirmClear((c) => !c)}
+                aria-label="Bersihkan papan"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-red-600 transition hover:bg-red-50"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="nola-tip" role="tooltip">
+                Bersihkan Papan
+              </span>
+            </span>
+          ) : null}
+        </aside>
+
+        {/* Confirm Clear Floating Pill */}
+        {confirmClear && (
+          <div className="nola-dropdown-in absolute left-16 bottom-24 z-40 flex items-center gap-2 rounded-full border border-red-300 bg-white px-3.5 py-1.5 text-xs shadow-lg md:bottom-auto md:top-3">
+            <span className="font-bold text-red-700">Hapus semua elemen papan?</span>
+            <button
+              type="button"
+              onClick={() => {
+                commitElements([]);
+                setSelectedElementId(null);
+                setConfirmClear(false);
+                showToast('info', 'Papan dibersihkan. Gunakan Undo untuk mengembalikan.');
+              }}
+              className="rounded-full bg-red-600 px-2.5 py-0.5 font-bold text-white"
+            >
+              Ya
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmClear(false)}
+              className="rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-2.5 py-0.5 font-semibold text-[#0B1A33]"
+            >
+              Batal
+            </button>
+          </div>
+        )}
+
+        {/* Active Student Editor Pill (Top-Right Floating) */}
+        {activeEditorName && (
+          <div className="no-print absolute right-3 top-3 z-30 inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-bold text-amber-950 shadow-sm backdrop-blur-xs">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>Editor: {activeEditorName}</span>
+            <button
+              type="button"
+              onClick={() => revokeEditAccess(editLockStudentId ?? undefined)}
+              className="ml-1 underline hover:text-red-700"
+            >
+              Cabut
+            </button>
+          </div>
+        )}
+
+        {/* Bottom-Center Floating AI ADK Bar (auto-active!) */}
+        <div className="no-print absolute bottom-20 left-3 right-3 z-20 md:bottom-3 md:left-1/2 md:right-auto md:w-[min(620px,calc(100vw-20rem))] md:-translate-x-1/2">
           <VoiceCommandBar
             language={boardLang}
             existingElements={elements}
             disabled={generatingVoiceQuiz}
+            floating={true}
             onElementsCreated={handleVoiceElementsCreated}
             onQuizRequested={(count) => void handleVoiceQuizRequested(count)}
             onFallbackTemplate={handleVoiceFallbackTemplate}
           />
+        </div>
 
-          {/* Manual Element Add Toolbar — Desktop Only (>= md); Mobile uses Thumb-Zone Dock + Bottom Sheet */}
-          <div className="no-print hidden items-center justify-between gap-3 rounded-2xl border border-[#E7DFD3]/80 bg-white/85 px-4 py-2 shadow-2xs md:flex">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                Tambah
-              </span>
-              {[
-                {
-                  type: 'vocab_card' as const,
-                  label: 'Kartu Kosakata',
-                  icon: BookOpen,
-                  iconClass: 'text-[#FF6B1A]',
-                  hoverClass: 'hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB]',
-                },
-                {
-                  type: 'sentence_analysis' as const,
-                  label: 'Bedah Kalimat',
-                  icon: SplitSquareHorizontal,
-                  iconClass: 'text-[#165DFC]',
-                  hoverClass: 'hover:border-[#165DFC]/40 hover:bg-[#EEF4FF]',
-                },
-                {
-                  type: 'language_compare' as const,
-                  label: 'Bandingkan Bahasa',
-                  icon: Columns2,
-                  iconClass: 'text-[#FF6B1A]',
-                  hoverClass: 'hover:border-[#FF6B1A]/40 hover:bg-[#FFF3EB]',
-                },
-                {
-                  type: 'text' as const,
-                  label: 'Teks',
-                  icon: FileText,
-                  iconClass: 'text-[#4A5568]',
-                  hoverClass: 'hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6]',
-                },
-                {
-                  type: 'concept_map' as const,
-                  label: 'Peta Konsep',
-                  icon: Network,
-                  iconClass: 'text-[#165DFC]',
-                  hoverClass: 'hover:border-[#165DFC]/40 hover:bg-[#EEF4FF]',
-                },
-                {
-                  type: 'list' as const,
-                  label: 'Daftar',
-                  icon: List,
-                  iconClass: 'text-[#4A5568]',
-                  hoverClass: 'hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6]',
-                },
-                {
-                  type: 'table' as const,
-                  label: 'Tabel',
-                  icon: Table2,
-                  iconClass: 'text-[#4A5568]',
-                  hoverClass: 'hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6]',
-                },
-              ].map(({ type, label, icon: Icon, iconClass, hoverClass }) => (
-                <span key={type} className="nola-tip-wrap">
-                  <button
-                    type="button"
-                    onClick={() => handleManualAdd(type)}
-                    aria-label={`Tambah ${label}`}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#FBF6EE]/70 transition ${hoverClass}`}
-                  >
-                    <Icon className={`h-4 w-4 ${iconClass}`} aria-hidden="true" />
-                  </button>
-                  <span className="nola-tip" role="tooltip">
-                    {label}
-                  </span>
-                </span>
-              ))}
-            </div>
-
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {activeEditorName && (
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-950">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Editor: {activeEditorName}</span>
-                  <button
-                    type="button"
-                    onClick={() => revokeEditAccess(editLockStudentId ?? undefined)}
-                    className="ml-1 underline hover:text-red-700"
-                  >
-                    Cabut
-                  </button>
-                </span>
-              )}
-
-              {elements.length > 0 && !confirmClear && (
-                <span className="nola-tip-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(true)}
-                    aria-label="Bersihkan papan"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-200 bg-red-50/70 text-red-600 transition hover:bg-red-100"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <span className="nola-tip" role="tooltip">
-                    Bersihkan papan
-                  </span>
-                </span>
-              )}
-              {confirmClear && (
-                <div className="nola-dropdown-in inline-flex h-9 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3 text-xs">
-                  <span className="font-semibold text-red-700">Hapus semua?</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      commitElements([]);
-                      setSelectedElementId(null);
-                      setConfirmClear(false);
-                      showToast('info', 'Papan dibersihkan. Gunakan Undo (Ctrl+Z) untuk mengembalikan.');
-                    }}
-                    className="rounded-full bg-red-600 px-2.5 py-0.5 font-bold text-white"
-                  >
-                    Ya
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(false)}
-                    className="rounded-full border border-[#E7DFD3] bg-white px-2.5 py-0.5 font-semibold text-[#0B1A33]"
-                  >
-                    Batal
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Interactive Whiteboard Canvas */}
-          <WhiteboardCanvas
-            elements={elements}
-            editable={true}
-            selectedId={selectedElementId}
-            onSelect={setSelectedElementId}
-            onChangeElements={commitElements}
-            onTranslateElement={(el, targetLang) => void handleTranslateElement(el, targetLang)}
-            onAddWordToDictionary={(el) => void handleAddWordToDictionary(el)}
-            onMakeSpeakingPractice={handleMakeSpeakingPractice}
-            onGenerateQuizFromElement={(el) => void handleGenerateQuizFromElement(el)}
-            onPublishDraftElement={handlePublishDraftElement}
-            translatingId={translatingId}
-            heightClass="h-[64vh] min-h-[460px]"
-          />
-        </section>
-
-        {/* Collapsible Right / Bottom Side Drawer */}
+        {/* Collapsible Left Slide-Over Panel (Presensi / Kuis / Akses Edit) */}
         {drawerOpen && (
           <aside
             ref={mobileDrawerAsideRef}
             aria-label="Panel Kontrol Kelas"
-            className="no-print nola-card flex flex-col overflow-hidden"
+            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-30 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-3 md:bottom-3 md:w-[360px]"
           >
-            {/* Drawer Tabs */}
-            <div
-              role="tablist"
-              aria-label="Menu panel kelas"
-              className="grid grid-cols-3 gap-1 border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-1.5"
-            >
+            {/* Drawer Header with Close */}
+            <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3 py-2">
+              <div
+                role="tablist"
+                aria-label="Menu panel kelas"
+                className="grid flex-1 grid-cols-3 gap-1"
+              >
               <button
                 type="button"
                 role="tab"
@@ -1788,10 +1967,19 @@ export default function TeacherClassStudioPage() {
                   </span>
                 )}
               </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Tutup panel kelas"
+                className="ml-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#475569] hover:bg-black/5 hover:text-[#0F172A]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
 
             {/* Tab Panels */}
-            <div className="flex-1 overflow-y-auto p-3.5 max-h-[75vh]">
+            <div className="flex-1 overflow-y-auto p-3.5">
               {drawerTab === 'attendance' && (
                 <div
                   id="drawer-panel-attendance"

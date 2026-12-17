@@ -569,7 +569,11 @@ export default function StudentProfilePage() {
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {hasEnrolledClass ? (
             <Link
-              href={`/app/class/${encodeURIComponent(student.classCode)}`}
+              href={
+                student.classId
+                  ? `/app/class/${encodeURIComponent(student.classId)}`
+                  : '/app/student/classes'
+              }
               className="inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-2 text-xs font-bold text-[#0B1A33] shadow-2xs transition-colors hover:border-[#165DFC] hover:text-[#165DFC] sm:text-sm"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />

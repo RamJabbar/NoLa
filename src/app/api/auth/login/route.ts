@@ -196,9 +196,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     const dummy = NextResponse.json({}, { status: 200 });
     const issued = setSessionCookie(dummy, studentUser, { request });
 
-    const redirectTo = studentUser.classCode
-      ? `/app/class/${encodeURIComponent(studentUser.classCode)}`
-      : '/app/join';
+    const redirectTo = studentUser.classId
+      ? `/app/class/${encodeURIComponent(studentUser.classId)}`
+      : '/app/student/classes';
 
     const response = NextResponse.json(
       {

@@ -657,7 +657,10 @@ async function tryLlmTranslation(
     }
 
     if (geminiKey) {
-      const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+      const model =
+        process.env.GEMINI_MODEL?.trim() ||
+        process.env.NOLA_AI_MODEL?.trim() ||
+        'gemini-3.5-flash-lite';
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
       const response = await fetch(url, {
         method: 'POST',

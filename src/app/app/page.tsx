@@ -267,11 +267,7 @@ export default function WorkspacePage() {
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           <ScrollReveal delay={50} className="h-full">
             <Link
-              href={
-                student.classCode
-                  ? `/app/class/${encodeURIComponent(student.classCode)}`
-                  : '/app/join'
-              }
+              href="/app/student/classes"
               className="group relative flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[1.5rem] border-2 border-[#0B1A33] bg-gradient-to-br from-[#2563EB] via-[#165DFC] to-[#1D4ED8] p-5 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_6px_0_#0B1A33,0_14px_28px_rgba(22,93,252,0.24)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.34),0_8px_0_#0B1A33,0_18px_34px_rgba(22,93,252,0.3)] active:translate-y-0.5"
             >
               <div className="flex items-start justify-between gap-3">

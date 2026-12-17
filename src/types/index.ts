@@ -19,7 +19,8 @@ export type BoardElementType =
   | 'groups'
   | 'vocab_card'
   | 'sentence_analysis'
-  | 'language_compare';
+  | 'language_compare'
+  | 'sketch';
 
 export interface VocabCardItem {
   word: string;

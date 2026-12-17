@@ -45,8 +45,8 @@ interface ClassDetailResponse {
 
 export default function StudentLiveClassPage() {
   const params = useParams<{ code: string }>();
-  const rawCode = typeof params?.code === 'string' ? params.code : '';
-  const classCode = decodeURIComponent(rawCode).trim().toUpperCase();
+  const rawRouteKey = typeof params?.code === 'string' ? params.code : '';
+  const routeKey = decodeURIComponent(rawRouteKey).trim();
 
   const router = useRouter();
   const { lang, messages, t } = useI18n();
@@ -78,11 +78,44 @@ export default function StudentLiveClassPage() {
         student?: HydratedStudent | null;
       };
 
-      const currentStudent = meData.student ?? null;
+      let currentStudent = meData.student ?? null;
+      if (!currentStudent) {
+        setStudent(null);
+        setClassRoom(null);
+        setSessionId(null);
+        return;
+      }
+
+      // Migrate legacy predictable join-code URLs (/app/class/NOLA26) to opaque classId for enrolled students
       if (
-        !currentStudent ||
-        currentStudent.classCode.trim().toUpperCase() !== classCode
+        currentStudent.classId !== routeKey &&
+        currentStudent.classCode &&
+        currentStudent.classCode.trim().toUpperCase() === routeKey.toUpperCase() &&
+        currentStudent.classId
       ) {
+        router.replace(`/app/class/${encodeURIComponent(currentStudent.classId)}`);
+        return;
+      }
+
+      // If student has a unified account and opened another enrolled class by opaque classId, switch active class seamlessly
+      if (currentStudent.classId !== routeKey && currentStudent.accountId && routeKey) {
+        const switchRes = await fetch('/api/student/classes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ classId: routeKey }),
+        });
+        if (switchRes.ok) {
+          const switched = (await switchRes.json().catch(() => ({}))) as {
+            student?: HydratedStudent | null;
+          };
+          if (switched.student?.classId === routeKey) {
+            currentStudent = { ...currentStudent, ...switched.student };
+          }
+        }
+      }
+
+      if (currentStudent.classId !== routeKey) {
         setStudent(null);
         setClassRoom(null);
         setSessionId(null);
@@ -114,7 +147,7 @@ export default function StudentLiveClassPage() {
     } finally {
       setHydrating(false);
     }
-  }, [classCode, messages.common.error]);
+  }, [routeKey, messages.common.error, router]);
 
   useEffect(() => {
     void loadStudentAndClass();
@@ -147,7 +180,7 @@ export default function StudentLiveClassPage() {
     refreshSession,
   } = useLiveSession({
     sessionId,
-    classCode: student?.classCode ?? classCode,
+    classCode: student?.classCode ?? '',
     role: 'student',
     actorId: student?.id,
     studentId: student?.id,
@@ -256,16 +289,8 @@ export default function StudentLiveClassPage() {
           <p className="mt-2 text-sm text-[var(--nola-ink-secondary)]">
             {messages.auth.joinClassSubtitle}
           </p>
-          {classCode && (
-            <p className="mt-3 inline-block rounded-xl border border-[var(--nola-primary)]/30 bg-[var(--nola-primary-soft)] px-4 py-1.5 font-mono text-lg font-extrabold tracking-widest text-[var(--nola-primary-ink)]">
-              {classCode}
-            </p>
-          )}
           <div className="mt-6">
-            <Link
-              href={`/app/join?code=${encodeURIComponent(classCode)}`}
-              className="nola-btn-primary w-full"
-            >
+            <Link href="/app/join" className="nola-btn-primary w-full">
               <QrCode className="h-4 w-4" aria-hidden="true" />
               <span>{messages.auth.joinButton}</span>
             </Link>
@@ -279,7 +304,7 @@ export default function StudentLiveClassPage() {
   }
 
   const displayClassName =
-    classRoom?.name ?? sessionMeta?.className ?? student.className ?? classCode;
+    classRoom?.name ?? sessionMeta?.className ?? student.className ?? student.classCode;
 
   const minimizeLabel =
     lang === 'de' ? 'Verkleinern' : lang === 'en' ? 'Minimize' : 'Perkecil';

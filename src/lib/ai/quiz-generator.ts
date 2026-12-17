@@ -1253,7 +1253,10 @@ async function tryLlmQuizGeneration(
       };
       rawText = data.choices?.[0]?.message?.content;
     } else if (geminiKey) {
-      const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+      const model =
+        process.env.GEMINI_MODEL?.trim() ||
+        process.env.NOLA_AI_MODEL?.trim() ||
+        'gemini-3.5-flash-lite';
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
       const res = await fetch(url, {
         method: 'POST',

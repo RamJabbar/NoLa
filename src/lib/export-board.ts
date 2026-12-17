@@ -15,6 +15,7 @@ const TYPE_LABELS: Record<BoardElement['type'], string> = {
   vocab_card: 'Kartu Kosakata',
   sentence_analysis: 'Bedah Kalimat',
   language_compare: 'Perbandingan Bahasa',
+  sketch: 'Sketsa / Bentuk',
 };
 
 const TYPE_DEFAULTS: Record<BoardElement['type'], { bg: string; border: string; badge: string }> = {
@@ -27,6 +28,7 @@ const TYPE_DEFAULTS: Record<BoardElement['type'], { bg: string; border: string; 
   vocab_card: { bg: '#fdf0e8', border: '#c2410c', badge: '#7c2d12' },
   sentence_analysis: { bg: '#eef3fc', border: '#1e40af', badge: '#1e3a8a' },
   language_compare: { bg: '#fef2f2', border: '#b91c1c', badge: '#991b1b' },
+  sketch: { bg: '#ffffff', border: '#165dfc', badge: '#165dfc' },
 };
 
 function sanitizeFilename(title: string): string {

@@ -23,6 +23,7 @@ import {
   Mic,
   MousePointer2,
   Network,
+  PenTool,
   Pencil,
   RotateCcw,
   Send,
@@ -38,6 +39,8 @@ import { ElementEditorModal } from '@/components/whiteboard/ElementEditorModal';
 import { getSpeechLocale } from '@/lib/i18n';
 import type { BoardElement, LanguageCode, SentencePartRole } from '@/types';
 
+export type CanvasTool = 'select' | 'pan' | 'pen' | 'rect' | 'circle' | 'line' | 'arrow';
+
 export interface WhiteboardCanvasProps {
   elements: BoardElement[];
   editable: boolean;
@@ -51,6 +54,10 @@ export interface WhiteboardCanvasProps {
   onPublishDraftElement?: (element: BoardElement) => void;
   translatingId?: string | null;
   heightClass?: string;
+  activeTool?: CanvasTool;
+  onActiveToolChange?: (tool: CanvasTool) => void;
+  strokeColor?: string;
+  strokeWidth?: number;
 }
 
 const MIN_ZOOM = 0.35;
@@ -119,6 +126,12 @@ const TYPE_META: Record<
     borderClass: 'border-l-[#FF6B1A]',
     badgeClass: 'bg-[#FFF3EB] text-[#B94100]',
   },
+  sketch: {
+    label: 'Sketsa / Bentuk',
+    defaultBg: '#ffffff',
+    borderClass: 'border-l-[#165DFC]',
+    badgeClass: 'bg-[#EEF4FF] text-[#165DFC]',
+  },
 };
 
 const SENTENCE_ROLE_STYLE: Record<SentencePartRole, string> = {
@@ -173,6 +186,8 @@ function TypeIcon({ type }: { type: BoardElement['type'] }) {
       return <List className="h-3.5 w-3.5" aria-hidden="true" />;
     case 'table':
       return <Table2 className="h-3.5 w-3.5" aria-hidden="true" />;
+    case 'sketch':
+      return <PenTool className="h-3.5 w-3.5" aria-hidden="true" />;
     case 'translation':
       return <Languages className="h-3.5 w-3.5" aria-hidden="true" />;
     case 'groups':
@@ -190,6 +205,174 @@ function renderElementBody(el: BoardElement) {
   const c = el.content ?? {};
 
   switch (el.type) {
+    case 'sketch': {
+      const kind = String(c.kind ?? 'pen');
+      if (kind === 'adk_svg' && Array.isArray(c.shapes)) {
+        const shapes = c.shapes as Array<{
+          kind?: string;
+          points?: number[];
+          ink?: string;
+          fill?: string;
+          label?: string;
+        }>;
+        const alt = String(c.alt ?? el.title ?? 'Ilustrasi papan tulis');
+        return (
+          <div className="space-y-1.5">
+            <svg
+              viewBox="0 0 640 360"
+              role="img"
+              aria-label={alt}
+              className="h-auto w-full rounded-lg border border-[#E7DFD3] bg-white"
+              fontFamily="sans-serif"
+              fontSize="18"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            >
+              <rect width="640" height="360" fill="#ffffff" />
+              {shapes.map((shape, idx) => {
+                const p = Array.isArray(shape.points) ? shape.points : [];
+                const ink = typeof shape.ink === 'string' ? shape.ink : '#0B1A33';
+                const fill = typeof shape.fill === 'string' ? shape.fill : 'none';
+                if (shape.kind === 'circle' && p.length >= 3) {
+                  return <circle key={idx} cx={p[0]} cy={p[1]} r={p[2]} stroke={ink} fill={fill} />;
+                }
+                if (shape.kind === 'rect' && p.length >= 4) {
+                  return (
+                    <rect
+                      key={idx}
+                      x={p[0]}
+                      y={p[1]}
+                      width={p[2]}
+                      height={p[3]}
+                      rx={6}
+                      stroke={ink}
+                      fill={fill}
+                    />
+                  );
+                }
+                if (shape.kind === 'line' && p.length >= 4) {
+                  return <line key={idx} x1={p[0]} y1={p[1]} x2={p[2]} y2={p[3]} stroke={ink} />;
+                }
+                if (shape.kind === 'label' && p.length >= 2 && shape.label) {
+                  return (
+                    <text key={idx} x={p[0]} y={p[1]} fill={ink} textAnchor="middle">
+                      {shape.label}
+                    </text>
+                  );
+                }
+                if (shape.kind === 'curve' && p.length >= 8) {
+                  return (
+                    <path
+                      key={idx}
+                      d={`M${p[0]} ${p[1]} C${p.slice(2, 8).join(' ')}`}
+                      stroke={ink}
+                      fill={fill}
+                    />
+                  );
+                }
+                if ((shape.kind === 'polyline' || shape.kind === 'polygon') && p.length >= 6) {
+                  const ptsStr = p.join(' ');
+                  return shape.kind === 'polygon' ? (
+                    <polygon key={idx} points={ptsStr} stroke={ink} fill={fill} />
+                  ) : (
+                    <polyline key={idx} points={ptsStr} stroke={ink} fill={fill} />
+                  );
+                }
+                return null;
+              })}
+            </svg>
+            {alt && (
+              <p className="text-[11px] leading-snug text-[var(--nola-ink-secondary)]">{alt}</p>
+            )}
+          </div>
+        );
+      }
+
+      const strokeColor = typeof c.strokeColor === 'string' ? c.strokeColor : '#0B1A33';
+      const strokeWidth = typeof c.strokeWidth === 'number' ? c.strokeWidth : 4;
+      const vw = Math.max(40, Number(c.viewWidth ?? el.width) || 240);
+      const vh = Math.max(40, Number(c.viewHeight ?? el.height) || 140);
+
+      if (kind === 'pen' && Array.isArray(c.points)) {
+        const pts = (c.points as number[][])
+          .filter((pt) => Array.isArray(pt) && pt.length >= 2)
+          .map((pt) => `${pt[0]},${pt[1]}`)
+          .join(' ');
+        return (
+          <svg viewBox={`0 0 ${vw} ${vh}`} className="h-auto w-full overflow-visible">
+            <polyline
+              points={pts}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        );
+      }
+
+      const x1 = Number(c.x1 ?? 12);
+      const y1 = Number(c.y1 ?? 12);
+      const x2 = Number(c.x2 ?? vw - 12);
+      const y2 = Number(c.y2 ?? vh - 12);
+      const markerId = `arrow-${el.id}`;
+
+      return (
+        <svg viewBox={`0 0 ${vw} ${vh}`} className="h-auto w-full overflow-visible">
+          {kind === 'arrow' && (
+            <defs>
+              <marker
+                id={markerId}
+                markerWidth="8"
+                markerHeight="8"
+                refX="6"
+                refY="4"
+                orient="auto"
+              >
+                <path d="M0,0 L8,4 L0,8 Z" fill={strokeColor} />
+              </marker>
+            </defs>
+          )}
+          {kind === 'rect' && (
+            <rect
+              x={8}
+              y={8}
+              width={Math.max(16, vw - 16)}
+              height={Math.max(16, vh - 16)}
+              rx={10}
+              fill="rgba(255,255,255,0.45)"
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+            />
+          )}
+          {kind === 'circle' && (
+            <ellipse
+              cx={vw / 2}
+              cy={vh / 2}
+              rx={Math.max(8, vw / 2 - 10)}
+              ry={Math.max(8, vh / 2 - 10)}
+              fill="rgba(255,255,255,0.45)"
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+            />
+          )}
+          {(kind === 'line' || kind === 'arrow') && (
+            <line
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              markerEnd={kind === 'arrow' ? `url(#${markerId})` : undefined}
+            />
+          )}
+        </svg>
+      );
+    }
+
     case 'text': {
       const text = String(c.text ?? c.body ?? '');
       return (
@@ -814,6 +997,10 @@ export function WhiteboardCanvas({
   onPublishDraftElement,
   translatingId = null,
   heightClass = 'h-[62vh] min-h-[420px]',
+  activeTool: controlledTool,
+  onActiveToolChange,
+  strokeColor = '#0B1A33',
+  strokeWidth = 4,
 }: WhiteboardCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
@@ -822,9 +1009,43 @@ export function WhiteboardCanvas({
 
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [interactionMode, setInteractionMode] = useState<'select' | 'pan'>(
+  const [internalTool, setInternalTool] = useState<CanvasTool>(
     editable ? 'select' : 'pan'
   );
+  const activeTool: CanvasTool = editable
+    ? (controlledTool ?? internalTool)
+    : 'pan';
+  const setActiveTool = useCallback(
+    (next: CanvasTool) => {
+      if (controlledTool === undefined) {
+        setInternalTool(next);
+      }
+      onActiveToolChange?.(next);
+    },
+    [controlledTool, onActiveToolChange]
+  );
+  const interactionMode: 'select' | 'pan' = activeTool === 'pan' ? 'pan' : 'select';
+  const setInteractionMode = (updater: (prev: 'select' | 'pan') => 'select' | 'pan') => {
+    setActiveTool(updater(interactionMode));
+  };
+
+  const [draftDrawing, setDraftDrawing] = useState<{
+    kind: 'pen' | 'rect' | 'circle' | 'line' | 'arrow';
+    startX: number;
+    startY: number;
+    endX: number;
+    endY: number;
+    points: Array<[number, number]>;
+  } | null>(null);
+  const drawGestureRef = useRef<{
+    pointerId: number;
+    kind: 'pen' | 'rect' | 'circle' | 'line' | 'arrow';
+    startX: number;
+    startY: number;
+    endX: number;
+    endY: number;
+    points: Array<[number, number]>;
+  } | null>(null);
   const [editingElement, setEditingElement] = useState<BoardElement | null>(null);
 
   // Local smooth drag override to keep dragging 60fps before committing on pointer up
@@ -868,8 +1089,22 @@ export function WhiteboardCanvas({
 
   // Sync default interaction mode when editable changes
   useEffect(() => {
-    setInteractionMode(editable ? 'select' : 'pan');
-  }, [editable]);
+    if (controlledTool === undefined) {
+      setInternalTool(editable ? 'select' : 'pan');
+    }
+  }, [controlledTool, editable]);
+
+  const toCanvasCoords = useCallback(
+    (clientX: number, clientY: number): [number, number] => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return [0, 0];
+      return [
+        Math.round((clientX - rect.left - pan.x) / zoom),
+        Math.round((clientY - rect.top - pan.y) / zoom),
+      ];
+    },
+    [pan.x, pan.y, zoom]
+  );
 
   const clampZoom = (val: number) =>
     Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, val)) * 100) / 100;
@@ -932,6 +1167,27 @@ export function WhiteboardCanvas({
     }
   }, [elements.length, handleFitToContent]);
 
+  const handleResizeElement = useCallback(
+    (el: BoardElement, targetWidth: number) => {
+      if (!editable || !onChangeElements) return;
+      const clampedW = Math.max(160, Math.min(960, targetWidth));
+      const scaleRatio = el.width > 0 ? clampedW / el.width : 1;
+      const nextHeight =
+        el.type === 'sketch'
+          ? Math.max(100, Math.round(el.height * scaleRatio))
+          : el.height;
+      const now = new Date().toISOString();
+      onChangeElements(
+        elements.map((item) =>
+          item.id === el.id
+            ? { ...item, width: clampedW, height: nextHeight, updatedAt: now }
+            : item
+        )
+      );
+    },
+    [editable, elements, onChangeElements]
+  );
+
   const handleDeleteElement = useCallback(
     (id: string) => {
       if (!editable || !onChangeElements) return;
@@ -959,9 +1215,45 @@ export function WhiteboardCanvas({
     if (activePointersRef.current.size === 2) {
       panGestureRef.current = null;
       dragGestureRef.current = null;
+      drawGestureRef.current = null;
+      setDraftDrawing(null);
       const pts = Array.from(activePointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       pinchStartRef.current = { distance: Math.max(10, dist), zoom };
+      return;
+    }
+
+    // Active Pen / Shape drawing on canvas
+    if (
+      editable &&
+      onChangeElements &&
+      (activeTool === 'pen' ||
+        activeTool === 'rect' ||
+        activeTool === 'circle' ||
+        activeTool === 'line' ||
+        activeTool === 'arrow')
+    ) {
+      selectElement(null);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const [cx, cy] = toCanvasCoords(e.clientX, e.clientY);
+      const gesture = {
+        pointerId: e.pointerId,
+        kind: activeTool,
+        startX: cx,
+        startY: cy,
+        endX: cx,
+        endY: cy,
+        points: [[cx, cy] as [number, number]],
+      };
+      drawGestureRef.current = gesture;
+      setDraftDrawing({
+        kind: gesture.kind,
+        startX: cx,
+        startY: cy,
+        endX: cx,
+        endY: cy,
+        points: gesture.points,
+      });
       return;
     }
 
@@ -998,7 +1290,122 @@ export function WhiteboardCanvas({
       return;
     }
 
+    // Active Pen / Shape drawing move
+    if (drawGestureRef.current && drawGestureRef.current.pointerId === e.pointerId) {
+      const [cx, cy] = toCanvasCoords(e.clientX, e.clientY);
+      const g = drawGestureRef.current;
+      g.endX = cx;
+      g.endY = cy;
+      if (g.kind === 'pen') {
+        const last = g.points[g.points.length - 1];
+        if (!last || Math.hypot(cx - last[0], cy - last[1]) >= 3) {
+          g.points.push([cx, cy]);
+        }
+      }
+      setDraftDrawing({
+        kind: g.kind,
+        startX: g.startX,
+        startY: g.startY,
+        endX: cx,
+        endY: cy,
+        points: g.kind === 'pen' ? [...g.points] : g.points,
+      });
+      return;
+    }
+
     // Active card drag
+    if (drawGestureRef.current && drawGestureRef.current.pointerId === e.pointerId) {
+      const g = drawGestureRef.current;
+      drawGestureRef.current = null;
+      setDraftDrawing(null);
+
+      if (editable && onChangeElements) {
+        const now = new Date().toISOString();
+        const pad = 12;
+        let boxX = 0;
+        let boxY = 0;
+        let boxW = 160;
+        let boxH = 100;
+        let content: Record<string, unknown> = {};
+
+        if (g.kind === 'pen') {
+          if (g.points.length >= 2) {
+            const xs = g.points.map((p) => p[0]);
+            const ys = g.points.map((p) => p[1]);
+            const minX = Math.min(...xs);
+            const minY = Math.min(...ys);
+            const maxX = Math.max(...xs);
+            const maxY = Math.max(...ys);
+            boxX = Math.round(minX - pad);
+            boxY = Math.round(minY - pad);
+            boxW = Math.max(120, Math.round(maxX - minX + pad * 2));
+            boxH = Math.max(80, Math.round(maxY - minY + pad * 2));
+            const relPoints = g.points
+              .slice(0, 180)
+              .map(([px, py]) => [Math.round(px - boxX), Math.round(py - boxY)]);
+            content = {
+              kind: 'pen',
+              points: relPoints,
+              strokeColor,
+              strokeWidth,
+              viewWidth: boxW,
+              viewHeight: boxH,
+            };
+          }
+        } else {
+          const spanW = Math.abs(g.endX - g.startX);
+          const spanH = Math.abs(g.endY - g.startY);
+          if (spanW >= 14 || spanH >= 14) {
+            const minX = Math.min(g.startX, g.endX);
+            const minY = Math.min(g.startY, g.endY);
+            boxX = Math.round(minX - pad);
+            boxY = Math.round(minY - pad);
+            boxW = Math.max(120, Math.round(spanW + pad * 2));
+            boxH = Math.max(80, Math.round(spanH + pad * 2));
+            content = {
+              kind: g.kind,
+              x1: Math.round(g.startX - boxX),
+              y1: Math.round(g.startY - boxY),
+              x2: Math.round(g.endX - boxX),
+              y2: Math.round(g.endY - boxY),
+              strokeColor,
+              strokeWidth,
+              viewWidth: boxW,
+              viewHeight: boxH,
+            };
+          }
+        }
+
+        if (Object.keys(content).length > 0) {
+          const newId = `sk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const newEl: BoardElement = {
+            id: newId,
+            type: 'sketch',
+            x: boxX,
+            y: boxY,
+            width: boxW,
+            height: boxH,
+            title:
+              g.kind === 'pen'
+                ? 'Coretan Pena'
+                : g.kind === 'rect'
+                  ? 'Kotak'
+                  : g.kind === 'circle'
+                    ? 'Lingkaran'
+                    : g.kind === 'arrow'
+                      ? 'Panah'
+                      : 'Garis',
+            content,
+            createdAt: now,
+            updatedAt: now,
+          };
+          onChangeElements([...elements, newEl]);
+          selectElement(newId);
+        }
+      }
+      return;
+    }
+
     if (dragGestureRef.current && dragGestureRef.current.pointerId === e.pointerId) {
       const dx = (e.clientX - dragGestureRef.current.startClientX) / zoom;
       const dy = (e.clientY - dragGestureRef.current.startClientY) / zoom;
@@ -1028,6 +1435,98 @@ export function WhiteboardCanvas({
     activePointersRef.current.delete(e.pointerId);
     if (activePointersRef.current.size < 2) {
       pinchStartRef.current = null;
+    }
+
+    if (drawGestureRef.current && drawGestureRef.current.pointerId === e.pointerId) {
+      const g = drawGestureRef.current;
+      drawGestureRef.current = null;
+      setDraftDrawing(null);
+
+      if (editable && onChangeElements) {
+        const now = new Date().toISOString();
+        const pad = 12;
+        let boxX = 0;
+        let boxY = 0;
+        let boxW = 160;
+        let boxH = 100;
+        let content: Record<string, unknown> = {};
+
+        if (g.kind === 'pen') {
+          if (g.points.length >= 2) {
+            const xs = g.points.map((p) => p[0]);
+            const ys = g.points.map((p) => p[1]);
+            const minX = Math.min(...xs);
+            const minY = Math.min(...ys);
+            const maxX = Math.max(...xs);
+            const maxY = Math.max(...ys);
+            boxX = Math.round(minX - pad);
+            boxY = Math.round(minY - pad);
+            boxW = Math.max(120, Math.round(maxX - minX + pad * 2));
+            boxH = Math.max(80, Math.round(maxY - minY + pad * 2));
+            const relPoints = g.points
+              .slice(0, 180)
+              .map(([px, py]) => [Math.round(px - boxX), Math.round(py - boxY)]);
+            content = {
+              kind: 'pen',
+              points: relPoints,
+              strokeColor,
+              strokeWidth,
+              viewWidth: boxW,
+              viewHeight: boxH,
+            };
+          }
+        } else {
+          const spanW = Math.abs(g.endX - g.startX);
+          const spanH = Math.abs(g.endY - g.startY);
+          if (spanW >= 14 || spanH >= 14) {
+            const minX = Math.min(g.startX, g.endX);
+            const minY = Math.min(g.startY, g.endY);
+            boxX = Math.round(minX - pad);
+            boxY = Math.round(minY - pad);
+            boxW = Math.max(120, Math.round(spanW + pad * 2));
+            boxH = Math.max(80, Math.round(spanH + pad * 2));
+            content = {
+              kind: g.kind,
+              x1: Math.round(g.startX - boxX),
+              y1: Math.round(g.startY - boxY),
+              x2: Math.round(g.endX - boxX),
+              y2: Math.round(g.endY - boxY),
+              strokeColor,
+              strokeWidth,
+              viewWidth: boxW,
+              viewHeight: boxH,
+            };
+          }
+        }
+
+        if (Object.keys(content).length > 0) {
+          const newId = `sk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const newEl: BoardElement = {
+            id: newId,
+            type: 'sketch',
+            x: boxX,
+            y: boxY,
+            width: boxW,
+            height: boxH,
+            title:
+              g.kind === 'pen'
+                ? 'Coretan Pena'
+                : g.kind === 'rect'
+                  ? 'Kotak'
+                  : g.kind === 'circle'
+                    ? 'Lingkaran'
+                    : g.kind === 'arrow'
+                      ? 'Panah'
+                      : 'Garis',
+            content,
+            createdAt: now,
+            updatedAt: now,
+          };
+          onChangeElements([...elements, newEl]);
+          selectElement(newId);
+        }
+      }
+      return;
     }
 
     if (dragGestureRef.current && dragGestureRef.current.pointerId === e.pointerId) {
@@ -1137,8 +1636,16 @@ export function WhiteboardCanvas({
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={finishPointerInteraction}
         onPointerCancel={finishPointerInteraction}
-        className={`relative w-full overflow-hidden overscroll-contain rounded-2xl border border-[var(--nola-border)] board-grid-bg select-none touch-none ${heightClass} ${
-          interactionMode === 'pan' || !editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+        className={`relative w-full overflow-hidden overscroll-contain board-grid-bg select-none touch-none ${
+          isFullHeight
+            ? 'rounded-none border-0'
+            : 'rounded-2xl border border-[var(--nola-border)]'
+        } ${heightClass} ${
+          activeTool === 'pan' || !editable
+            ? 'cursor-grab active:cursor-grabbing'
+            : activeTool !== 'select'
+              ? 'cursor-crosshair'
+              : 'cursor-default'
         }`}
       >
         {/* Empty canvas hint */}
@@ -1236,6 +1743,31 @@ export function WhiteboardCanvas({
 
                     {/* Action Chains (PRD 5.1a): Speaking, Quiz, Dictionary, Publish Draft, Edit, Delete */}
                     <div className="flex flex-wrap items-center gap-1 ml-auto">
+                      {/* Size S / M / L quick presets */}
+                      <div
+                        className="hidden sm:inline-flex items-center rounded-md border border-[var(--nola-border)] bg-[#FBF6EE] p-0.5 text-[10px] font-bold"
+                        role="group"
+                        aria-label="Ukuran elemen"
+                      >
+                        {[
+                          { label: 'S', w: 280 },
+                          { label: 'M', w: 440 },
+                          { label: 'L', w: 640 },
+                        ].map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => handleResizeElement(el, preset.w)}
+                            className={`rounded px-1.5 py-0.5 transition ${
+                              Math.abs(el.width - preset.w) <= 40
+                                ? 'bg-[#0B1A33] text-white'
+                                : 'text-[#4A5568] hover:text-[#0B1A33]'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
                       {el.isDraft && onPublishDraftElement && (
                         <button
                           type="button"
@@ -1357,6 +1889,59 @@ export function WhiteboardCanvas({
               </div>
             );
           })}
+          {/* Live Freehand / Shape Drawing Preview Overlay */}
+          {draftDrawing && (
+            <svg
+              className="pointer-events-none absolute inset-0 overflow-visible"
+              style={{ width: '1px', height: '1px' }}
+            >
+              {draftDrawing.kind === 'pen' && draftDrawing.points.length >= 2 && (
+                <polyline
+                  points={draftDrawing.points.map((p) => `${p[0]},${p[1]}`).join(' ')}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+              {draftDrawing.kind === 'rect' && (
+                <rect
+                  x={Math.min(draftDrawing.startX, draftDrawing.endX)}
+                  y={Math.min(draftDrawing.startY, draftDrawing.endY)}
+                  width={Math.max(4, Math.abs(draftDrawing.endX - draftDrawing.startX))}
+                  height={Math.max(4, Math.abs(draftDrawing.endY - draftDrawing.startY))}
+                  rx={10}
+                  fill="rgba(22,93,252,0.08)"
+                  stroke={strokeColor}
+                  strokeWidth={strokeWidth}
+                />
+              )}
+              {draftDrawing.kind === 'circle' && (
+                <ellipse
+                  cx={(draftDrawing.startX + draftDrawing.endX) / 2}
+                  cy={(draftDrawing.startY + draftDrawing.endY) / 2}
+                  rx={Math.max(4, Math.abs(draftDrawing.endX - draftDrawing.startX) / 2)}
+                  ry={Math.max(4, Math.abs(draftDrawing.endY - draftDrawing.startY) / 2)}
+                  fill="rgba(22,93,252,0.08)"
+                  stroke={strokeColor}
+                  strokeWidth={strokeWidth}
+                />
+              )}
+              {(draftDrawing.kind === 'line' || draftDrawing.kind === 'arrow') && (
+                <line
+                  x1={draftDrawing.startX}
+                  y1={draftDrawing.startY}
+                  x2={draftDrawing.endX}
+                  y2={draftDrawing.endY}
+                  stroke={strokeColor}
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={draftDrawing.kind === 'arrow' ? '6 4' : undefined}
+                />
+              )}
+            </svg>
+          )}
         </div>
 
         {/* Bottom-Right Mobile-Friendly Zoom & Pan Controls */}

@@ -4,7 +4,7 @@ import { checkAiRateLimit, sanitizeBoardElements, sanitizeText } from '@/lib/sec
 import { localPreview, runBoardAgent } from '@/lib/ai/board/harness';
 
 export const runtime = 'nodejs';
-export const maxDuration = 10;
+export const maxDuration = 25;
 
 const input = z.object({
   prompt: z.string().trim().min(1).max(1000),
@@ -30,8 +30,16 @@ export async function POST(request: Request) {
   if (!prompt) return Response.json({ error: 'Perintah kosong.' }, { status: 400 });
   const lang = parsed.data.language ?? teacher.preferredLanguage ?? 'id';
   const board = sanitizeBoardElements(parsed.data.existingElements);
-  const preview = await runBoardAgent(prompt, lang, board, request.signal)
-    .catch(() => localPreview(prompt, lang, board, 'agent_unavailable'));
+  const preview = await runBoardAgent(prompt, lang, board, request.signal).catch((err: unknown) => {
+    const isTimeout =
+      err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError');
+    console.warn(
+      '[NoLa ADK Board Agent] Falling back to local preview:',
+      err instanceof Error ? `${err.name}: ${err.message}` : String(err)
+    );
+    return localPreview(prompt, lang, board, isTimeout ? 'timeout' : 'agent_unavailable');
+  });
   const ok = preview.elements.length + preview.components.length > 0;
   return Response.json({
     ...preview, ok, previewOnly: true,

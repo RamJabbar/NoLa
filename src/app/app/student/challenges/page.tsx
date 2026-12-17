@@ -177,7 +177,11 @@ export default function StudentChallengesListPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/app/class/${encodeURIComponent(student.classCode)}`}
+              href={
+                student.classId
+                  ? `/app/class/${encodeURIComponent(student.classId)}`
+                  : '/app/student/classes'
+              }
               className="nola-btn-secondary text-xs"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

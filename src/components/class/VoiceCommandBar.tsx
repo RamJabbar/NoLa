@@ -9,7 +9,9 @@ import {
   MicOff,
   Send,
   ShieldCheck,
+  Sparkles,
   Square,
+  X,
 } from 'lucide-react';
 import { getSpeechLocale } from '@/lib/i18n';
 import { useI18n } from '@/components/I18nProvider';
@@ -65,10 +67,32 @@ interface VoiceCommandApiResponse {
   error?: string;
 }
 
+interface BoardAgentComponent {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  title: string;
+  alt: string;
+  svg: string;
+  shapes?: Array<Record<string, unknown>>;
+}
+
+interface BoardAgentApiResponse {
+  ok?: boolean;
+  source?: 'adk' | 'local';
+  reason?: string;
+  model?: string;
+  elements?: BoardElement[];
+  components?: BoardAgentComponent[];
+  error?: string;
+}
+
 export interface VoiceCommandBarProps {
   language: LanguageCode;
   existingElements: BoardElement[];
   disabled?: boolean;
+  floating?: boolean;
   onElementsCreated: (els: BoardElement[]) => void;
   onQuizRequested: (count: number) => void;
   onFallbackTemplate?: (transcript: string, fallbackEl?: BoardElement) => void;
@@ -87,12 +111,21 @@ export function VoiceCommandBar({
   language,
   existingElements,
   disabled = false,
+  floating = false,
   onElementsCreated,
   onQuizRequested,
   onFallbackTemplate,
 }: VoiceCommandBarProps) {
-  const { messages, isOnline } = useI18n();
+  const { lang, messages, isOnline } = useI18n();
 
+  const [mode, setMode] = useState<'fast' | 'adk'>('adk');
+  const [adkPreview, setAdkPreview] = useState<{
+    source: 'adk' | 'local';
+    reason?: string;
+    model?: string;
+    elements: BoardElement[];
+    components: BoardAgentComponent[];
+  } | null>(null);
   const [speechSupported, setSpeechSupported] = useState(true);
   const [isListening, setIsListening] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState('');
@@ -134,8 +167,50 @@ export function VoiceCommandBar({
       setErrorMsg(null);
       setStatusNotice(null);
       setWarningNotice(null);
+      setAdkPreview(null);
 
       try {
+        if (mode === 'adk') {
+          const res = await fetch('/api/ai/board-agent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              prompt: cleaned,
+              language,
+              existingElements: existingElementsRef.current,
+            }),
+          });
+          const data = (await res.json().catch(() => ({}))) as BoardAgentApiResponse;
+          if (!res.ok || data.ok === false) {
+            setErrorMsg(
+              data.error ||
+                `${messages.whiteboard.aiErrorTitle}. ${messages.whiteboard.voiceManualHint}`
+            );
+            return;
+          }
+          const els = Array.isArray(data.elements) ? data.elements : [];
+          const comps = Array.isArray(data.components) ? data.components : [];
+          setAdkPreview({
+            source: data.source === 'adk' ? 'adk' : 'local',
+            reason: data.reason,
+            model: data.model,
+            elements: els,
+            components: comps,
+          });
+          if (data.source === 'local' && data.reason === 'no_key') {
+            setWarningNotice(
+              lang === 'de'
+                ? 'GEMINI_API_KEY ist nicht gesetzt — lokale Entwurfsvorschau aktiv.'
+                : lang === 'en'
+                  ? 'GEMINI_API_KEY is not configured — showing local draft preview.'
+                  : 'GEMINI_API_KEY belum diisi — menampilkan pratinjau draf lokal.'
+            );
+          }
+          setCommandText('');
+          return;
+        }
+
         const res = await fetch('/api/ai/voice-command', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -226,7 +301,7 @@ export function VoiceCommandBar({
         setProcessing(false);
       }
     },
-    [disabled, isOnline, language, messages, onElementsCreated, onFallbackTemplate, onQuizRequested]
+    [disabled, isOnline, lang, language, messages, mode, onElementsCreated, onFallbackTemplate, onQuizRequested]
   );
 
   const stopListening = useCallback(() => {
@@ -328,11 +403,99 @@ export function VoiceCommandBar({
     void executeCommand(commandText);
   };
 
+  const handleApplyAdkPreview = () => {
+    if (!adkPreview) return;
+    const now = new Date().toISOString();
+    const svgElements: BoardElement[] = adkPreview.components
+      .filter((comp) => Array.isArray(comp.shapes) && comp.shapes.length > 0)
+      .map((comp, idx) => ({
+        id: `adk-svg-${Date.now()}-${idx}`,
+        type: 'sketch',
+        x: comp.x,
+        y: comp.y,
+        width: comp.width || 560,
+        height: comp.height || 340,
+        title: comp.title,
+        language,
+        isDraft: true,
+        content: {
+          kind: 'adk_svg',
+          alt: comp.alt,
+          shapes: comp.shapes,
+        },
+        createdAt: now,
+        updatedAt: now,
+      }));
+    const combined = [...adkPreview.elements, ...svgElements];
+    if (combined.length > 0) {
+      onElementsCreated(combined);
+    }
+    setStatusNotice(
+      lang === 'de'
+        ? `${combined.length} Entwurf(e) zur Tafel hinzugefügt.`
+        : lang === 'en'
+          ? `Added ${combined.length} draft item(s) to the board.`
+          : `${combined.length} item draf ADK diterapkan ke papan.`
+    );
+    setAdkPreview(null);
+  };
+
   return (
     <section
       aria-label={messages.whiteboard.voiceButton}
-      className="nola-card p-4 sm:p-5"
+      className={
+        floating
+          ? 'relative rounded-2xl border border-[#D5CBBF] bg-white/95 p-2.5 shadow-[0_14px_34px_rgba(11,26,51,0.14)] backdrop-blur-md'
+          : 'nola-card p-4 sm:p-5'
+      }
     >
+      {/* Engine Mode Toggle: Fast Voice/Text vs ADK Agent Preview */}
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Mode Asisten Papan"
+          className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 text-[11px] font-bold"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setMode('fast');
+              setAdkPreview(null);
+            }}
+            className={`rounded-full px-3 py-1 transition ${
+              mode === 'fast'
+                ? 'bg-[#0B1A33] text-white shadow-2xs'
+                : 'text-[#4A5568] hover:text-[#0B1A33]'
+            }`}
+          >
+            {lang === 'de' ? 'Schnellmodus' : lang === 'en' ? 'Fast Mode' : 'Mode Cepat'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('adk')}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${
+              mode === 'adk'
+                ? 'bg-[#165DFC] text-white shadow-2xs'
+                : 'text-[#4A5568] hover:text-[#0B1A33]'
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            <span>
+              {lang === 'de' ? 'ADK-Agent' : lang === 'en' ? 'ADK Agent' : 'AI ADK'}
+            </span>
+          </button>
+        </div>
+        {mode === 'adk' && (
+          <span className="text-[11px] font-medium text-[#64748B]">
+            {lang === 'de'
+              ? 'Erstellt geprüfte Entwürfe & SVG-Skizzen vor dem Anwenden'
+              : lang === 'en'
+                ? 'Generates validated draft cards & SVG sketches for preview'
+                : 'Membuat pratinjau kartu draf & ilustrasi SVG sebelum diterapkan'}
+          </span>
+        )}
+      </div>
+
       <form
         onSubmit={handleSubmit}
         className="flex flex-col gap-2 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/55 p-1.5 transition-colors focus-within:border-[#165DFC]/50 focus-within:bg-white sm:flex-row sm:items-center"
@@ -416,11 +579,127 @@ export function VoiceCommandBar({
         </div>
       )}
 
-      {/* Subtle Privacy Note */}
-      <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#64748B]/85">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nola-success)]" aria-hidden="true" />
-        <span>{messages.speaking.privacyReminder}</span>
-      </p>
+      {/* ADK Draft Preview Card (XSS-safe SVG via data URI; pops upward in floating mode) */}
+      {adkPreview && (
+        <div
+          className={
+            floating
+              ? 'absolute bottom-full left-0 right-0 z-40 mb-2.5 max-h-[60vh] overflow-y-auto rounded-2xl border-2 border-[#165DFC]/35 bg-white p-4 shadow-2xl'
+              : 'mt-3 rounded-2xl border-2 border-[#165DFC]/35 bg-[#FDFEFF] p-4 shadow-2xs'
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#165DFC]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <span>
+                  {adkPreview.source === 'adk'
+                    ? `Gemini ADK${adkPreview.model ? ` (${adkPreview.model})` : ''}`
+                    : lang === 'de'
+                      ? 'Lokale ADK-Vorschau'
+                      : lang === 'en'
+                        ? 'Local ADK Preview'
+                        : 'Pratinjau Lokal ADK'}
+                </span>
+              </span>
+              <span className="text-xs font-semibold text-[#4A5568]">
+                {adkPreview.elements.length}{' '}
+                {lang === 'de' ? 'Karten' : lang === 'en' ? 'cards' : 'kartu'}
+                {adkPreview.components.length > 0
+                  ? ` · ${adkPreview.components.length} SVG`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdkPreview(null)}
+              aria-label={messages.common.close}
+              className="rounded-lg p-1 text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {adkPreview.elements.length > 0 && (
+            <ul className="mt-2.5 space-y-1.5">
+              {adkPreview.elements.map((el) => (
+                <li
+                  key={el.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E7DFD3] bg-white px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-[#0B1A33]">
+                      {el.title || el.type}
+                    </p>
+                    {typeof el.content?.text === 'string' && el.content.text && (
+                      <p className="truncate text-[11px] text-[#64748B]">
+                        {el.content.text}
+                      </p>
+                    )}
+                  </div>
+                  <span className="shrink-0 rounded-md bg-[#F7F1E6] px-2 py-0.5 font-mono text-[10px] font-bold text-[#4A5568]">
+                    {el.type}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {adkPreview.components.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {adkPreview.components.map((comp, idx) => (
+                <figure
+                  key={`${comp.title}-${idx}`}
+                  className="overflow-hidden rounded-xl border border-[#E7DFD3] bg-white p-2"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(comp.svg)}`}
+                    alt={comp.alt}
+                    className="h-auto w-full rounded-lg border border-[#F1ECE3] bg-white"
+                  />
+                  <figcaption className="mt-1.5 truncate text-[11px] font-bold text-[#0B1A33]">
+                    {comp.title}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAdkPreview(null)}
+              className="nola-btn-secondary !min-h-9 !px-3.5 text-xs"
+            >
+              {messages.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleApplyAdkPreview}
+              disabled={adkPreview.elements.length === 0 && adkPreview.components.length === 0}
+              className="nola-btn-primary !min-h-9 !px-4 text-xs"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {lang === 'de'
+                  ? 'Auf Tafel anwenden'
+                  : lang === 'en'
+                    ? 'Apply to Board'
+                    : 'Terapkan ke Papan'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Privacy Note (hidden in compact floating mode to save canvas height) */}
+      {!floating && (
+        <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#64748B]/85">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nola-success)]" aria-hidden="true" />
+          <span>{messages.speaking.privacyReminder}</span>
+        </p>
+      )}
 
       {/* Status / Warning / Error Feedback */}
       {statusNotice && (

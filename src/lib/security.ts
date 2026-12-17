@@ -17,6 +17,7 @@ const VALID_BOARD_TYPES = new Set([
   'vocab_card',
   'sentence_analysis',
   'language_compare',
+  'sketch',
 ]);
 
 /**
