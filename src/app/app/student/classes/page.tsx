@@ -57,6 +57,7 @@ export default function StudentClassesPage() {
       joinNewPlaceholder: 'Masukkan kode kelas (mis. NOLA26)',
       joinNewBtn: 'Gabung',
       scanQrBtn: 'Scan QR / Form Lengkap',
+      setActiveBtn: 'Jadikan Aktif',
       openLiveBtn: 'Masuk Kelas Live',
       openingBtn: 'Membuka kelas...',
       activeBadge: 'Kelas Aktif',
@@ -79,6 +80,7 @@ export default function StudentClassesPage() {
       joinNewPlaceholder: 'Enter class code (e.g. NOLA26)',
       joinNewBtn: 'Join',
       scanQrBtn: 'Scan QR / Full Form',
+      setActiveBtn: 'Set Active',
       openLiveBtn: 'Open Live Class',
       openingBtn: 'Opening class...',
       activeBadge: 'Active Class',
@@ -101,6 +103,7 @@ export default function StudentClassesPage() {
       joinNewPlaceholder: 'Klassencode eingeben (z. B. NOLA26)',
       joinNewBtn: 'Beitreten',
       scanQrBtn: 'QR scannen / Vollformular',
+      setActiveBtn: 'Aktivieren',
       openLiveBtn: 'Live-Klasse öffnen',
       openingBtn: 'Klasse wird geöffnet...',
       activeBadge: 'Aktive Klasse',
@@ -159,6 +162,31 @@ export default function StudentClassesPage() {
     window.addEventListener('nola-auth-changed', onAuthChanged);
     return () => window.removeEventListener('nola-auth-changed', onAuthChanged);
   }, [loadClasses]);
+
+  const handleSwitchActiveOnly = async (item: EnrolledClassItem) => {
+    if (item.isCurrent) return;
+    setSwitchingClassId(item.classId);
+    setError(null);
+    try {
+      const res = await fetch('/api/student/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ classId: item.classId }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(errData.error ?? messages.common.error);
+        return;
+      }
+      notifyAuthChanged();
+      await loadClasses();
+    } catch {
+      setError(messages.common.error);
+    } finally {
+      setSwitchingClassId(null);
+    }
+  };
 
   const handleOpenClass = async (item: EnrolledClassItem) => {
     setSwitchingClassId(item.classId);
@@ -422,28 +450,40 @@ export default function StudentClassesPage() {
                     )}
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-[#E7DFD3] pt-3.5">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DFD3] pt-3.5">
                     <span className="truncate text-xs font-semibold text-[#64748B]">
                       {cls.nickname}
                     </span>
-                    <button
-                      type="button"
-                      disabled={isOpening}
-                      onClick={() => void handleOpenClass(cls)}
-                      className="nola-btn-primary min-h-[40px] shrink-0 px-4 text-xs"
-                    >
-                      {isOpening ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          <span>{copy.openingBtn}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>{copy.openLiveBtn}</span>
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </>
+                    <div className="flex items-center gap-2">
+                      {!cls.isCurrent && (
+                        <button
+                          type="button"
+                          disabled={isOpening}
+                          onClick={() => void handleSwitchActiveOnly(cls)}
+                          className="nola-btn-secondary min-h-[40px] shrink-0 px-3 text-xs"
+                        >
+                          <span>{copy.setActiveBtn}</span>
+                        </button>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isOpening}
+                        onClick={() => void handleOpenClass(cls)}
+                        className="nola-btn-primary min-h-[40px] shrink-0 px-4 text-xs"
+                      >
+                        {isOpening ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            <span>{copy.openingBtn}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{copy.openLiveBtn}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </article>
               </ScrollReveal>

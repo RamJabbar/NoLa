@@ -89,32 +89,49 @@ export function toTeacherSessionUser(row: Pick<TeacherDbRow, 'id' | 'name' | 'em
 }
 
 /**
- * Finds the student account's most recent classroom enrollment (if any) for quiz/board FKs.
+ * Finds the student account's preferred (if enrolled) or most recent classroom enrollment.
  */
 export function findLatestStudentEnrollment(
   db: Database.Database,
-  accountId: string
+  accountId: string,
+  preferredClassId?: string
 ): EnrolledClassInfo | null {
-  const row = db
-    .prepare(
-      `SELECT s.id AS student_record_id, s.nickname, c.id AS class_id, c.class_code, c.name AS class_name,
-              (SELECT sess.id FROM sessions sess WHERE sess.class_id = c.id AND sess.is_active = 1 ORDER BY sess.started_at DESC LIMIT 1) AS active_session_id
-       FROM students s
-       JOIN classes c ON c.id = s.class_id
-       WHERE s.account_id = ?
-       ORDER BY s.updated_at DESC
-       LIMIT 1`
-    )
-    .get(accountId) as
-    | {
-        student_record_id: string;
-        nickname: string;
-        class_id: string;
-        class_code: string;
-        class_name: string;
-        active_session_id: string | null;
-      }
-    | undefined;
+  type EnrollmentRow = {
+    student_record_id: string;
+    nickname: string;
+    class_id: string;
+    class_code: string;
+    class_name: string;
+    active_session_id: string | null;
+  };
+
+  let row: EnrollmentRow | undefined;
+  if (preferredClassId) {
+    row = db
+      .prepare(
+        `SELECT s.id AS student_record_id, s.nickname, c.id AS class_id, c.class_code, c.name AS class_name,
+                (SELECT sess.id FROM sessions sess WHERE sess.class_id = c.id AND sess.is_active = 1 ORDER BY sess.started_at DESC LIMIT 1) AS active_session_id
+         FROM students s
+         JOIN classes c ON c.id = s.class_id
+         WHERE s.account_id = ? AND c.id = ?
+         LIMIT 1`
+      )
+      .get(accountId, preferredClassId) as EnrollmentRow | undefined;
+  }
+
+  if (!row) {
+    row = db
+      .prepare(
+        `SELECT s.id AS student_record_id, s.nickname, c.id AS class_id, c.class_code, c.name AS class_name,
+                (SELECT sess.id FROM sessions sess WHERE sess.class_id = c.id AND sess.is_active = 1 ORDER BY sess.started_at DESC LIMIT 1) AS active_session_id
+         FROM students s
+         JOIN classes c ON c.id = s.class_id
+         WHERE s.account_id = ?
+         ORDER BY s.updated_at DESC
+         LIMIT 1`
+      )
+      .get(accountId) as EnrollmentRow | undefined;
+  }
 
   if (!row) return null;
   return {
@@ -168,13 +185,11 @@ export function enrollStudentAccountInClass(
     | undefined;
 
   if (existing) {
-    if (!existing.account_id) {
-      db.prepare('UPDATE students SET account_id = ?, updated_at = ? WHERE id = ?').run(
-        account.id,
-        now,
-        existing.id
-      );
-    }
+    db.prepare('UPDATE students SET account_id = COALESCE(account_id, ?), updated_at = ? WHERE id = ?').run(
+      account.id,
+      now,
+      existing.id
+    );
   } else {
     const studentRecordId = generateId('student');
     db.prepare(
@@ -238,10 +253,11 @@ export function toStudentSessionUser(
 }
 
 export async function findLatestStudentEnrollmentAsync(
-  accountId: string
+  accountId: string,
+  preferredClassId?: string
 ): Promise<EnrolledClassInfo | null> {
   if (!isFirebaseDataStore()) {
-    return findLatestStudentEnrollment(getDb(), accountId);
+    return findLatestStudentEnrollment(getDb(), accountId, preferredClassId);
   }
   const [studentRows, classRows, sessionRows] = await Promise.all([
     listFirebaseTable<Record<string, unknown>>('students'),
@@ -256,20 +272,22 @@ export async function findLatestStudentEnrollmentAsync(
     .map(normalizeStudent)
     .filter((s) => s.account_id === accountId && classMap.has(s.class_id))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const latest = students[0];
-  if (!latest) return null;
-  const cls = classMap.get(latest.class_id)!;
+  const selected =
+    (preferredClassId ? students.find((s) => s.class_id === preferredClassId) : undefined) ??
+    students[0];
+  if (!selected) return null;
+  const cls = classMap.get(selected.class_id)!;
   const activeSession = sessionRows
     .map(normalizeSession)
     .filter((s) => s.class_id === cls.id && s.is_active === 1)
     .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
 
   return {
-    studentRecordId: latest.id,
+    studentRecordId: selected.id,
     classId: cls.id,
     classCode: cls.class_code,
     className: cls.name,
-    nickname: latest.nickname,
+    nickname: selected.nickname,
     activeSessionId: activeSession?.id ?? null,
   };
 }
@@ -301,10 +319,12 @@ export function enrollStudentAccountInSnapshot(
   );
 
   if (existing) {
-    if (!existing.account_id) {
-      existing = { ...existing, account_id: account.id, updated_at: now };
-      snapPut(data, 'students', [existing.id], existing as unknown as Record<string, unknown>);
-    }
+    existing = {
+      ...existing,
+      account_id: existing.account_id || account.id,
+      updated_at: now,
+    };
+    snapPut(data, 'students', [existing.id], existing as unknown as Record<string, unknown>);
   } else {
     const studentRecordId = generateId('student');
     existing = {

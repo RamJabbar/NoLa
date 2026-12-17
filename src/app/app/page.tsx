@@ -8,7 +8,6 @@ import {
   BookOpen,
   GraduationCap,
   LayoutDashboard,
-  Mic,
   Newspaper,
   QrCode,
   ShieldCheck,
@@ -57,7 +56,7 @@ export default function WorkspacePage() {
       speakingDesc: 'Latihan membaca & koreksi per kata tanpa simpan audio',
       madingDesc: 'Arsip materi baca-saja yang dipublikasikan guru',
       teacherHint: 'Kelola kelas, papan suara live, kuis, dan materi',
-      studentHint: 'Masuk kelas cepat lewat kode atau scan QR tanpa email',
+      studentHint: 'Masuk atau daftar akun siswa (NIS / Email) untuk ikut banyak kelas & simpan progres',
       teacherClassesTitle: 'Kelas Saya',
       teacherClassesDesc: 'Buka kelas aktif, papan tulis live, dan sesi belajar',
       teacherChallengesDesc: 'Buat & bagikan tantangan kosakata atau kalimat ke kelas',
@@ -74,7 +73,7 @@ export default function WorkspacePage() {
       speakingDesc: 'Reading practice & word-by-word feedback with zero stored audio',
       madingDesc: 'Read-only class material archive published by teachers',
       teacherHint: 'Manage classes, live voice whiteboard, quizzes, and materials',
-      studentHint: 'Join any classroom fast via code or QR scan—no email required',
+      studentHint: 'Sign in or create a student account (NIS / Email) to join multiple classes & save progress',
       teacherClassesTitle: 'My Classes',
       teacherClassesDesc: 'Open your classes, live whiteboard, and active sessions',
       teacherChallengesDesc: 'Create & share vocabulary or speaking challenges',
@@ -91,7 +90,7 @@ export default function WorkspacePage() {
       speakingDesc: 'Leseübung & wortgenaues Feedback ohne gespeicherte Audioaufnahmen',
       madingDesc: 'Schreibgeschütztes Materialarchiv deiner Lehrkräfte',
       teacherHint: 'Klassen, Live-Sprachtafel, Quizze und Materialien verwalten',
-      studentHint: 'Schnell per Code oder QR-Scan beitreten – ohne E-Mail',
+      studentHint: 'Schülerkonto (NIS / E-Mail) anmelden oder erstellen für mehrere Klassen & Fortschritt',
       teacherClassesTitle: 'Meine Klassen',
       teacherClassesDesc: 'Aktive Klassen, Live-Tafel und Lernsitzungen öffnen',
       teacherChallengesDesc: 'Aufgaben erstellen & mit deinen Klassen teilen',
@@ -112,13 +111,6 @@ export default function WorkspacePage() {
       desc: copy.dictDesc,
       icon: BookOpen,
       tone: 'bg-[#EEF4FF] text-[#165DFC]',
-    },
-    {
-      href: '/app/speaking',
-      label: m.nav.speaking,
-      desc: copy.speakingDesc,
-      icon: Mic,
-      tone: 'bg-[#FFF3EB] text-[#FF6B1A]',
     },
     {
       href: '/app/mading',
@@ -387,11 +379,11 @@ export default function WorkspacePage() {
 
           <ScrollReveal delay={110} className="h-full">
             <Link
-              href="/app/join"
+              href="/app/login?role=student"
               className="nola-card-interactive group flex h-full items-center gap-4 px-5 py-5 text-[#0B1A33] sm:px-6 sm:py-6"
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0B1A33] text-white transition-all duration-200 group-hover:scale-105 group-hover:rotate-3 group-hover:bg-[#165DFC]">
-                <QrCode aria-hidden="true" size={24} />
+                <User aria-hidden="true" size={24} />
               </span>
               <div className="min-w-0 flex-1">
                 <span className="block text-base font-extrabold group-hover:text-[#165DFC] sm:text-lg">

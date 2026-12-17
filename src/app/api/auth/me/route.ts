@@ -83,8 +83,8 @@ export async function GET(request: Request): Promise<NextResponse> {
         if (rawAcct) {
           const accountRow = normalizeStudentAccount(rawAcct as Record<string, unknown>);
           const enrollment = useFirebase
-            ? await findLatestStudentEnrollmentAsync(accountRow.id)
-            : findLatestStudentEnrollment(db!, accountRow.id);
+            ? await findLatestStudentEnrollmentAsync(accountRow.id, cookieStudent.classId || undefined)
+            : findLatestStudentEnrollment(db!, accountRow.id, cookieStudent.classId || undefined);
           const baseStudent = toStudentSessionUser(accountRow, enrollment);
           const stats = enrollment
             ? useFirebase

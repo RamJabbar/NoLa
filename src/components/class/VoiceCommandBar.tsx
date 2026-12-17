@@ -96,6 +96,7 @@ export interface VoiceCommandBarProps {
   onElementsCreated: (els: BoardElement[]) => void;
   onQuizRequested: (count: number) => void;
   onFallbackTemplate?: (transcript: string, fallbackEl?: BoardElement) => void;
+  onAgentBusyChange?: (busy: boolean, promptText?: string) => void;
 }
 
 function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
@@ -115,10 +116,12 @@ export function VoiceCommandBar({
   onElementsCreated,
   onQuizRequested,
   onFallbackTemplate,
+  onAgentBusyChange,
 }: VoiceCommandBarProps) {
   const { lang, messages, isOnline } = useI18n();
 
   const [mode, setMode] = useState<'fast' | 'adk'>('adk');
+  const [permissionMode, setPermissionMode] = useState<'auto' | 'confirm'>('auto');
   const [adkPreview, setAdkPreview] = useState<{
     source: 'adk' | 'local';
     reason?: string;
@@ -157,6 +160,34 @@ export function VoiceCommandBar({
     };
   }, []);
 
+  const buildAdkElements = useCallback(
+    (els: BoardElement[], comps: BoardAgentComponent[]): BoardElement[] => {
+      const now = new Date().toISOString();
+      const svgElements: BoardElement[] = comps
+        .filter((comp) => Array.isArray(comp.shapes) && comp.shapes.length > 0)
+        .map((comp, idx) => ({
+          id: `adk-svg-${Date.now()}-${idx}`,
+          type: 'sketch',
+          x: comp.x,
+          y: comp.y,
+          width: comp.width || 560,
+          height: comp.height || 340,
+          title: comp.title,
+          language,
+          isDraft: true,
+          content: {
+            kind: 'adk_svg',
+            alt: comp.alt,
+            shapes: comp.shapes,
+          },
+          createdAt: now,
+          updatedAt: now,
+        }));
+      return [...els, ...svgElements];
+    },
+    [language]
+  );
+
   const executeCommand = useCallback(
     async (rawTranscript: string) => {
       const cleaned = rawTranscript.trim();
@@ -168,6 +199,7 @@ export function VoiceCommandBar({
       setStatusNotice(null);
       setWarningNotice(null);
       setAdkPreview(null);
+      onAgentBusyChange?.(true, cleaned);
 
       try {
         if (mode === 'adk') {
@@ -191,13 +223,6 @@ export function VoiceCommandBar({
           }
           const els = Array.isArray(data.elements) ? data.elements : [];
           const comps = Array.isArray(data.components) ? data.components : [];
-          setAdkPreview({
-            source: data.source === 'adk' ? 'adk' : 'local',
-            reason: data.reason,
-            model: data.model,
-            elements: els,
-            components: comps,
-          });
           if (data.source === 'local' && data.reason === 'no_key') {
             setWarningNotice(
               lang === 'de'
@@ -207,6 +232,25 @@ export function VoiceCommandBar({
                   : 'GEMINI_API_KEY belum diisi — menampilkan pratinjau draf lokal.'
             );
           }
+
+          // Mode Auto (No Permission): immediately animate & apply onto the whiteboard!
+          if (permissionMode === 'auto') {
+            const combined = buildAdkElements(els, comps);
+            if (combined.length > 0) {
+              onElementsCreated(combined);
+            }
+            setCommandText('');
+            return;
+          }
+
+          // Mode Request Permission: show preview card for teacher approval first
+          setAdkPreview({
+            source: data.source === 'adk' ? 'adk' : 'local',
+            reason: data.reason,
+            model: data.model,
+            elements: els,
+            components: comps,
+          });
           setCommandText('');
           return;
         }
@@ -299,9 +343,23 @@ export function VoiceCommandBar({
       } finally {
         processingRef.current = false;
         setProcessing(false);
+        onAgentBusyChange?.(false);
       }
     },
-    [disabled, isOnline, lang, language, messages, mode, onElementsCreated, onFallbackTemplate, onQuizRequested]
+    [
+      buildAdkElements,
+      disabled,
+      isOnline,
+      lang,
+      language,
+      messages,
+      mode,
+      onAgentBusyChange,
+      onElementsCreated,
+      onFallbackTemplate,
+      onQuizRequested,
+      permissionMode,
+    ]
   );
 
   const stopListening = useCallback(() => {
@@ -405,28 +463,7 @@ export function VoiceCommandBar({
 
   const handleApplyAdkPreview = () => {
     if (!adkPreview) return;
-    const now = new Date().toISOString();
-    const svgElements: BoardElement[] = adkPreview.components
-      .filter((comp) => Array.isArray(comp.shapes) && comp.shapes.length > 0)
-      .map((comp, idx) => ({
-        id: `adk-svg-${Date.now()}-${idx}`,
-        type: 'sketch',
-        x: comp.x,
-        y: comp.y,
-        width: comp.width || 560,
-        height: comp.height || 340,
-        title: comp.title,
-        language,
-        isDraft: true,
-        content: {
-          kind: 'adk_svg',
-          alt: comp.alt,
-          shapes: comp.shapes,
-        },
-        createdAt: now,
-        updatedAt: now,
-      }));
-    const combined = [...adkPreview.elements, ...svgElements];
+    const combined = buildAdkElements(adkPreview.elements, adkPreview.components);
     if (combined.length > 0) {
       onElementsCreated(combined);
     }
@@ -486,13 +523,36 @@ export function VoiceCommandBar({
           </button>
         </div>
         {mode === 'adk' && (
-          <span className="text-[11px] font-medium text-[#64748B]">
-            {lang === 'de'
-              ? 'Erstellt geprüfte Entwürfe & SVG-Skizzen vor dem Anwenden'
-              : lang === 'en'
-                ? 'Generates validated draft cards & SVG sketches for preview'
-                : 'Membuat pratinjau kartu draf & ilustrasi SVG sebelum diterapkan'}
-          </span>
+          <div
+            role="group"
+            aria-label="Mode izin AI Agent"
+            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[11px] font-bold"
+          >
+            <button
+              type="button"
+              onClick={() => setPermissionMode('auto')}
+              title="Agent langsung menggambar & membuat materi tanpa perlu konfirmasi"
+              className={`rounded-full px-2.5 py-0.5 transition ${
+                permissionMode === 'auto'
+                  ? 'bg-[#FF6B1A] text-white shadow-2xs'
+                  : 'text-[#4A5568] hover:text-[#0B1A33]'
+              }`}
+            >
+              {lang === 'de' ? 'Auto (Direkt)' : lang === 'en' ? 'Auto (Direct)' : 'Auto (Langsung)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPermissionMode('confirm')}
+              title="Agent meminta konfirmasi pratinjau sebelum diterapkan ke papan"
+              className={`rounded-full px-2.5 py-0.5 transition ${
+                permissionMode === 'confirm'
+                  ? 'bg-[#0B1A33] text-white shadow-2xs'
+                  : 'text-[#4A5568] hover:text-[#0B1A33]'
+              }`}
+            >
+              {lang === 'de' ? 'Mit Freigabe' : lang === 'en' ? 'Ask First' : 'Minta Izin'}
+            </button>
+          </div>
         )}
       </div>
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStudentSession, setSessionCookie } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import { listFirebaseTable, readFirebaseRecord } from '@/lib/db/firebase-store';
+import { listFirebaseTable, readFirebaseRecord, transactFirebase } from '@/lib/db/firebase-store';
 import {
   handleFirebaseRouteError,
   isFirebaseDataStore,
@@ -10,6 +10,7 @@ import {
   normalizeSession,
   normalizeStudent,
   normalizeStudentAccount,
+  snapPut,
 } from '@/lib/db/firebase-utils';
 import { jsonError, parseJsonBody } from '@/app/api/_lib/helpers';
 import { toStudentSessionUser, type StudentAccountDbRow } from '@/app/api/_lib/auth-service';
@@ -237,6 +238,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       targetNickname = matched.nickname;
       targetClassName = cls.name;
       targetClassCode = cls.class_code;
+      const now = new Date().toISOString();
+      await transactFirebase((snap) => {
+        snapPut(snap, 'students', [matched.id], {
+          ...matched,
+          updated_at: now,
+        } as unknown as Record<string, unknown>);
+      });
       if (rawAccount) {
         accountRow = normalizeStudentAccount(rawAccount);
       }
@@ -280,6 +288,10 @@ export async function POST(request: Request): Promise<NextResponse> {
       targetNickname = row.nickname;
       targetClassName = row.class_name;
       targetClassCode = row.class_code;
+      db.prepare('UPDATE students SET updated_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        row.student_record_id
+      );
 
       if (studentSession.accountId) {
         const acct = db

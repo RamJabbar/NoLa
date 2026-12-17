@@ -13,7 +13,6 @@ import {
   Loader2,
   LogIn,
   Play,
-  QrCode,
   User,
   UserPlus,
 } from 'lucide-react';
@@ -975,19 +974,8 @@ function UnifiedAuthContent() {
         )}
       </div>
 
-      {/* Quick Class Code Join Cross-link */}
-      <div className="mt-6 text-center">
-        <Link
-          href="/app/join"
-          className="nola-btn-secondary !min-h-10 !px-5 !text-sm"
-        >
-          <QrCode className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
-          <span>{messages.landing.joinAsStudent}</span>
-        </Link>
-      </div>
-
       {/* Subtle Management Portal Link */}
-      <div className="mt-4 text-center">
+      <div className="mt-6 text-center">
         <Link
           href="/app/manajemen/login"
           className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#64748B] transition-colors hover:text-[#0B1A33] hover:underline"

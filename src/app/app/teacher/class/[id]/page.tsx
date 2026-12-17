@@ -17,6 +17,7 @@ import {
   Columns2,
   Copy,
   Download,
+  ExternalLink,
   FileDown,
   FileText,
   Hand,
@@ -58,6 +59,7 @@ import { SaveMaterialModal } from '@/components/class/SaveMaterialModal';
 import { VoiceCommandBar } from '@/components/class/VoiceCommandBar';
 import {
   WhiteboardCanvas,
+  type AgentCursorState,
   type CanvasTool,
 } from '@/components/whiteboard/WhiteboardCanvas';
 import { useLiveSession } from '@/hooks/useLiveSession';
@@ -79,7 +81,18 @@ import type {
   WheelResult,
 } from '@/types';
 
-type DrawerTab = 'attendance' | 'quiz' | 'access';
+type DrawerTab = 'attendance' | 'quiz' | 'access' | 'challenges';
+
+interface ClassChallengeSummary {
+  id: string;
+  title: string;
+  language: LanguageCode;
+  difficulty: 'easy' | 'medium' | 'hard';
+  questionCount?: number;
+  shareCode?: string | null;
+  isActive?: boolean;
+  dueAt?: string | null;
+}
 
 interface ToastMessage {
   kind: 'success' | 'error' | 'info';
@@ -444,10 +457,15 @@ export default function TeacherClassStudioPage() {
 
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('attendance');
+  const [classChallenges, setClassChallenges] = useState<ClassChallengeSummary[]>([]);
+  const [loadingChallenges, setLoadingChallenges] = useState(false);
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
   const [strokeColor, setStrokeColor] = useState<string>('#0B1A33');
   const [strokeWidth, setStrokeWidth] = useState<number>(4);
   const [leftPopover, setLeftPopover] = useState<'none' | 'pen' | 'shapes' | 'cards'>('none');
+  const [agentCursor, setAgentCursor] = useState<AgentCursorState | null>(null);
+  const [animatingElements, setAnimatingElements] = useState<BoardElement[] | null>(null);
+  const agentAnimTokenRef = useRef<number>(0);
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -551,6 +569,32 @@ export default function TeacherClassStudioPage() {
   useEffect(() => {
     void fetchClassDetails();
   }, [fetchClassDetails]);
+
+  const fetchClassChallenges = useCallback(async () => {
+    if (!classId) return;
+    setLoadingChallenges(true);
+    try {
+      const res = await fetch(
+        `/api/challenges?role=teacher&classId=${encodeURIComponent(classId)}`,
+        { credentials: 'same-origin', cache: 'no-store' }
+      );
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        challenges?: ClassChallengeSummary[];
+      };
+      setClassChallenges(Array.isArray(data.challenges) ? data.challenges : []);
+    } catch {
+      // Ignore offline error
+    } finally {
+      setLoadingChallenges(false);
+    }
+  }, [classId]);
+
+  useEffect(() => {
+    if (drawerOpen && drawerTab === 'challenges') {
+      void fetchClassChallenges();
+    }
+  }, [drawerOpen, drawerTab, fetchClassChallenges]);
 
   const {
     connectionStatus,
@@ -723,12 +767,130 @@ export default function TeacherClassStudioPage() {
     showToast('success', 'Elemen baru ditambahkan ke papan tulis.');
   };
 
+  const handleAgentBusyChange = useCallback((busy: boolean, promptText?: string) => {
+    if (busy) {
+      agentAnimTokenRef.current += 1;
+      const base = elementsRef.current;
+      const targetX = base.length > 0 ? Math.min(680, base[base.length - 1].x + 180) : 260;
+      const targetY = base.length > 0 ? Math.min(340, base[base.length - 1].y + 80) : 180;
+      setAgentCursor({
+        active: true,
+        x: targetX,
+        y: targetY,
+        label: promptText ? `Merancang: "${promptText.slice(0, 26)}..."` : 'Merancang materi...',
+        phase: 'thinking',
+      });
+    } else {
+      setAgentCursor((prev) => (prev?.phase === 'thinking' ? null : prev));
+    }
+  }, []);
+
   const handleVoiceElementsCreated = useCallback(
     (created: BoardElement[]) => {
       if (created.length === 0) return;
-      appendElements(created);
-      setSelectedElementId(created[created.length - 1].id);
-      showToast('success', `${created.length} elemen ditambahkan dari perintah suara.`);
+
+      const token = ++agentAnimTokenRef.current;
+      const baseElements = [...elementsRef.current];
+
+      void (async () => {
+        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+        const working = [...baseElements];
+
+        for (const el of created) {
+          if (agentAnimTokenRef.current !== token) return;
+
+          const isAdkSvg =
+            el.type === 'sketch' &&
+            el.content?.kind === 'adk_svg' &&
+            Array.isArray(el.content.shapes) &&
+            el.content.shapes.length > 0;
+
+          if (isAdkSvg) {
+            const allShapes = el.content.shapes as Array<{
+              kind?: string;
+              points?: number[];
+              label?: string;
+            }>;
+            const progressiveEl: BoardElement = {
+              ...el,
+              content: { ...el.content, shapes: [] },
+            };
+            working.push(progressiveEl);
+            const idxInWorking = working.length - 1;
+            setAnimatingElements([...working]);
+
+            setAgentCursor({
+              active: true,
+              x: el.x + 48,
+              y: el.y + 44,
+              label: `Menyiapkan sketsa: ${el.title || 'Ilustrasi'}`,
+              phase: 'drawing',
+            });
+            await sleep(220);
+
+            const stepDelay = Math.max(70, Math.min(150, Math.round(1800 / Math.max(1, allShapes.length))));
+            const drawnShapes: unknown[] = [];
+
+            for (const shape of allShapes) {
+              if (agentAnimTokenRef.current !== token) return;
+              const pts = Array.isArray(shape.points) ? shape.points : [];
+              const sx = typeof pts[0] === 'number' ? pts[0] : 320;
+              const sy = typeof pts[1] === 'number' ? pts[1] : 180;
+              const cursorX = Math.round(el.x + (sx / 640) * Math.max(240, el.width));
+              const cursorY = Math.round(el.y + 52 + (sy / 360) * Math.max(160, el.height - 52));
+
+              setAgentCursor({
+                active: true,
+                x: cursorX,
+                y: cursorY,
+                label: shape.label
+                  ? `Menulis: ${shape.label}`
+                  : `Menggambar ${shape.kind || 'bentuk'}...`,
+                phase: 'drawing',
+              });
+
+              drawnShapes.push(shape);
+              working[idxInWorking] = {
+                ...el,
+                content: { ...el.content, shapes: [...drawnShapes] },
+              };
+              setAnimatingElements([...working]);
+              await sleep(stepDelay);
+            }
+          } else {
+            setAgentCursor({
+              active: true,
+              x: Math.round(el.x + Math.min(180, el.width / 2)),
+              y: Math.round(el.y + 36),
+              label: `Membuat: ${el.title || el.type}`,
+              phase: 'placing',
+            });
+            await sleep(240);
+            if (agentAnimTokenRef.current !== token) return;
+            working.push(el);
+            setAnimatingElements([...working]);
+            await sleep(160);
+          }
+        }
+
+        if (agentAnimTokenRef.current !== token) return;
+        setAnimatingElements(null);
+        appendElements(created);
+        setSelectedElementId(created[created.length - 1].id);
+        const lastEl = created[created.length - 1];
+        setAgentCursor({
+          active: true,
+          x: Math.round(lastEl.x + Math.min(200, lastEl.width / 2)),
+          y: Math.round(lastEl.y + 24),
+          label: 'Selesai ✓',
+          phase: 'done',
+        });
+        showToast('success', `${created.length} elemen berhasil dibuat oleh NoLa AI.`);
+        await sleep(900);
+        if (agentAnimTokenRef.current === token) {
+          setAgentCursor(null);
+        }
+      })();
     },
     [appendElements, showToast]
   );
@@ -1444,7 +1606,7 @@ export default function TeacherClassStudioPage() {
       <div className="relative h-full w-full overflow-hidden">
         {/* Edge-to-Edge Full-Screen Interactive Whiteboard */}
         <WhiteboardCanvas
-          elements={elements}
+          elements={animatingElements ?? elements}
           editable={true}
           selectedId={selectedElementId}
           onSelect={setSelectedElementId}
@@ -1460,6 +1622,7 @@ export default function TeacherClassStudioPage() {
           onActiveToolChange={setActiveTool}
           strokeColor={strokeColor}
           strokeWidth={strokeWidth}
+          agentCursor={agentCursor}
         />
 
         {/* LEFT VERTICAL RAIL: Presensi, Kuis, Akses Edit, Tantangan + Pen, Shape, Size, Kartu, Edit/Hapus */}
@@ -1558,13 +1721,26 @@ export default function TeacherClassStudioPage() {
           </span>
 
           <span className="nola-tip-wrap">
-            <Link
-              href="/app/teacher/challenges"
-              aria-label="Kelola Tantangan"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#475569] transition hover:bg-[#FFF3EB] hover:text-[#FF6B1A]"
+            <button
+              type="button"
+              onClick={() => {
+                setLeftPopover('none');
+                if (drawerOpen && drawerTab === 'challenges') {
+                  setDrawerOpen(false);
+                } else {
+                  setDrawerTab('challenges');
+                  setDrawerOpen(true);
+                }
+              }}
+              aria-label="Tantangan Kelas"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                drawerOpen && drawerTab === 'challenges'
+                  ? 'bg-[#0B1A33] text-white'
+                  : 'text-[#475569] hover:bg-[#FFF3EB] hover:text-[#FF6B1A]'
+              }`}
             >
               <Trophy className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            </button>
             <span className="nola-tip" role="tooltip">
               Tantangan Kelas
             </span>
@@ -1887,6 +2063,7 @@ export default function TeacherClassStudioPage() {
             onElementsCreated={handleVoiceElementsCreated}
             onQuizRequested={(count) => void handleVoiceQuizRequested(count)}
             onFallbackTemplate={handleVoiceFallbackTemplate}
+            onAgentBusyChange={handleAgentBusyChange}
           />
         </div>
 
@@ -1902,7 +2079,7 @@ export default function TeacherClassStudioPage() {
               <div
                 role="tablist"
                 aria-label="Menu panel kelas"
-                className="grid flex-1 grid-cols-3 gap-1"
+                className="grid flex-1 grid-cols-4 gap-1"
               >
               <button
                 type="button"
@@ -1953,19 +2130,36 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'access'}
                 aria-controls="drawer-panel-access"
                 onClick={() => setDrawerTab('access')}
-                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold transition-colors ${
                   drawerTab === 'access'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                <span>Akses Edit</span>
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>Akses</span>
                 {editRequests.length > 0 && (
-                  <span className="rounded-full bg-[var(--nola-accent)] px-1.5 text-[10px] text-white sm:text-[11px]">
+                  <span className="rounded-full bg-[var(--nola-accent)] px-1.5 text-[9px] text-white">
                     {editRequests.length}
                   </span>
                 )}
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="drawer-tab-challenges"
+                aria-selected={drawerTab === 'challenges'}
+                aria-controls="drawer-panel-challenges"
+                onClick={() => setDrawerTab('challenges')}
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold transition-colors ${
+                  drawerTab === 'challenges'
+                    ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
+                    : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5 shrink-0 text-[#FF6B1A]" />
+                <span>Tugas</span>
               </button>
               </div>
               <button
@@ -2175,6 +2369,89 @@ export default function TeacherClassStudioPage() {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {drawerTab === 'challenges' && (
+                <div
+                  id="drawer-panel-challenges"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-challenges"
+                  className="space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#0B1A33]">
+                        Tantangan Kelas Ini
+                      </h3>
+                      <p className="text-[11px] text-[#64748B]">
+                        Tetap di sesi papan tulis tanpa keluar ruangan.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchClassChallenges()}
+                      disabled={loadingChallenges}
+                      aria-label="Muat ulang tantangan"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7DFD3] bg-white text-[#475569] hover:bg-[#FBF6EE]"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${loadingChallenges ? 'animate-spin' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  {loadingChallenges ? (
+                    <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#FF6B1A]" />
+                      <span>Memuat tantangan...</span>
+                    </div>
+                  ) : classChallenges.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#D5CBBF] bg-[#FBF6EE] p-4 text-center text-xs text-[#64748B]">
+                      Belum ada tantangan di kelas ini.
+                    </div>
+                  ) : (
+                    <ul className="space-y-2">
+                      {classChallenges.map((ch) => (
+                        <li
+                          key={ch.id}
+                          className="rounded-xl border border-[#E7DFD3] bg-white p-3 text-xs shadow-2xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-extrabold text-[#0B1A33] leading-snug">
+                              {ch.title}
+                            </p>
+                            <span className="shrink-0 rounded-md bg-[#EEF4FF] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#165DFC]">
+                              {ch.language}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                            <span className="rounded bg-[#F7F1E6] px-1.5 py-0.5 font-semibold capitalize text-[#0B1A33]">
+                              {ch.difficulty}
+                            </span>
+                            {typeof ch.questionCount === 'number' && (
+                              <span>{ch.questionCount} soal</span>
+                            )}
+                            {ch.shareCode && (
+                              <span className="rounded bg-[#FFF3EB] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B94100]">
+                                {ch.shareCode}
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <a
+                    href="/app/teacher/challenges"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="nola-btn-primary !min-h-10 w-full text-xs"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Kelola / Buat Tantangan (Tab Baru)</span>
+                  </a>
                 </div>
               )}
             </div>

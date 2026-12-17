@@ -27,6 +27,7 @@ import {
   Pencil,
   RotateCcw,
   Send,
+  Sparkles,
   SplitSquareHorizontal,
   Table2,
   Trash2,
@@ -40,6 +41,14 @@ import { getSpeechLocale } from '@/lib/i18n';
 import type { BoardElement, LanguageCode, SentencePartRole } from '@/types';
 
 export type CanvasTool = 'select' | 'pan' | 'pen' | 'rect' | 'circle' | 'line' | 'arrow';
+
+export interface AgentCursorState {
+  active: boolean;
+  x: number;
+  y: number;
+  label: string;
+  phase: 'thinking' | 'drawing' | 'placing' | 'done';
+}
 
 export interface WhiteboardCanvasProps {
   elements: BoardElement[];
@@ -58,6 +67,7 @@ export interface WhiteboardCanvasProps {
   onActiveToolChange?: (tool: CanvasTool) => void;
   strokeColor?: string;
   strokeWidth?: number;
+  agentCursor?: AgentCursorState | null;
 }
 
 const MIN_ZOOM = 0.35;
@@ -376,9 +386,11 @@ function renderElementBody(el: BoardElement) {
     case 'text': {
       const text = String(c.text ?? c.body ?? '');
       return (
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--nola-ink)] break-words">
-          {text || 'Catatan kosong'}
-        </p>
+        <div className="rounded-xl border border-[#EBE3D9] bg-[#FDFBF7] px-3.5 py-3">
+          <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#0B1A33] break-words">
+            {text || 'Catatan kosong'}
+          </p>
+        </div>
       );
     }
 
@@ -399,60 +411,96 @@ function renderElementBody(el: BoardElement) {
         .filter((n) => n.label.trim().length > 0);
 
       const cols = nodes.length >= 2 ? 2 : 1;
+      const BRANCH_PALETTE = [
+        { stroke: '#165DFC', card: 'border-l-[#165DFC] bg-[#F8FAFF]', pill: 'bg-[#EEF4FF] text-[#165DFC]' },
+        { stroke: '#FF6B1A', card: 'border-l-[#FF6B1A] bg-[#FFFBF7]', pill: 'bg-[#FFF3EB] text-[#B94100]' },
+        { stroke: '#166534', card: 'border-l-[#166534] bg-[#F7FDF9]', pill: 'bg-[#ECFDF3] text-[#166534]' },
+        { stroke: '#6D28D9', card: 'border-l-[#6D28D9] bg-[#FAF8FF]', pill: 'bg-[#F3E8FF] text-[#6D28D9]' },
+      ];
 
       return (
-        <div className="space-y-2.5">
-          {/* Center hub */}
+        <div className="space-y-1.5">
+          {/* Editorial Center Hub */}
           <div className="flex justify-center">
-            <div className="rounded-xl bg-[var(--nola-primary)] px-4 py-2 text-center text-sm font-bold text-white shadow-sm">
-              {center}
+            <div className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#0B1A33] bg-gradient-to-br from-[#165DFC] to-[#1D4ED8] px-4 py-2 text-center text-sm font-extrabold tracking-tight text-white shadow-[0_3px_0_#0B1A33]">
+              <span className="h-2 w-2 rounded-full bg-[#FF6B1A] ring-2 ring-white/50" aria-hidden="true" />
+              <span>{center}</span>
             </div>
           </div>
 
-          {/* Visual SVG connector tree */}
+          {/* Organic Curved Bezier Mind-Map Connectors */}
           {nodes.length > 0 && (
             <svg
-              viewBox="0 0 200 26"
-              className="mx-auto block h-6 w-full max-w-[320px] text-blue-600"
+              viewBox="0 0 280 34"
+              className="mx-auto block h-8 w-full max-w-[360px]"
               aria-hidden="true"
             >
-              <line x1="100" y1="0" x2="100" y2="12" stroke="currentColor" strokeWidth="2" />
               {cols === 2 ? (
                 <>
-                  <line x1="45" y1="12" x2="155" y2="12" stroke="currentColor" strokeWidth="2" />
-                  <line x1="45" y1="12" x2="45" y2="25" stroke="currentColor" strokeWidth="2" />
-                  <line x1="155" y1="12" x2="155" y2="25" stroke="currentColor" strokeWidth="2" />
-                  <circle cx="45" cy="24" r="2.5" fill="currentColor" />
-                  <circle cx="155" cy="24" r="2.5" fill="currentColor" />
+                  <path
+                    d="M140 0 C140 16, 68 14, 68 30"
+                    fill="none"
+                    stroke="#165DFC"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M140 0 C140 16, 212 14, 212 30"
+                    fill="none"
+                    stroke="#FF6B1A"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="140" cy="2" r="3" fill="#0B1A33" />
+                  <circle cx="68" cy="30" r="3.5" fill="#165DFC" />
+                  <circle cx="212" cy="30" r="3.5" fill="#FF6B1A" />
                 </>
               ) : (
                 <>
-                  <line x1="100" y1="12" x2="100" y2="25" stroke="currentColor" strokeWidth="2" />
-                  <circle cx="100" cy="24" r="2.5" fill="currentColor" />
+                  <path
+                    d="M140 0 L140 30"
+                    fill="none"
+                    stroke="#165DFC"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="140" cy="30" r="3.5" fill="#165DFC" />
                 </>
               )}
             </svg>
           )}
 
-          {/* Branch nodes */}
+          {/* Color-Coded Editorial Branch Nodes */}
           <div
-            className={`grid gap-2 ${cols === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
+            className={`grid gap-2.5 ${cols === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
           >
-            {nodes.map((node) => (
-              <div
-                key={node.id}
-                className="rounded-lg border border-blue-300 bg-white/95 p-2.5 shadow-2xs"
-              >
-                <p className="text-xs font-bold text-[var(--nola-ink)] leading-snug">
-                  {node.label}
-                </p>
-                {node.description && (
-                  <p className="mt-1 text-xs text-[var(--nola-ink-secondary)] leading-snug">
-                    {node.description}
-                  </p>
-                )}
-              </div>
-            ))}
+            {nodes.map((node, idx) => {
+              const tone = BRANCH_PALETTE[idx % BRANCH_PALETTE.length];
+              return (
+                <div
+                  key={node.id}
+                  className={`rounded-xl border border-[#E7DFD3] border-l-4 p-2.5 shadow-2xs transition-transform ${tone.card}`}
+                >
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-extrabold ${tone.pill}`}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0B1A33] leading-snug">
+                        {node.label}
+                      </p>
+                      {node.description && (
+                        <p className="mt-1 text-[11.5px] text-[#4A5568] leading-snug">
+                          {node.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       );
@@ -474,14 +522,8 @@ function renderElementBody(el: BoardElement) {
         })
         .filter((it) => it.text.trim().length > 0);
 
-      const ListTag = ordered ? 'ol' : 'ul';
-
       return (
-        <ListTag
-          className={`space-y-2 text-sm text-[var(--nola-ink)] ${
-            ordered ? 'list-decimal pl-5' : 'list-disc pl-5'
-          }`}
-        >
+        <ul className="space-y-1.5 text-sm text-[#0B1A33]">
           {items.map((item, idx) => {
             const hasArticleInText =
               item.article &&
@@ -491,33 +533,41 @@ function renderElementBody(el: BoardElement) {
               : item.text;
 
             return (
-              <li key={idx} className="leading-snug">
-                <div className="flex flex-wrap items-baseline gap-1.5">
-                  {item.article && (
-                    <span
-                      className={`inline-block rounded border px-1.5 py-0.5 text-xs font-bold ${
-                        ARTICLE_BADGE[item.article] ?? 'bg-slate-100 text-slate-900 border-slate-300'
-                      }`}
-                    >
-                      {item.article}
-                    </span>
-                  )}
-                  <span className="font-semibold text-[var(--nola-ink)]">{cleanWord}</span>
-                  {item.translation && (
-                    <span className="text-xs font-medium text-blue-800">
-                      — {item.translation}
-                    </span>
+              <li
+                key={idx}
+                className="flex items-start gap-2.5 rounded-xl border border-[#EBE3D9] bg-[#FDFBF7] px-3 py-2 leading-snug"
+              >
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0B1A33] font-mono text-[10px] font-extrabold text-white">
+                  {ordered ? idx + 1 : '•'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    {item.article && (
+                      <span
+                        className={`inline-block rounded-md border px-1.5 py-0.5 text-[11px] font-extrabold ${
+                          ARTICLE_BADGE[item.article] ?? 'bg-slate-100 text-slate-900 border-slate-300'
+                        }`}
+                      >
+                        {item.article}
+                      </span>
+                    )}
+                    <span className="font-bold text-[#0B1A33]">{cleanWord}</span>
+                    {item.translation && (
+                      <span className="text-xs font-semibold text-[#165DFC]">
+                        — {item.translation}
+                      </span>
+                    )}
+                  </div>
+                  {item.example && (
+                    <p className="mt-0.5 text-xs italic text-[#64748B]">
+                      &ldquo;{item.example}&rdquo;
+                    </p>
                   )}
                 </div>
-                {item.example && (
-                  <p className="mt-0.5 text-xs italic text-[var(--nola-ink-secondary)]">
-                    &ldquo;{item.example}&rdquo;
-                  </p>
-                )}
               </li>
             );
           })}
-        </ListTag>
+        </ul>
       );
     }
 
@@ -532,13 +582,13 @@ function renderElementBody(el: BoardElement) {
         : [];
 
       return (
-        <div className="overflow-x-auto rounded-lg border border-[var(--nola-border)] bg-white">
+        <div className="overflow-x-auto rounded-xl border border-[#D5CBBF] bg-white shadow-2xs">
           <table className="w-full border-collapse text-left text-xs">
             {headers.length > 0 && (
               <thead>
-                <tr className="bg-[var(--nola-primary)] text-white">
+                <tr className="bg-[#0B1A33] text-white">
                   {headers.map((h, ci) => (
-                    <th key={ci} className="px-2.5 py-2 font-bold">
+                    <th key={ci} className="px-3 py-2.5 font-extrabold tracking-wide">
                       {h}
                     </th>
                   ))}
@@ -551,12 +601,12 @@ function renderElementBody(el: BoardElement) {
                   key={ri}
                   className={
                     ri % 2 === 0
-                      ? 'bg-white border-t border-[var(--nola-border)]'
-                      : 'bg-[var(--nola-surface-subtle)] border-t border-[var(--nola-border)]'
+                      ? 'border-t border-[#EBE3D9] bg-white'
+                      : 'border-t border-[#EBE3D9] bg-[#FBF6EE]/70'
                   }
                 >
                   {row.map((cell, ci) => (
-                    <td key={ci} className="px-2.5 py-2 text-[var(--nola-ink)]">
+                    <td key={ci} className="px-3 py-2 font-medium text-[#0B1A33]">
                       {cell}
                     </td>
                   ))}
@@ -1001,6 +1051,7 @@ export function WhiteboardCanvas({
   onActiveToolChange,
   strokeColor = '#0B1A33',
   strokeWidth = 4,
+  agentCursor = null,
 }: WhiteboardCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
@@ -1941,6 +1992,55 @@ export function WhiteboardCanvas({
                 />
               )}
             </svg>
+          )}
+          {/* Live Animated NoLa AI Agent Cursor */}
+          {agentCursor?.active && (
+            <div
+              aria-live="polite"
+              style={{
+                transform: `translate3d(${agentCursor.x}px, ${agentCursor.y}px, 0)`,
+                transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className="pointer-events-none absolute left-0 top-0 z-50 will-change-transform"
+            >
+              {/* Pulsing aura while thinking or drawing */}
+              {(agentCursor.phase === 'thinking' || agentCursor.phase === 'drawing') && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-3 -top-3 h-7 w-7 animate-ping rounded-full bg-[#FF6B1A]/35"
+                />
+              )}
+              {/* Crisp Vector AI Cursor Arrow */}
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 26 26"
+                fill="none"
+                className="drop-shadow-[0_4px_10px_rgba(11,26,51,0.32)]"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 2.5L21.5 11.2L13.4 13.8L10.4 22L3 2.5Z"
+                  fill={agentCursor.phase === 'done' ? '#166534' : '#FF6B1A'}
+                  stroke="#FFFFFF"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {/* Floating Agent Status Pill */}
+              <div
+                className={`ml-4 -mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#0B1A33] px-3 py-1 text-xs font-extrabold text-white shadow-[0_3px_0_#0B1A33] ${
+                  agentCursor.phase === 'done'
+                    ? 'bg-emerald-700'
+                    : agentCursor.phase === 'drawing'
+                      ? 'bg-[#165DFC]'
+                      : 'bg-[#0B1A33]'
+                }`}
+              >
+                <Sparkles className="h-3 w-3 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+                <span>NoLa AI · {agentCursor.label}</span>
+              </div>
+            </div>
           )}
         </div>
 
