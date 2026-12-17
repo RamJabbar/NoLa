@@ -47,7 +47,8 @@ export interface AgentCursorState {
   x: number;
   y: number;
   label: string;
-  phase: 'thinking' | 'drawing' | 'placing' | 'done';
+  phase: 'thinking' | 'clicking' | 'drawing' | 'placing' | 'done';
+  clickSeq?: number;
 }
 
 export interface WhiteboardCanvasProps {
@@ -68,6 +69,7 @@ export interface WhiteboardCanvasProps {
   strokeColor?: string;
   strokeWidth?: number;
   agentCursor?: AgentCursorState | null;
+  focusTrigger?: number;
 }
 
 const MIN_ZOOM = 0.35;
@@ -1052,6 +1054,7 @@ export function WhiteboardCanvas({
   strokeColor = '#0B1A33',
   strokeWidth = 4,
   agentCursor = null,
+  focusTrigger = 0,
 }: WhiteboardCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
@@ -1217,6 +1220,13 @@ export function WhiteboardCanvas({
       handleFitToContent();
     }
   }, [elements.length, handleFitToContent]);
+
+  // Smoothly fit canvas into view whenever AI Agent finishes creating elements
+  useEffect(() => {
+    if (focusTrigger > 0 && elements.length > 0) {
+      handleFitToContent();
+    }
+  }, [focusTrigger, elements.length, handleFitToContent]);
 
   const handleResizeElement = useCallback(
     (el: BoardElement, targetWidth: number) => {
@@ -1993,52 +2003,78 @@ export function WhiteboardCanvas({
               )}
             </svg>
           )}
-          {/* Live Animated NoLa AI Agent Cursor */}
+          {/* Live Computer-Use Style AI Agent Cursor */}
           {agentCursor?.active && (
             <div
               aria-live="polite"
               style={{
                 transform: `translate3d(${agentCursor.x}px, ${agentCursor.y}px, 0)`,
-                transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               className="pointer-events-none absolute left-0 top-0 z-50 will-change-transform"
             >
-              {/* Pulsing aura while thinking or drawing */}
-              {(agentCursor.phase === 'thinking' || agentCursor.phase === 'drawing') && (
+              {/* Computer-Use Click / Draw Ripple Ring */}
+              {(agentCursor.phase === 'clicking' ||
+                agentCursor.phase === 'drawing' ||
+                agentCursor.phase === 'placing') && (
                 <span
+                  key={agentCursor.clickSeq ?? 0}
                   aria-hidden="true"
-                  className="absolute -left-3 -top-3 h-7 w-7 animate-ping rounded-full bg-[#FF6B1A]/35"
+                  className="absolute -left-3.5 -top-3.5 h-8 w-8 animate-ping rounded-full border-2 border-[#165DFC] bg-[#165DFC]/20"
                 />
               )}
-              {/* Crisp Vector AI Cursor Arrow */}
+              {agentCursor.phase === 'thinking' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-2.5 -top-2.5 h-6 w-6 animate-pulse rounded-full bg-[#FF6B1A]/30"
+                />
+              )}
+              {/* OS-Grade High-Contrast Computer-Use Pointer */}
               <svg
-                width="26"
-                height="26"
-                viewBox="0 0 26 26"
+                width="28"
+                height="28"
+                viewBox="0 0 28 28"
                 fill="none"
-                className="drop-shadow-[0_4px_10px_rgba(11,26,51,0.32)]"
+                className="drop-shadow-[0_6px_12px_rgba(11,26,51,0.42)]"
                 aria-hidden="true"
               >
                 <path
-                  d="M3 2.5L21.5 11.2L13.4 13.8L10.4 22L3 2.5Z"
-                  fill={agentCursor.phase === 'done' ? '#166534' : '#FF6B1A'}
+                  d="M4 3L22.5 11.8L14.5 14.3L11.2 22.8L4 3Z"
+                  fill="#0B1A33"
                   stroke="#FFFFFF"
-                  strokeWidth="2"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
                 />
+                <circle
+                  cx="13.5"
+                  cy="13.5"
+                  r="2.2"
+                  fill={agentCursor.phase === 'done' ? '#22C55E' : '#FF6B1A'}
+                />
               </svg>
-              {/* Floating Agent Status Pill */}
+              {/* Sleek Computer-Use Action HUD Pill */}
               <div
-                className={`ml-4 -mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#0B1A33] px-3 py-1 text-xs font-extrabold text-white shadow-[0_3px_0_#0B1A33] ${
+                className={`ml-5 -mt-1 inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_8px_22px_rgba(11,26,51,0.28)] backdrop-blur-md ${
                   agentCursor.phase === 'done'
-                    ? 'bg-emerald-700'
-                    : agentCursor.phase === 'drawing'
-                      ? 'bg-[#165DFC]'
-                      : 'bg-[#0B1A33]'
+                    ? 'border-emerald-400/40 bg-emerald-800/95'
+                    : 'border-white/15 bg-[#0B1A33]/95'
                 }`}
               >
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    agentCursor.phase === 'done'
+                      ? 'bg-emerald-400'
+                      : agentCursor.phase === 'drawing' || agentCursor.phase === 'clicking'
+                        ? 'animate-ping bg-[#38BDF8]'
+                        : 'animate-pulse bg-[#FF6B1A]'
+                  }`}
+                  aria-hidden="true"
+                />
                 <Sparkles className="h-3 w-3 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
-                <span>NoLa AI · {agentCursor.label}</span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-300">
+                  AI
+                </span>
+                <span className="max-w-[240px] truncate">{agentCursor.label}</span>
               </div>
             </div>
           )}

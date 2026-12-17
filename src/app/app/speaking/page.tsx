@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  GraduationCap,
   ListMusic,
+  Loader2,
+  LogIn,
   Mic,
   SlidersHorizontal,
   WifiOff,
@@ -68,6 +72,8 @@ export default function SpeakingPracticePage() {
   const [studentClassId, setStudentClassId] = useState<string | undefined>(
     undefined
   );
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [practicedMap, setPracticedMap] = useState<Record<string, number>>({});
   const [filterSheetOpen, setFilterSheetOpen] = useState<boolean>(false);
   const [listSheetOpen, setListSheetOpen] = useState<boolean>(false);
@@ -113,28 +119,39 @@ export default function SpeakingPracticePage() {
     setSelectedId(directItem.id);
   }, []);
 
-  // Resolve optional signed-in student classId so teacher materials & speaking analytics attach automatically
+  // Require signed-in session (student, teacher, or admin) — block guests from /app/speaking
   useEffect(() => {
-    if (!isOnline) return;
     let active = true;
-    fetch('/api/auth/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            student?: { classId?: string } | null;
-          } | null
-        ) => {
-          if (active && data?.student?.classId) {
-            setStudentClassId(data.student.classId);
+    const syncAuth = () => {
+      fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then(
+          (
+            data: {
+              student?: { classId?: string } | null;
+              teacher?: { id?: string } | null;
+              admin?: { id?: string } | null;
+            } | null
+          ) => {
+            if (!active) return;
+            const authed = Boolean(data?.student || data?.teacher || data?.admin);
+            setIsAuthenticated(authed);
+            setStudentClassId(data?.student?.classId || undefined);
+            setAuthChecked(true);
           }
-        }
-      )
-      .catch(() => {
-        // Ignore when offline
-      });
+        )
+        .catch(() => {
+          if (!active) return;
+          setIsAuthenticated(false);
+          setAuthChecked(true);
+        });
+    };
+
+    syncAuth();
+    window.addEventListener('nola-auth-changed', syncAuth);
     return () => {
       active = false;
+      window.removeEventListener('nola-auth-changed', syncAuth);
     };
   }, [isOnline]);
 
@@ -300,6 +317,73 @@ export default function SpeakingPracticePage() {
     { value: 'medium' as const, label: t('challenges.difficultyMedium') },
     { value: 'hard' as const, label: t('challenges.difficultyHard') },
   ];
+
+  if (!authChecked) {
+    return (
+      <div className="mx-auto flex max-w-md items-center justify-center gap-2 px-4 py-20 text-sm font-semibold text-[#4A5568]">
+        <Loader2 className="h-5 w-5 animate-spin text-[#FF6B1A]" aria-hidden="true" />
+        <span>{t('common.loading')}</span>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-14 pb-24 sm:px-6 lg:pb-14">
+        <div className="nola-card p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] bg-[#FF6B1A] text-white shadow-[0_4px_0_#0B1A33]">
+            <Mic className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h1 className="font-editorial mt-5 text-2xl font-normal text-[#0B1A33]">
+            {uiLang === 'de'
+              ? 'Anmeldung für Sprechübung erforderlich'
+              : uiLang === 'en'
+                ? 'Sign In to Access Speaking Practice'
+                : 'Masuk untuk Menggunakan Latihan Bicara'}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#4A5568]">
+            {uiLang === 'de'
+              ? 'Gäste können Startseite, Wörterbuch und Wand nutzen. Melde dich als Schüler oder Lehrkraft an, um Sprechübungen zu starten.'
+              : uiLang === 'en'
+                ? 'Guests can browse Home, Dictionary, and Mading. Sign in as a student or teacher to access Speaking Practice.'
+                : 'Tamu hanya dapat mengakses Beranda, Kamus, dan Mading. Masuk sebagai siswa atau guru untuk membuka Latihan Bicara.'}
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <Link href="/app/login?role=student" className="nola-btn-primary min-h-[44px] w-full">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {uiLang === 'de'
+                  ? 'Als Schüler anmelden'
+                  : uiLang === 'en'
+                    ? 'Sign In as Student'
+                    : 'Masuk sebagai Siswa'}
+              </span>
+            </Link>
+            <Link href="/app/login?role=teacher" className="nola-btn-secondary min-h-[44px] w-full">
+              <GraduationCap className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
+              <span>
+                {uiLang === 'de'
+                  ? 'Als Lehrkraft anmelden'
+                  : uiLang === 'en'
+                    ? 'Sign In as Teacher'
+                    : 'Masuk sebagai Guru'}
+              </span>
+            </Link>
+            <Link
+              href="/app"
+              className="mt-1 inline-flex min-h-10 items-center justify-center text-xs font-bold text-[#64748B] hover:text-[#0B1A33] hover:underline"
+            >
+              {uiLang === 'de'
+                ? 'Zurück zur Startseite'
+                : uiLang === 'en'
+                  ? 'Back to Home'
+                  : 'Kembali ke Beranda'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 md:py-8">

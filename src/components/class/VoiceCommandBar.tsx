@@ -163,18 +163,24 @@ export function VoiceCommandBar({
   const buildAdkElements = useCallback(
     (els: BoardElement[], comps: BoardAgentComponent[]): BoardElement[] => {
       const now = new Date().toISOString();
+      const normalizedCards: BoardElement[] = els.map((el) => ({
+        ...el,
+        x: Math.max(96, el.x),
+        y: Math.max(84, el.y),
+        isDraft: false,
+      }));
       const svgElements: BoardElement[] = comps
         .filter((comp) => Array.isArray(comp.shapes) && comp.shapes.length > 0)
         .map((comp, idx) => ({
           id: `adk-svg-${Date.now()}-${idx}`,
           type: 'sketch',
-          x: comp.x,
-          y: comp.y,
-          width: comp.width || 560,
-          height: comp.height || 340,
+          x: Math.max(96, comp.x),
+          y: Math.max(84, comp.y),
+          width: comp.width || 640,
+          height: comp.height || 360,
           title: comp.title,
           language,
-          isDraft: true,
+          isDraft: false,
           content: {
             kind: 'adk_svg',
             alt: comp.alt,
@@ -183,7 +189,7 @@ export function VoiceCommandBar({
           createdAt: now,
           updatedAt: now,
         }));
-      return [...els, ...svgElements];
+      return [...svgElements, ...normalizedCards];
     },
     [language]
   );

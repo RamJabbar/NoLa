@@ -465,6 +465,7 @@ export default function TeacherClassStudioPage() {
   const [leftPopover, setLeftPopover] = useState<'none' | 'pen' | 'shapes' | 'cards'>('none');
   const [agentCursor, setAgentCursor] = useState<AgentCursorState | null>(null);
   const [animatingElements, setAnimatingElements] = useState<BoardElement[] | null>(null);
+  const [canvasFocusTrigger, setCanvasFocusTrigger] = useState<number>(0);
   const agentAnimTokenRef = useRef<number>(0);
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -795,6 +796,7 @@ export default function TeacherClassStudioPage() {
       void (async () => {
         const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         const working = [...baseElements];
+        let clickSeq = 1;
 
         for (const el of created) {
           if (agentAnimTokenRef.current !== token) return;
@@ -806,6 +808,18 @@ export default function TeacherClassStudioPage() {
             el.content.shapes.length > 0;
 
           if (isAdkSvg) {
+            // Computer-Use step 1: glide to left dock tool area and click Pen/Sketch tool
+            setAgentCursor({
+              active: true,
+              x: 42,
+              y: 260,
+              label: 'Memilih alat sketsa vektor...',
+              phase: 'clicking',
+              clickSeq: ++clickSeq,
+            });
+            await sleep(280);
+            if (agentAnimTokenRef.current !== token) return;
+
             const allShapes = el.content.shapes as Array<{
               kind?: string;
               points?: number[];
@@ -823,12 +837,13 @@ export default function TeacherClassStudioPage() {
               active: true,
               x: el.x + 48,
               y: el.y + 44,
-              label: `Menyiapkan sketsa: ${el.title || 'Ilustrasi'}`,
-              phase: 'drawing',
+              label: `Membuka kanvas: ${el.title || 'Ilustrasi'}`,
+              phase: 'clicking',
+              clickSeq: ++clickSeq,
             });
-            await sleep(220);
+            await sleep(240);
 
-            const stepDelay = Math.max(70, Math.min(150, Math.round(1800 / Math.max(1, allShapes.length))));
+            const stepDelay = Math.max(65, Math.min(140, Math.round(1800 / Math.max(1, allShapes.length))));
             const drawnShapes: unknown[] = [];
 
             for (const shape of allShapes) {
@@ -844,9 +859,10 @@ export default function TeacherClassStudioPage() {
                 x: cursorX,
                 y: cursorY,
                 label: shape.label
-                  ? `Menulis: ${shape.label}`
+                  ? `Mengetik label: ${shape.label}`
                   : `Menggambar ${shape.kind || 'bentuk'}...`,
                 phase: 'drawing',
+                clickSeq: ++clickSeq,
               });
 
               drawnShapes.push(shape);
@@ -862,10 +878,11 @@ export default function TeacherClassStudioPage() {
               active: true,
               x: Math.round(el.x + Math.min(180, el.width / 2)),
               y: Math.round(el.y + 36),
-              label: `Membuat: ${el.title || el.type}`,
+              label: `Menempatkan: ${el.title || el.type}`,
               phase: 'placing',
+              clickSeq: ++clickSeq,
             });
-            await sleep(240);
+            await sleep(260);
             if (agentAnimTokenRef.current !== token) return;
             working.push(el);
             setAnimatingElements([...working]);
@@ -877,6 +894,7 @@ export default function TeacherClassStudioPage() {
         setAnimatingElements(null);
         appendElements(created);
         setSelectedElementId(created[created.length - 1].id);
+        setCanvasFocusTrigger((n) => n + 1);
         const lastEl = created[created.length - 1];
         setAgentCursor({
           active: true,
@@ -886,7 +904,7 @@ export default function TeacherClassStudioPage() {
           phase: 'done',
         });
         showToast('success', `${created.length} elemen berhasil dibuat oleh NoLa AI.`);
-        await sleep(900);
+        await sleep(1000);
         if (agentAnimTokenRef.current === token) {
           setAgentCursor(null);
         }
@@ -1623,6 +1641,7 @@ export default function TeacherClassStudioPage() {
           strokeColor={strokeColor}
           strokeWidth={strokeWidth}
           agentCursor={agentCursor}
+          focusTrigger={canvasFocusTrigger}
         />
 
         {/* LEFT VERTICAL RAIL: Presensi, Kuis, Akses Edit, Tantangan + Pen, Shape, Size, Kartu, Edit/Hapus */}

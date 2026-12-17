@@ -375,11 +375,6 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
               icon: BookOpen,
             },
             {
-              href: '/app/speaking',
-              label: shortSpeakLabel,
-              icon: Mic,
-            },
-            {
               href: '/app/mading',
               label: shortMadingLabel,
               icon: Newspaper,
@@ -518,18 +513,6 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             active: pathname === '/app',
           },
           {
-            href: '/app/join',
-            label: lang === 'de' ? 'Beitritt' : lang === 'en' ? 'Join' : 'Gabung',
-            icon: QrCode,
-            active: Boolean(pathname?.startsWith('/app/join')),
-          },
-          {
-            href: '/app/speaking',
-            label: lang === 'de' ? 'Üben' : lang === 'en' ? 'Speak' : 'Bicara',
-            icon: Mic,
-            active: Boolean(pathname?.startsWith('/app/speaking')),
-          },
-          {
             href: '/app/dictionary',
             label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
             icon: BookOpen,
@@ -540,6 +523,12 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             label: lang === 'de' ? 'Wand' : lang === 'en' ? 'Wall' : 'Mading',
             icon: Newspaper,
             active: Boolean(pathname?.startsWith('/app/mading')),
+          },
+          {
+            href: '/app/login',
+            label: messages.nav.login,
+            icon: User,
+            active: Boolean(pathname?.startsWith('/app/login')),
           },
         ];
 
