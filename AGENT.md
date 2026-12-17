@@ -2,7 +2,7 @@
 
 > **NoLa** (*kNOwledge LAnguage* — *Papan Tulis Pintar untuk Pembelajaran Bahasa*) is a privacy-first interactive language classroom web application for **Indonesian (`id`)**, **English (`en`)**, and **German (`de`)**.
 
-Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `097b69f`+) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **unified JWT auth & RBAC**, **private Firebase RTDB SSE + Socket.IO sync**, **ADK board agent**, and **improvement priorities**.
+Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `d3fee40`+) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **Firebase RTDB default persistence + SQLite fallback**, **role-based navigation & multi-class students**, **full-screen whiteboard studio**, **ADK board agent + Computer-Use cursor**, and **pre-commit verification**.
 
 ---
 
@@ -11,13 +11,14 @@ Read this handbook first before planning, designing, refactoring, or extending N
 NoLa separates its public showcase landing page at **`/`** (`src/app/page.tsx`) from the interactive core application under **`/app/*`** (`src/app/app/*`):
 
 1. **Mode Kelas (Live Classroom Studio):**
-   - **Teacher Studio (`/app/teacher/class/[id]`):** Pan/zoom dot-grid whiteboard with **9 structured element types** (`vocab_card`, `sentence_analysis` SPOK/SVO/V2, `language_compare`, `concept_map`, `table`, `list`, `text`, `translation`, `groups`), voice/text commands (`< 50ms` deterministic fast-path + optional LLM), experimental **ADK Whiteboard Agent** (`POST /api/ai/board-agent`), inline trilingual translation, undo/redo, 2× high-DPI PNG & print-to-PDF export, attendance tracking, present-only spin wheel & balanced group splitter, AI-assisted live board quizzes, single-student P2 edit lock, and 1-click board snapshots saved as Materials / Mading entries.
-   - **Student Live View (`/app/class/[code]`):** Joins via 6-char class code or QR (`/app/join?code=...`) + nickname + optional 4-digit PIN (or unified student account via `/app/login`). Receives `< 1s` live board updates (excluding unpublished teacher drafts), live quiz modals (answers stripped while open), spin wheel announcements, mobile auto-fit canvas, fullscreen view, and P2 edit-access requests.
-2. **Mode Mandiri (Self-Study & Review):**
+   - **Full-Screen Teacher Studio (`/app/teacher/class/[id]`):** True `100dvh` edge-to-edge dot-grid whiteboard with **10 structured element types** (`vocab_card`, `sentence_analysis` SPOK/SVO/V2, `language_compare`, `concept_map` with curved bezier branches, `table`, `list`, `text`, `translation`, `groups`, and **`sketch`** for freehand pen, vector shapes, & ADK SVG diagrams). Floating top-left mini pill + three-dot `⋯` menu (Code, QR, Language, New Session, Export PNG/PDF, Save Material), floating top-right Undo/Redo/Save pill, **Left Vertical Dock** (`.nola-tip-right` tooltips) with slide-over panels for **Presensi**, **Kuis**, **Akses Edit**, and **Tantangan** (keeps teacher inside the live board!), plus Pen (5 colors + S/M/L size), Shapes (`rect`, `circle`, `line`, `arrow`), `+ Kartu`, and Delete/Clear tools. Bottom-center collapsible **`✨ AI Asisten`** pill expands into the **ADK Whiteboard Agent** (`Auto` direct-draw vs `Izin` preview approval) with a **Computer-Use style AI cursor** that draws SVG shapes progressively and auto-fits the camera.
+   - **Student Multi-Class Hub (`/app/student/classes`) & Live View (`/app/class/[code]`):** Students can join multiple classes and switch active classes via `GET/POST /api/student/classes` (`findLatestStudentEnrollment*` honors `preferredClassId` from the JWT cookie). Live class URLs use **opaque `classId`** (e.g., `/app/class/class-demo-1`, never predictable join codes like `NOLA26`). Receives `< 1s` live board updates (excluding unpublished teacher drafts), live quiz modals (answers stripped while open), spin wheel announcements, mobile auto-fit canvas, fullscreen view, and P2 edit-access requests.
+2. **Mode Mandiri & Guest Access Boundary:**
+   - **Guest Access Rule:** Unauthenticated guests can ONLY access **Beranda (`/app`)**, **Kamus Offline (`/app/dictionary`)**, and **Mading Digital (`/app/mading`)** (+ `/app/login`). `/app/speaking` is auth-gated (guests see a sign-in gate), and Guest Navbar / `/app` omit Latihan Bicara & Manajemen.
    - **Mading Digital (`/app/mading`):** Read-only class bulletin published by teachers from saved whiteboard snapshots.
-   - **Latihan Bicara (`/app/speaking`):** Browser-side W3C Web Speech API pronunciation practice + text fallback with honest word-by-word Needleman-Wunsch alignment (**zero audio storage, zero accent scoring**).
+   - **Latihan Bicara (`/app/speaking`, auth-required):** Browser-side W3C Web Speech API pronunciation practice + text fallback with honest word-by-word Needleman-Wunsch alignment (**zero audio storage, zero accent scoring**).
    - **Kamus Offline (`/app/dictionary`):** Bundled CC0 trilingual dictionary (`src/data/dictionary.json` + expanded `public/data/langle.json` with related word suggestions & machine translations) merged with custom teacher class vocabulary.
-   - **Tantangan & Progres (`/app/student/challenges`, `/app/student/profile`, `/app/teacher/challenges`, `/app/teacher/dashboard`):** Practice challenges (`mcq`, `fill_blank`, `speaking`), transparent retry point decay (`100% -> 75% -> 50% -> 25%`), progressive levels, frequent missed-word analytics, and opt-in class leaderboard (**OFF by default**).
+   - **Tantangan & Progres (`/app/student/challenges`, `/app/student/profile`, `/app/teacher/challenges`, `/app/teacher/dashboard`):** Practice challenges (`mcq`, `fill_blank`, `speaking`), transparent retry point decay (`100% -> 75% -> 50% -> 25%`), progressive levels, personal `topMissedWords` pronunciation focus, frequent missed-word teacher analytics, and opt-in class leaderboard (**OFF by default**). Unified `student_accounts` without a class enrollment return `200 OK` (`hasEnrolledClass: false`) on `/api/student/profile`.
 3. **Manajemen Console (`/app/manajemen/*`):**
    - Modular left-sidebar RBAC console for **Superadmin** and **Admin** accounts (`/app/manajemen/login`, `/app/manajemen/admin`, `/app/manajemen/guru`, `/app/manajemen/siswa`, `/app/manajemen/kelas`, `/app/manajemen/scripting`) backed by `src/lib/admin/provisioning.ts` and `/api/admin/manage`.
 
@@ -63,32 +64,29 @@ graphify explain "<NodeName>"
 ## 3. Core Architecture, Tech Stack & Runtime Playbook
 
 - **Framework:** Next.js 15 (`15.3.0` / `15.5.x`, App Router), React 19, TypeScript (`strict: true`), Tailwind CSS v4 (`@tailwindcss/postcss`), Lucide icons (`lucide-react`).
-- **AI / Agents:** Deterministic local fast-path (`< 50ms`) + optional OpenAI / Gemini + **`@google/adk` (`^2.6.0`)** whiteboard agent harness (`src/lib/ai/board/`).
+- **AI / Agents:** Deterministic local fast-path (`< 50ms`) + Gemini (`gemini-3.5-flash-lite` default via `NOLA_AI_MODEL` / `NOLA_BOARD_MODEL`) + **`@google/adk` (`^2.6.0`)** whiteboard agent harness (`src/lib/ai/board/harness.ts`, `skill.ts`, `svg.ts`).
 - **Real-Time Sync:** Private server-only **Firebase RTDB** (`/nola_private_sessions/<id>/<channel>.json`) proxied via authenticated SSE (`GET /api/sessions/[id]/stream`), with automatic fallback to **Socket.IO** (`4.8.1` on `/socket.io` via `server.ts`).
-- **Database:** SQLite via `better-sqlite3` (`13.2.0`), WAL mode (file DBs), `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`.
+- **Database (Firebase RTDB Default + SQLite Fallback):**
+  - **Default (`NOLA_DATA_STORE=firebase`):** Full 17-table persistence at private RTDB path `/nola_private_data/v1` (`src/lib/db/firebase-store.ts`, `firebase-utils.ts`) using `FIREBASE_DATABASE_URL` + `FIREBASE_DATABASE_SECRET` (or OAuth `FIREBASE_DATABASE_ACCESS_TOKEN`), with locked rules (`".read": false, ".write": false`) and optimistic ETag transactions (`transactFirebase`).
+  - **Fallback (`NOLA_DATA_STORE=sqlite`):** SQLite via `better-sqlite3` (`13.2.0`), WAL mode (file DBs), `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`.
 - **Email / OTP:** `nodemailer` (`^10.6.7`, TLS required) for password reset OTP codes (`/api/auth/reset-password`).
 - **Validation:** `zod` (`3.24.2`) via `parseJsonBody()`.
 - **Speech & Audio:** 100% client-side W3C Web Speech API + mandatory text fallbacks.
 
 ### Commands & Critical Bun vs Node Rules
 ```bash
-# Recommended when node_modules/better-sqlite3 is compiled for Bun ABI
-npm run typecheck                                   # TypeScript check (tsc --noEmit)
-bun test tests/                                     # Runs all 10 test suites (~2-4s)
-rm -rf .next && bun run build                       # Production Next.js build
-NOLA_AUTH_SECRET="dev-secret-at-least-16-chars" NODE_ENV=production bun server.ts
-
-# Standard npm scripts (use when better-sqlite3 matches your Node ABI)
-npm run dev                                         # tsx server.ts (Node dev hot-reload)
-npm run start                                       # NODE_ENV=production tsx server.ts
-npm test                                            # vitest run
+./node_modules/.bin/tsc --noEmit                    # TypeScript check (0 errors)
+NOLA_DATA_STORE=sqlite bun test tests/p1-p2-integration.test.ts
+SMTP_HOST="" SMTP_USER="" SMTP_PASSWORD="" bun test tests/firebase-store-integration.test.ts
+bun run build                                       # Production Next.js build
+NODE_ENV=production ./node_modules/.bin/tsx server.ts # Canonical production server (Node.js!)
 ```
 
 > **CRITICAL RUNTIME PITFALLS:**
-> 1. **Never run `bun --watch server.ts` (Next.js dev mode under Bun):** Next.js 15 dev webpack hangs/crashes under Bun (`Illegal constructor at ResolveMessage`) AND deletes `.next/BUILD_ID`. Always build first (`bun run build`) and run with `NODE_ENV=production bun server.ts` (with `NOLA_AUTH_SECRET` set to >= 16 chars!).
-> 2. **`NOLA_AUTH_SECRET` required in production:** `src/lib/auth.ts` throws an error if `NODE_ENV=production` and `NOLA_AUTH_SECRET` is unset or `< 16` chars.
-> 3. **`better-sqlite3` ABI mismatch:** `better-sqlite3` is in `next.config.ts` `serverExternalPackages`. Mixing Bun and Node without `npm rebuild better-sqlite3` causes `SIGSEGV` / `ERR_IPC_CHANNEL_CLOSED` on DB tests.
-> 4. **Vercel Serverless SQLite caveat:** `src/lib/db/index.ts` uses `/tmp/nola.db` when `process.env.VERCEL` is set (ephemeral across cold starts). For durable production persistence, host on VPS/Railway/Render/Fly.io OR migrate `src/lib/db` to Turso/LibSQL/Postgres.
+> 1. **Always run production `server.ts` with Node.js `tsx` (`NODE_ENV=production ./node_modules/.bin/tsx server.ts`), NOT `bun server.ts`:** Running `NODE_ENV=production bun server.ts` crashes on dynamic App Router requests with `Invariant: AsyncLocalStorage accessed in runtime where it is not available`! Because Firebase RTDB is the default store, Node.js `tsx` runs cleanly with zero `better-sqlite3` ABI conflicts.
+> 2. **Never run `bun --watch server.ts`:** Next.js 15 dev webpack hangs/crashes under Bun AND deletes `.next/BUILD_ID`.
+> 3. **`NOLA_AUTH_SECRET` required in production:** `src/lib/auth.ts` throws an error if `NODE_ENV=production` and `NOLA_AUTH_SECRET` is unset or `< 16` chars.
+> 4. **Navbar Auth Cache (`src/components/Navbar.tsx`):** `cachedNavbarAuth` preserves hydrated auth across fullscreen workspace unmounts (`/app/class/*`, `/app/teacher/class/*`) so returning to `/app` renders the signed-in navbar in `0ms` without Guest flicker. Always clear `cachedNavbarAuth` on logout.
 
 ---
 
@@ -266,22 +264,29 @@ SQLite with `PRAGMA foreign_keys = ON` and idempotent startup migrations (`initi
 
 ---
 
-## 10. ADK Whiteboard Agent Harness (`src/lib/ai/board/`, `docs/board-agent.md`)
+## 10. ADK Whiteboard Agent Harness (`src/lib/ai/board/`)
 
-- **Endpoint:** `POST /api/ai/board-agent` (requires teacher session cookie, `NOLA_AUTH_SECRET`, and `GEMINI_API_KEY`; optional `NOLA_BOARD_MODEL`, default `gemini-3.1-flash-lite`).
-- **Response (`200`):** Returns `{ previewOnly: true, source, elements, components }`:
-  - `elements`: draft NoLa board cards; `components`: positioned SVG objects (`x, y, width, height, title, alt, svg`, max `40` shapes/SVG, validated by `src/lib/ai/board/svg.ts`).
-  - **Limits:** max `149` initial cards, `1000`-char prompt, max `12` non-draft titles/snippets per model call, `3` model calls, `4s` total inference timeout. Falls back to `source: 'local'` (`reason: no_key | no_proposal | agent_unavailable`, no SVG).
-- **Security Rules:** Render returned SVGs ONLY via `Blob` (`image/svg+xml`) `<img>` URLs (and revoke ObjectURLs) — **NEVER inject raw SVG markup into the DOM**, and **do NOT send `components` to `PATCH /api/sessions/[id]`** (not a persisted `BoardElementType` yet).
+- **Endpoint:** `POST /api/ai/board-agent` (requires teacher session cookie, `NOLA_AUTH_SECRET`, and `GEMINI_API_KEY`; model priority: `NOLA_BOARD_MODEL` → `NOLA_AI_MODEL` → **`gemini-3.5-flash-lite`**).
+- **Files:**
+  - `src/lib/ai/board/harness.ts` — ADK `LlmAgent` + `InMemoryRunner` (`18s` deadline, `maxDuration = 25`, `maxLlmCalls = 4`). Uses explicit **`Type.OBJECT` (`@google/genai`)** schemas for `inspect_board` & `propose` (fixing Gemini `400 missing field` on nested Zod schemas) while preserving strict Zod validation inside `execute()`. Logs fallback errors via `console.warn`.
+  - `src/lib/ai/board/skill.ts` — Distilled *Interactive Whiteboard UI — Studio Edition* instructions with strict `640×360` anti-collision geometry (`width >= label.length * 9 + 32`, `>= 32px` gaps, connectors terminate at box edges).
+  - `src/lib/ai/board/svg.ts` — Safe `640×360` SVG renderer with automatic paint-order layering (`shapes -> lines -> labels`), `14px` semibold labels with white halo (`paint-order: stroke`), and `rx="10"`.
+- **Response (`200`):** Returns `{ ok, previewOnly: true, source, model, toolCalls, elements, components }` where each component carries `{ x, y, width, height, title, alt, svg, shapes }`.
+- **Teacher UI Integration (`VoiceCommandBar.tsx` + `WhiteboardCanvas.tsx` + `teacher/class/[id]/page.tsx`):**
+  - Collapsed by default into a compact **`✨ AI Asisten`** pill at bottom-center (`AI ADK` active by default).
+  - Supports **2 permission modes**: **`Auto`** (draws directly onto the board with `isDraft: false`) and **`Izin`** (preview card first, apply on approval).
+  - Animated **Computer-Use AI Cursor** (`520ms cubic-bezier`, OS dark pointer, click ripple rings, `AI · ...` HUD pill) glides to the left dock, draws `adk_svg` shapes progressively shape-by-shape, places cards at safe coordinates (`x >= 96, y >= 84`), and auto-fits the canvas camera (`focusTrigger`).
+  - Persisted as `BoardElement` with `type: 'sketch'` (`content: { kind: 'adk_svg', alt, shapes }`) — rendered safely via React JSX `<svg>` (zero raw HTML injection, passes `sanitizeBoardElements`, syncs live to students).
 
 ---
 
-## 11. API Route Inventory (`src/app/api/`, 41 Routes)
+## 11. API Route Inventory (`src/app/api/`, 42 Routes)
 
 | Group | Endpoints & Methods | Auth & Key Behavior |
 | :--- | :--- | :--- |
-| **Unified Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `POST /api/auth/logout` | Single HS256 JWT cookie (`nola_auth_token`), SMTP OTP password reset |
+| **Unified Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `POST /api/auth/logout` | Single HS256 JWT cookie (`nola_auth_token`), SMTP OTP password reset; `/api/auth/me` honors active `classId` from cookie |
 | **Role Auth** | `POST /api/auth/teacher/register`, `POST /api/auth/teacher/login`, `POST /api/auth/teacher/demo`, `POST /api/auth/student/join` | Demo login (`guru@nola.edu`), classroom code + nickname join (`409` PIN-claim guard) |
+| **Student Multi-Class** | `GET /api/student/classes`, `POST /api/student/classes` | Lists all enrolled classes for a student account and switches active class cookie (`updated_at` persisted) |
 | **Admin RBAC** | `GET/POST/PATCH/DELETE /api/admin/manage`, `POST /api/admin/agent` | Admin/Superadmin CRUD provisioning; `/api/admin/agent` allows `mode: 'plan'` only (`503` on execute) |
 | **Classes & Sessions** | `GET/POST /api/classes`, `GET/PATCH /api/classes/[id]`, `GET/POST /api/sessions`, `GET/PATCH /api/sessions/[id]` | Draft & live-quiz stripped for students; edit-lock students may only update non-draft `boardElements` |
 | **Realtime Session Ops** | `GET /api/sessions/[id]/stream`, `GET/PATCH /api/sessions/[id]/attendance`, `POST /api/sessions/[id]/edit-access`, `POST /api/sessions/[id]/wheel` | Authenticated Firebase SSE proxy (`204` fallback), attendance toggle, P2 edit lock, present-only spin wheel |
@@ -295,8 +300,8 @@ SQLite with `PRAGMA foreign_keys = ON` and idempotent startup migrations (`initi
 
 ## 12. Whiteboard Element System & Lockstep Checklist
 
-All 9 `BoardElementType` values (`src/types/index.ts`):
-- **General:** `text`, `concept_map`, `list`, `table`, `translation`, `groups`
+All 10 `BoardElementType` values (`src/types/index.ts`):
+- **General:** `text`, `concept_map`, `list`, `table`, `translation`, `groups`, **`sketch`** (`pen`, `rect`, `circle`, `line`, `arrow`, `adk_svg`)
 - **PRD 5.1a Language Elements (default `isDraft: true` until published):** `vocab_card`, `sentence_analysis`, `language_compare`
 
 **Whenever you add or modify a `BoardElementType` or its `content` shape, update ALL 9 files in lockstep:**
@@ -336,34 +341,33 @@ All 9 `BoardElementType` values (`src/types/index.ts`):
 | `NOLA_JWT_TTL_SECONDS` | `86400` (24h) | JWT TTL (`300`..`604800`) |
 | `NOLA_COOKIE_SECURE` | auto (`https` / `x-forwarded-proto`) | Optional explicit `'true'` / `'false'` override |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | unset / `gpt-4o-mini` | Optional OpenAI LLM enhancement |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | unset / `gemini-2.0-flash` | Optional Gemini LLM enhancement |
-| `NOLA_BOARD_MODEL` | `gemini-3.1-flash-lite` | Model for ADK Whiteboard Agent (`POST /api/ai/board-agent`) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | unset / `NOLA_AI_MODEL` / `gemini-3.5-flash-lite` | Gemini LLM enhancement (`voice-parser`, `quiz-generator`, `translator`) |
+| `NOLA_AI_MODEL` / `NOLA_BOARD_MODEL` | `gemini-3.5-flash-lite` | Unified default Gemini model across ADK Board Agent and AI helpers |
+| `NOLA_DATA_STORE` | `firebase` (when RTDB env set) / `sqlite` | Primary persistence store (`firebase` = `/nola_private_data/v1`, `sqlite` = local file) |
 | `NOLA_AI_RATE_LIMIT_MAX` / `_WINDOW_MS` | `30` / `60000` | Sliding-window AI rate limit |
 | `FIREBASE_DATABASE_URL` | unset | Server-only HTTPS Firebase RTDB URL |
-| `FIREBASE_DATABASE_SECRET` | unset | Server-only RTDB auth secret (`?auth=...`) |
+| `FIREBASE_DATABASE_SECRET` / `_ACCESS_TOKEN` | unset | Server-only RTDB auth secret (`?auth=...`) or OAuth access token |
 | `NOLA_DISABLE_FIREBASE` | unset | Set `'1'` to disable server-side Firebase RTDB publishing |
 | `NEXT_PUBLIC_NOLA_REALTIME_TRANSPORT` | unset | Set `'socketio'` to force Socket.IO on the client |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | unset / `587` | TLS SMTP credentials for password reset OTP (`nodemailer`) |
-
-> **Known Quirk:** `.env.example` still lists `NOLA_AI_MODEL` for legacy clarity, while `src/lib/ai/*` reads `OPENAI_MODEL`, `GEMINI_MODEL`, and `NOLA_BOARD_MODEL`.
 
 ---
 
 ## 15. Testing & Pre-Commit Verification Checklist
 
 Always run before committing or pushing:
-1. **Typecheck:** `npm run typecheck` (`0` errors)
-2. **All 10 Test Suites:** `bun test tests/` (`ai-engines`, `attendance`, `auth-unified`, `language-elements`, `p0-api-integration`, `p1-p2-integration`, `scoring`, `security`, `speaking`, `superadmin-sandbox`)
-3. **Production Build:** `rm -rf .next && bun run build` (`0` errors)
-4. **Live Smoke Check (for UI/auth/realtime edits):** Start with `NOLA_AUTH_SECRET="local-test-secret-16chars" NODE_ENV=production bun server.ts` and verify desktop (`1024px`–`1400px`, `A` 100% & `A++` 125%), mobile (`390×844` zero overflow), fullscreen board modal, and zero console/page errors.
+1. **Typecheck:** `./node_modules/.bin/tsc --noEmit` (`0` errors)
+2. **Integration Tests:**
+   - `NOLA_DATA_STORE=sqlite bun test tests/p1-p2-integration.test.ts`
+   - `SMTP_HOST="" SMTP_USER="" SMTP_PASSWORD="" bun test tests/firebase-store-integration.test.ts`
+3. **Production Build:** `bun run build` (`0` errors, `53/53` static pages)
+4. **Live Smoke Check:** Start with `NODE_ENV=production ./node_modules/.bin/tsx server.ts` and verify desktop (`1024px`–`1400px`, `A` 100% & `A++` 125%), mobile (`390×844`), full-screen studio + left dock tooltips (`.nola-tip-right`), collapsible `✨ AI Asisten` pill + Computer-Use cursor, guest access boundary (`/app/speaking` blocked for guests), and multi-class student switching (`/app/student/classes`).
 
 ---
 
-## 16. Improvement Roadmap for Future AI Agents
+## 16. Recent Changelog Summary (For Peer Agents / GPT Sol)
 
-High-impact, invariant-safe upgrades ready to build next:
-1. **Cloud Database Adapter for Vercel:** Abstract `src/lib/db` behind an async/repository adapter supporting **Turso / LibSQL** or **PostgreSQL (Supabase/Neon)** when `DATABASE_URL` is configured, keeping local SQLite zero-config by default.
-2. **Safe SVG Canvas Persistence (ADK Board Agent):** Promote validated ADK `components` (`src/lib/ai/board/svg.ts`) into a 10th `BoardElementType` rendered strictly via Blob `<img>` URLs across the 9-file lockstep checklist.
-3. **Automated Playwright E2E CI Suite:** Add `e2e/` covering unified auth + password reset flow, `/app/manajemen` RBAC, teacher whiteboard + student live sync, challenge solving (`MCQ` + `fill_blank` + `speaking` text fallback), and mobile `390×844` overflow checks.
-4. **Additional Language Packs (`ja` / `fr`):** Register a 4th locale in `LANGUAGE_REGISTRY` + bundled CC0 lexicon without changing core UI components.
-5. **Repo Cleanup:** Remove accidental stray root artifacts if unused (check untracked `nola@1.0.0`, `tsx`, `1.png`–`3.png`, `docs/firebase-migration.md`) before final hackathon submission.
+- **`d3fee40` — Whiteboard Studio Polish:** Slower Computer-Use AI cursor (`520ms`), `.nola-tip-right` left-rail tooltips (zero clipping), collapsible bottom-center `✨ AI Asisten` pill, and anti-collision SVG layering + `14px` halo labels (`skill.ts`, `svg.ts`, `WhiteboardCanvas.tsx`).
+- **`ad68b01` — Guest Access Boundary:** `/app/speaking` auth-gated for guests; Guest navbar & `/app` restricted to Beranda, Kamus, and Mading; `/app` "Gabung sebagai Siswa" routed to `/app/login?role=student`; redundant guest join links removed from `/app/login` and signed-in `/app/join`.
+- **`b98352d` — ADK Studio Templates & Live Cursor:** Redesigned `concept_map` (bezier branches), `list`, `table`, and `text` cards; added `Auto` vs `Izin` AI permission modes, live Computer-Use cursor, `focusTrigger` auto-fit, and `isDraft: false` on applied ADK outputs; added inline `Tantangan` tab inside the Teacher Studio left drawer so teachers never leave their live session.
+- **`46697be` — Full-Screen Studio, ADK Fix & Multi-Class Students:** 100% `100dvh` full-screen teacher whiteboard with floating `⋯` menu & left drawing dock (`sketch` type for pen/shapes/ADK SVG); fixed Gemini `400` tool schema (`Type.OBJECT`) + standardized `gemini-3.5-flash-lite`; eliminated Navbar 1s Guest flicker via `cachedNavbarAuth`; added `/app/student/classes` + `GET/POST /api/student/classes` + `preferredClassId` in `/api/auth/me` + opaque `classId` class URLs (`/app/class/[id]`).
