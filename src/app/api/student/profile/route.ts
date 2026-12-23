@@ -60,6 +60,7 @@ function buildUnenrolledAccountResponse(account: {
   nis: string;
   email: string | null;
 }) {
+  const baseLevel = calculateStudentLevel(0);
   return NextResponse.json(
     {
       student: {
@@ -72,10 +73,10 @@ function buildUnenrolledAccountResponse(account: {
         nis: account.nis,
         email: account.email,
         totalPoints: 0,
-        level: 1,
-        currentLevelMin: 0,
-        nextLevelMin: 500,
-        progressPercent: 0,
+        level: baseLevel.level,
+        currentLevelMin: baseLevel.currentLevelMin,
+        nextLevelMin: baseLevel.nextLevelMin,
+        progressPercent: baseLevel.progressPercent,
       },
       submissions: [],
       speakingSummary: {
@@ -176,7 +177,10 @@ export async function GET(request: Request): Promise<NextResponse> {
         const account = normalizeStudentAccount(rawAcct);
         accountInfo = { nis: account.nis, email: account.email };
 
-        const enrollment = await findLatestStudentEnrollmentAsync(account.id);
+        const enrollment = await findLatestStudentEnrollmentAsync(
+          account.id,
+          studentSession.classId || undefined
+        );
         if (!enrollment) {
           return buildUnenrolledAccountResponse(account);
         }
@@ -384,7 +388,11 @@ export async function GET(request: Request): Promise<NextResponse> {
     }
 
     accountInfo = { nis: account.nis, email: account.email };
-    const enrollment = findLatestStudentEnrollment(db, account.id);
+    const enrollment = findLatestStudentEnrollment(
+      db,
+      account.id,
+      studentSession.classId || undefined
+    );
     if (!enrollment) {
       return buildUnenrolledAccountResponse(account);
     }

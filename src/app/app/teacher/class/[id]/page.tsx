@@ -1397,7 +1397,7 @@ export default function TeacherClassStudioPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </Link>
 
-        <div className="min-w-0 max-w-[140px] pr-1 sm:max-w-[220px]">
+        <div className="min-w-0 max-w-[165px] pr-1 sm:max-w-[230px]">
           <p className="truncate text-xs font-extrabold leading-tight text-[#0F172A] sm:text-[13px]">
             {classRoom.name}
           </p>
@@ -1430,8 +1430,14 @@ export default function TeacherClassStudioPage() {
         <div ref={exportMenuRef} className="relative">
           <button
             type="button"
-            onClick={() => setExportMenuOpen((o) => !o)}
-            aria-expanded={exportMenuOpen}
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                setMobileMoreSheetOpen(true);
+              } else {
+                setExportMenuOpen((o) => !o);
+              }
+            }}
+            aria-expanded={exportMenuOpen || mobileMoreSheetOpen}
             aria-label="Menu papan tulis lainnya"
             className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
               exportMenuOpen
@@ -1558,7 +1564,7 @@ export default function TeacherClassStudioPage() {
         </div>
       </div>
 
-      {/* Floating Top-Right Mini Pill: Undo / Redo + Save */}
+      {/* Floating Top-Right Mini Pill: Undo / Redo (desktop; mobile uses bottom bar) + Save */}
       <div className="no-print fixed right-3 top-3 z-40 flex items-center gap-1 rounded-full border border-[#EBE3D9] bg-white/95 p-1 shadow-[0_8px_24px_rgba(11,26,51,0.1)] backdrop-blur-md">
         <button
           type="button"
@@ -1566,7 +1572,7 @@ export default function TeacherClassStudioPage() {
           disabled={undoStack.length === 0}
           aria-label="Undo perubahan papan"
           title="Undo"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-30"
+          className="hidden h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-30 md:inline-flex"
         >
           <Undo2 className="h-3.5 w-3.5" />
         </button>
@@ -1576,7 +1582,7 @@ export default function TeacherClassStudioPage() {
           disabled={redoStack.length === 0}
           aria-label="Redo perubahan papan"
           title="Redo"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-30"
+          className="hidden h-8 w-8 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F3ECE2] hover:text-[#0F172A] disabled:opacity-30 md:inline-flex"
         >
           <Redo2 className="h-3.5 w-3.5" />
         </button>
@@ -1586,7 +1592,7 @@ export default function TeacherClassStudioPage() {
           className="inline-flex h-8 items-center gap-1 rounded-full bg-[#F25C05] px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-[#E05200]"
         >
           <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Simpan</span>
+          <span>Simpan</span>
         </button>
       </div>
 
@@ -1644,6 +1650,7 @@ export default function TeacherClassStudioPage() {
           strokeWidth={strokeWidth}
           agentCursor={agentCursor}
           focusTrigger={canvasFocusTrigger}
+          zoomControlsPositionClass="top-[64px] right-3 md:top-auto md:bottom-3 md:right-3"
         />
 
         {/* LEFT VERTICAL RAIL: Presensi, Kuis, Akses Edit, Tantangan + Pen, Shape, Size, Kartu, Edit/Hapus */}
@@ -2106,10 +2113,10 @@ export default function TeacherClassStudioPage() {
           <aside
             ref={mobileDrawerAsideRef}
             aria-label="Panel Kontrol Kelas"
-            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-30 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-3 md:bottom-3 md:w-[360px]"
+            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-40 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-3 md:bottom-3 md:w-[360px]"
           >
             {/* Drawer Header with Close */}
-            <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-3 py-2">
+            <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-2">
               <div
                 role="tablist"
                 aria-label="Menu panel kelas"
@@ -2122,19 +2129,21 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'attendance'}
                 aria-controls="drawer-panel-attendance"
                 onClick={() => setDrawerTab('attendance')}
-                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
                   drawerTab === 'attendance'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
                 <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                  <span>Presensi</span>
+                  <Users className="h-3.5 w-3.5 shrink-0" />
+                  {presentCount > 0 && (
+                    <span className="rounded-full bg-[var(--nola-primary-soft)] px-1 text-[9px] leading-tight text-[var(--nola-primary-ink)]">
+                      {presentCount}
+                    </span>
+                  )}
                 </span>
-                <span className="rounded-full bg-[var(--nola-primary-soft)] px-1.5 text-[10px] text-[var(--nola-primary-ink)] sm:text-[11px]">
-                  {presentCount}
-                </span>
+                <span>Presensi</span>
               </button>
 
               <button
@@ -2595,6 +2604,42 @@ export default function TeacherClassStudioPage() {
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
+            <div className="mb-3 space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                Alat Kanvas
+              </p>
+              <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2] p-1">
+                {(
+                  [
+                    { tool: 'select', label: 'Pilih', icon: MousePointer2 },
+                    { tool: 'pan', label: 'Geser', icon: Hand },
+                    { tool: 'pen', label: 'Pena', icon: Pencil },
+                    { tool: 'rect', label: 'Kotak', icon: Square },
+                  ] as const
+                ).map(({ tool, label, icon: ToolIcon }) => {
+                  const active = activeTool === tool;
+                  return (
+                    <button
+                      key={tool}
+                      type="button"
+                      onClick={() => {
+                        setActiveTool(tool);
+                        setMobileAddSheetOpen(false);
+                      }}
+                      className={`flex min-h-[42px] items-center justify-center gap-1 rounded-xl text-xs font-bold transition ${
+                        active
+                          ? 'bg-[#0F172A] text-white shadow-xs'
+                          : 'text-[#475569] hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <ToolIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
@@ -2622,6 +2667,20 @@ export default function TeacherClassStudioPage() {
                   <span className="leading-tight">{label}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileAddSheetOpen(false);
+                  setDrawerTab('quiz');
+                  setDrawerOpen(true);
+                }}
+                className="flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-[#EBE3D9] bg-[#FDF8F2]/80 px-3 py-2.5 text-left text-xs font-bold text-[#0F172A] transition-transform duration-150 active:scale-[0.97]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#165DFC]">
+                  <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="leading-tight">Buat Kuis Live</span>
+              </button>
             </div>
           </div>
         </div>

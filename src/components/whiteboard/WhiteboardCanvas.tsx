@@ -70,6 +70,7 @@ export interface WhiteboardCanvasProps {
   strokeWidth?: number;
   agentCursor?: AgentCursorState | null;
   focusTrigger?: number;
+  zoomControlsPositionClass?: string;
 }
 
 const MIN_ZOOM = 0.35;
@@ -1074,6 +1075,7 @@ export function WhiteboardCanvas({
   strokeWidth = 4,
   agentCursor = null,
   focusTrigger = 0,
+  zoomControlsPositionClass = 'bottom-3 right-3',
 }: WhiteboardCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
@@ -1143,6 +1145,8 @@ export function WhiteboardCanvas({
     startClientY: number;
     originX: number;
     originY: number;
+    lastX: number;
+    lastY: number;
     moved: boolean;
   } | null>(null);
 
@@ -1394,108 +1398,20 @@ export function WhiteboardCanvas({
     }
 
     // Active card drag
-    if (drawGestureRef.current && drawGestureRef.current.pointerId === e.pointerId) {
-      const g = drawGestureRef.current;
-      drawGestureRef.current = null;
-      setDraftDrawing(null);
-
-      if (editable && onChangeElements) {
-        const now = new Date().toISOString();
-        const pad = 12;
-        let boxX = 0;
-        let boxY = 0;
-        let boxW = 160;
-        let boxH = 100;
-        let content: Record<string, unknown> = {};
-
-        if (g.kind === 'pen') {
-          if (g.points.length >= 2) {
-            const xs = g.points.map((p) => p[0]);
-            const ys = g.points.map((p) => p[1]);
-            const minX = Math.min(...xs);
-            const minY = Math.min(...ys);
-            const maxX = Math.max(...xs);
-            const maxY = Math.max(...ys);
-            boxX = Math.round(minX - pad);
-            boxY = Math.round(minY - pad);
-            boxW = Math.max(120, Math.round(maxX - minX + pad * 2));
-            boxH = Math.max(80, Math.round(maxY - minY + pad * 2));
-            const relPoints = g.points
-              .slice(0, 180)
-              .map(([px, py]) => [Math.round(px - boxX), Math.round(py - boxY)]);
-            content = {
-              kind: 'pen',
-              points: relPoints,
-              strokeColor,
-              strokeWidth,
-              viewWidth: boxW,
-              viewHeight: boxH,
-            };
-          }
-        } else {
-          const spanW = Math.abs(g.endX - g.startX);
-          const spanH = Math.abs(g.endY - g.startY);
-          if (spanW >= 14 || spanH >= 14) {
-            const minX = Math.min(g.startX, g.endX);
-            const minY = Math.min(g.startY, g.endY);
-            boxX = Math.round(minX - pad);
-            boxY = Math.round(minY - pad);
-            boxW = Math.max(120, Math.round(spanW + pad * 2));
-            boxH = Math.max(80, Math.round(spanH + pad * 2));
-            content = {
-              kind: g.kind,
-              x1: Math.round(g.startX - boxX),
-              y1: Math.round(g.startY - boxY),
-              x2: Math.round(g.endX - boxX),
-              y2: Math.round(g.endY - boxY),
-              strokeColor,
-              strokeWidth,
-              viewWidth: boxW,
-              viewHeight: boxH,
-            };
-          }
-        }
-
-        if (Object.keys(content).length > 0) {
-          const newId = `sk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const newEl: BoardElement = {
-            id: newId,
-            type: 'sketch',
-            x: boxX,
-            y: boxY,
-            width: boxW,
-            height: boxH,
-            title:
-              g.kind === 'pen'
-                ? 'Coretan Pena'
-                : g.kind === 'rect'
-                  ? 'Kotak'
-                  : g.kind === 'circle'
-                    ? 'Lingkaran'
-                    : g.kind === 'arrow'
-                      ? 'Panah'
-                      : 'Garis',
-            content,
-            createdAt: now,
-            updatedAt: now,
-          };
-          onChangeElements([...elements, newEl]);
-          selectElement(newId);
-        }
-      }
-      return;
-    }
-
     if (dragGestureRef.current && dragGestureRef.current.pointerId === e.pointerId) {
       const dx = (e.clientX - dragGestureRef.current.startClientX) / zoom;
       const dy = (e.clientY - dragGestureRef.current.startClientY) / zoom;
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
         dragGestureRef.current.moved = true;
       }
+      const nextX = Math.round(dragGestureRef.current.originX + dx);
+      const nextY = Math.round(dragGestureRef.current.originY + dy);
+      dragGestureRef.current.lastX = nextX;
+      dragGestureRef.current.lastY = nextY;
       setDraggingState({
         id: dragGestureRef.current.elementId,
-        x: Math.round(dragGestureRef.current.originX + dx),
-        y: Math.round(dragGestureRef.current.originY + dy),
+        x: nextX,
+        y: nextY,
       });
       return;
     }
@@ -1613,12 +1529,12 @@ export function WhiteboardCanvas({
       const drag = dragGestureRef.current;
       dragGestureRef.current = null;
 
-      if (drag.moved && draggingState && onChangeElements) {
+      if (drag.moved && onChangeElements) {
         const now = new Date().toISOString();
         onChangeElements(
           elements.map((el) =>
             el.id === drag.elementId
-              ? { ...el, x: draggingState.x, y: draggingState.y, updatedAt: now }
+              ? { ...el, x: drag.lastX, y: drag.lastY, updatedAt: now }
               : el
           )
         );
@@ -1658,10 +1574,25 @@ export function WhiteboardCanvas({
   }, []);
 
   const handleCardDragStart = (
-    e: ReactPointerEvent<HTMLButtonElement>,
-    el: BoardElement
+    e: ReactPointerEvent<HTMLElement>,
+    el: BoardElement,
+    allowFromBody = false
   ) => {
-    if (!editable || interactionMode === 'pan') return;
+    if (!editable || activeTool !== 'select' || e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      !allowFromBody &&
+      target?.closest('button:not([data-drag-handle="true"]), a, input, textarea, select')
+    ) {
+      return;
+    }
+    if (
+      allowFromBody &&
+      target?.closest('button:not([data-drag-handle="true"]), a, input, textarea, select')
+    ) {
+      return;
+    }
+    e.preventDefault();
     e.stopPropagation();
     selectElement(el.id);
     containerRef.current?.setPointerCapture(e.pointerId);
@@ -1672,6 +1603,8 @@ export function WhiteboardCanvas({
       startClientY: e.clientY,
       originX: el.x,
       originY: el.y,
+      lastX: el.x,
+      lastY: el.y,
       moved: false,
     };
     setDraggingState({ id: el.id, x: el.x, y: el.y });
@@ -1915,12 +1848,18 @@ export function WhiteboardCanvas({
                   </div>
                 )}
 
-                {/* Card Header */}
-                <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-black/10 pb-2">
+                {/* Card Header (entire header acts as drag handle in Select mode) */}
+                <div
+                  onPointerDown={(e) => handleCardDragStart(e, el)}
+                  className={`mb-2.5 flex items-start justify-between gap-2 border-b border-black/10 pb-2 ${
+                    editable && activeTool === 'select' ? 'cursor-grab active:cursor-grabbing touch-none' : ''
+                  }`}
+                >
                   <div className="flex min-w-0 items-center gap-1.5">
                     {editable && (
                       <button
                         type="button"
+                        data-drag-handle="true"
                         onPointerDown={(e) => handleCardDragStart(e, el)}
                         aria-label="Geser posisi kartu"
                         title="Seret untuk memindahkan kartu"
@@ -1958,11 +1897,25 @@ export function WhiteboardCanvas({
                   </div>
                 </div>
 
-                {/* Card Body */}
+                {/* Card Body (diagram/sketch/concept_map bodies are also directly draggable in Select mode) */}
                 <div
+                  onPointerDown={
+                    editable &&
+                    activeTool === 'select' &&
+                    (el.type === 'sketch' || el.type === 'concept_map')
+                      ? (e) => handleCardDragStart(e, el, true)
+                      : undefined
+                  }
                   onDoubleClick={() => {
                     if (editable) setEditingElement(el);
                   }}
+                  className={
+                    editable &&
+                    activeTool === 'select' &&
+                    (el.type === 'sketch' || el.type === 'concept_map')
+                      ? 'cursor-grab active:cursor-grabbing touch-none select-none'
+                      : undefined
+                  }
                 >
                   {renderElementBody(el)}
                 </div>
@@ -2101,7 +2054,7 @@ export function WhiteboardCanvas({
 
         {/* Bottom-Right Mobile-Friendly Zoom & Pan Controls */}
         <div
-          className="no-print absolute bottom-3 right-3 z-30 flex items-center gap-1 rounded-xl border border-[var(--nola-border-strong)] bg-white/95 p-1 shadow-md backdrop-blur-xs"
+          className={`no-print absolute ${zoomControlsPositionClass} z-30 flex items-center gap-1 rounded-xl border border-[var(--nola-border-strong)] bg-white/95 p-1 shadow-md backdrop-blur-xs`}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {editable && (

@@ -25,7 +25,50 @@ Aktifkan dengan mengisi `GEMINI_API_KEY` dan `NOLA_AUTH_SECRET` di environment s
 
 Buka `/` untuk pengenalan NoLa atau `/app` untuk ruang belajar. Tautan kelas dan materi lama dialihkan ke rute baru.
 
-Untuk sinkronisasi Firebase RTDB, gunakan instance khusus NoLa, terapkan `database.rules.json`, lalu isi `FIREBASE_DATABASE_URL` dan `FIREBASE_DATABASE_SECRET` di server. Tanpa konfigurasi ini, jalankan custom server NoLa untuk sinkronisasi Socket.IO. Akun, kelas, dan progres tetap tersimpan di SQLite.
+Untuk sinkronisasi Firebase RTDB, gunakan instance khusus NoLa, terapkan `database.rules.json`, lalu isi `FIREBASE_DATABASE_URL` dan `FIREBASE_DATABASE_SECRET` di server (lihat panduan lengkap Vercel & troubleshooting error `401` di bawah). Tanpa konfigurasi ini, jalankan custom server NoLa untuk sinkronisasi Socket.IO + SQLite lokal.
+
+### Panduan Deploy di Vercel + Setup Firebase RTDB (Mengatasi Error `401`)
+
+Di **Vercel**, file `.env` / `.env.local` **tidak ikut ter-upload** dari GitHub, dan custom server `server.ts` (Socket.IO) serta file SQLite lokal tidak persisten di serverless. Karena itu di Vercel **wajib** memakai **Firebase Realtime Database (`NOLA_DATA_STORE=firebase`)**.
+
+#### 1. Siapkan Firebase Realtime Database
+1. Buka **Firebase Console** → pilih proyek NoLa → **Build → Realtime Database**.
+2. Salin **Database URL** persis dari root, tanpa path tambahan:
+   - Contoh benar: `https://nama-proyek-default-rtdb.asia-southeast1.firebasedatabase.app`
+   - Contoh salah: `https://.../nola_private_data` (akan ditolak validator URL di `firebase-store.ts`)
+3. Pada tab **Rules**, terapkan isi [database.rules.json](database.rules.json) (`".read": false`, `".write": false`) agar database tidak terbuka ke publik.
+4. Ambil **Database Secret** (untuk akses server-side yang tidak kedaluwarsa):
+   - Buka **Project Settings (ikon gerigi) → Service accounts → Database secrets → Show / Copy**.
+   - **Penting:** Pastikan snapshot data awal (`/nola_private_data/v1`) sudah ada di RTDB proyek tersebut (jika masih kosong, impor snapshot terlebih dahulu atau gunakan proyek Firebase NoLa yang sudah ter-seed).
+
+#### 2. Isi Environment Variables di Vercel
+Buka **Vercel Dashboard → Proyek NoLa → Settings → Environment Variables**, lalu tambahkan variabel berikut untuk **Production** (dan **Preview** jika memakai preview deploy):
+
+| Variabel | Nilai / Keterangan |
+| :--- | :--- |
+| `NOLA_DATA_STORE` | `firebase` |
+| `FIREBASE_DATABASE_URL` | Root HTTPS URL Firebase RTDB (tanpa path di belakang) |
+| `FIREBASE_DATABASE_SECRET` | Database Secret dari *Service accounts → Database secrets* |
+| `FIREBASE_DATABASE_ACCESS_TOKEN` | **Kosongkan / jangan diisi** jika memakai `FIREBASE_DATABASE_SECRET` (token OAuth hanya berumur ~1 jam) |
+| `NOLA_AUTH_SECRET` | String acak minimal 16 karakter (mis. `openssl rand -hex 32`) |
+| `GEMINI_API_KEY` | *(Opsional)* API key Gemini untuk AI ADK papan tulis |
+| `NOLA_AI_MODEL` | *(Opsional)* Default `gemini-3.5-flash-lite` |
+| `NOLA_BOARD_MODEL` | *(Opsional)* Default `gemini-3.5-flash-lite` |
+
+> **Wajib Redeploy!** Setelah menambah atau mengubah Environment Variable di Vercel, buka tab **Deployments → `...` → Redeploy** supaya nilai baru ikut dipakai oleh build/serverless function.
+
+#### 3. Troubleshooting Cepat Error `401` di Vercel
+Cek urutan berikut jika temanmu mendapat error `401`:
+1. **`FIREBASE_DATABASE_SECRET` belum diisi / salah / beda proyek di Vercel** — karena `database.rules.json` mengunci `.read`/`.write` ke `false`, request Firebase tanpa secret yang cocok selalu ditolak **`401 Unauthorized`**.
+2. **`FIREBASE_DATABASE_ACCESS_TOKEN` masih terisi padahal sudah kedaluwarsa** — kode server di `src/lib/db/firebase-store.ts` akan mengutamakan `FIREBASE_DATABASE_ACCESS_TOKEN` dan **melewatkan `?auth=secret`** jika token itu tidak kosong. Hapus `FIREBASE_DATABASE_ACCESS_TOKEN` di Vercel bila memakai `FIREBASE_DATABASE_SECRET`.
+3. **Belum di-redeploy setelah mengisi env var** — env var baru tidak berlaku ke deployment lama.
+4. **Hanya dicentang di *Development*, bukan *Production*** — pastikan scope **Production** (dan **Preview** bila relevan) dicentang.
+5. **Bila `401` berasal dari endpoint `/api/*` (mis. `/api/classes`, `/api/sessions/.../stream`, `/api/auth/me`)** — berarti cookie sesi belum login di domain Vercel tersebut (cookie `localhost` tidak berlaku di `*.vercel.app`) atau `NOLA_AUTH_SECRET` belum diisi / berubah antar deploy. Pastikan `NOLA_AUTH_SECRET` diisi tetap (>= 16 karakter), lalu login ulang di domain Vercel.
+6. **Cek cepat di Vercel Logs** (*Deployments → Functions / Logs*):
+   - `Firebase request failed with HTTP 401` → masalah ada di `FIREBASE_DATABASE_SECRET` / `FIREBASE_DATABASE_ACCESS_TOKEN` / URL proyek Firebase.
+   - `401` tanpa pesan Firebase → masalah sesi login / `NOLA_AUTH_SECRET`.
+
+> **Catatan keamanan:** Jangan pernah menaruh `FIREBASE_DATABASE_SECRET`, `NOLA_AUTH_SECRET`, atau `GEMINI_API_KEY` dengan awalan `NEXT_PUBLIC_` dan jangan pernah commit `.env` / `.env.local` ke GitHub.
 
 ## Tech Stack
 

@@ -16,7 +16,7 @@ import {
   snapPut,
   snapRows,
 } from '@/lib/db/firebase-utils';
-import { generateId, normalizeClassCode, sanitizeNickname } from '@/lib/security';
+import { checkStudentPinRateLimit, generateId, getClientIdentifier, normalizeClassCode, sanitizeNickname } from '@/lib/security';
 import {
   emitToSession,
   jsonError,
@@ -139,7 +139,25 @@ export async function POST(request: Request): Promise<NextResponse> {
         let isNewStudent = false;
 
         if (studentRow) {
+          if (studentRow.account_id) {
+            throw new FirebaseDomainError(
+              401,
+              'ACCOUNT_PROTECTED',
+              'Nama panggilan ini terhubung ke akun siswa ber-password. Silakan masuk melalui halaman Login Siswa menggunakan NIS/Email dan password.',
+              { requiresPassword: true }
+            );
+          }
           if (studentRow.pin_hash) {
+            const pinRate = checkStudentPinRateLimit(
+              `${getClientIdentifier(request)}:${classCode}:${nickname.toLowerCase()}`
+            );
+            if (!pinRate.allowed) {
+              throw new FirebaseDomainError(
+                429,
+                'RATE_LIMITED',
+                `Terlalu banyak percobaan PIN. Coba lagi dalam ${pinRate.retryAfterSeconds} detik.`
+              );
+            }
             if (!pin || !verifyPin(pin, studentRow.pin_hash)) {
               throw new FirebaseDomainError(
                 401,
@@ -284,18 +302,34 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   let studentRow = db!
     .prepare(
-      `SELECT id, class_id, nickname, pin_hash
+      `SELECT id, class_id, account_id, nickname, pin_hash
        FROM students
        WHERE class_id = ? AND nickname = ? COLLATE NOCASE`
     )
     .get(cls.id, nickname) as
-    | { id: string; class_id: string; nickname: string; pin_hash: string | null }
+    | { id: string; class_id: string; account_id: string | null; nickname: string; pin_hash: string | null }
     | undefined;
 
   let isNewStudent = false;
 
   if (studentRow) {
+    if (studentRow.account_id) {
+      return jsonError(
+        'Nama panggilan ini terhubung ke akun siswa ber-password. Silakan masuk melalui halaman Login Siswa menggunakan NIS/Email dan password.',
+        401,
+        { requiresPassword: true }
+      );
+    }
     if (studentRow.pin_hash) {
+      const pinRate = checkStudentPinRateLimit(
+        `${getClientIdentifier(request)}:${classCode}:${nickname.toLowerCase()}`
+      );
+      if (!pinRate.allowed) {
+        return jsonError(
+          `Terlalu banyak percobaan PIN. Coba lagi dalam ${pinRate.retryAfterSeconds} detik.`,
+          429
+        );
+      }
       if (!pin || !verifyPin(pin, studentRow.pin_hash)) {
         return jsonError(
           'Nama panggilan ini dilindungi PIN 4 digit. Masukkan PIN yang benar atau gunakan nama panggilan lain.',
@@ -329,6 +363,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     studentRow = {
       id: studentId,
       class_id: cls.id,
+      account_id: null,
       nickname,
       pin_hash: pinHash,
     };

@@ -692,11 +692,17 @@ export default function StudentLiveClassPage() {
                 {hasEditLock ? (
                   <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white shadow-2xs md:h-9">
                     <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sm:hidden">
+                      {lang === 'de' ? 'Aktiv' : lang === 'en' ? 'Can Edit' : 'Bisa Edit'}
+                    </span>
                     <span className="hidden sm:inline">{messages.p2.editLockActiveBanner}</span>
                   </span>
                 ) : isRequestPending ? (
                   <span className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[var(--nola-warning)]/40 bg-[var(--nola-warning-soft)] px-3 text-xs font-bold text-[var(--nola-warning)] md:h-9">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span className="sm:hidden">
+                      {lang === 'de' ? 'Warten…' : lang === 'en' ? 'Pending…' : 'Menunggu…'}
+                    </span>
                     <span className="hidden sm:inline">{messages.p2.editRequestPending}</span>
                   </span>
                 ) : (
@@ -704,9 +710,13 @@ export default function StudentLiveClassPage() {
                     type="button"
                     onClick={handleRequestEdit}
                     disabled={connectionStatus !== 'connected'}
-                    className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] transition-all hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC] active:scale-[0.97] disabled:opacity-50 md:h-9 md:min-w-0"
+                    aria-label={messages.p2.requestEditAccess}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] transition-all hover:border-[#165DFC] hover:bg-[#EEF4FF] hover:text-[#165DFC] active:scale-[0.97] disabled:opacity-50 md:h-9"
                   >
                     <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="md:hidden">
+                      {lang === 'de' ? 'Bearbeiten' : lang === 'en' ? 'Edit Access' : 'Minta Edit'}
+                    </span>
                     <span className="hidden md:inline">{messages.p2.requestEditAccess}</span>
                   </button>
                 )}

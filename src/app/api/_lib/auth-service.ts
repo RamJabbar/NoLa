@@ -144,6 +144,17 @@ export function findLatestStudentEnrollment(
   };
 }
 
+function makeUniqueClassNickname(baseNickname: string, takenLower: Set<string>): string {
+  const base = sanitizeNickname(baseNickname) || 'Siswa';
+  if (!takenLower.has(base.toLowerCase())) return base;
+  for (let i = 2; i < 1000; i++) {
+    const suffix = ` ${i}`;
+    const candidate = `${base.slice(0, Math.max(1, 32 - suffix.length))}${suffix}`;
+    if (!takenLower.has(candidate.toLowerCase())) return candidate;
+  }
+  return `${base.slice(0, 25)} ${generateId().slice(0, 6)}`;
+}
+
 /**
  * Enrolls a registered student account into a class matching a code or exact class name,
  * marking them present in any active session. Returns null if no class matches.
@@ -171,32 +182,33 @@ export function enrollStudentAccountInClass(
   if (!cls) return null;
 
   const now = new Date().toISOString();
-  const nickname = sanitizeNickname(account.nama) || 'Siswa';
+  const baseNickname = sanitizeNickname(account.nama) || 'Siswa';
 
   let existing = db
     .prepare(
       `SELECT id, nickname, account_id
        FROM students
-       WHERE class_id = ? AND (account_id = ? OR nickname = ? COLLATE NOCASE)
+       WHERE class_id = ? AND account_id = ?
        LIMIT 1`
     )
-    .get(cls.id, account.id, nickname) as
+    .get(cls.id, account.id) as
     | { id: string; nickname: string; account_id: string | null }
     | undefined;
 
   if (existing) {
-    db.prepare('UPDATE students SET account_id = COALESCE(account_id, ?), updated_at = ? WHERE id = ?').run(
-      account.id,
-      now,
-      existing.id
-    );
+    db.prepare('UPDATE students SET updated_at = ? WHERE id = ?').run(now, existing.id);
   } else {
+    const takenRows = db
+      .prepare('SELECT nickname FROM students WHERE class_id = ?')
+      .all(cls.id) as Array<{ nickname: string }>;
+    const takenLower = new Set(takenRows.map((r) => r.nickname.toLowerCase()));
+    const uniqueNickname = makeUniqueClassNickname(baseNickname, takenLower);
     const studentRecordId = generateId('student');
     db.prepare(
       `INSERT INTO students (id, class_id, account_id, nickname, pin_hash, created_at, updated_at)
        VALUES (?, ?, ?, ?, NULL, ?, ?)`
-    ).run(studentRecordId, cls.id, account.id, nickname, now, now);
-    existing = { id: studentRecordId, nickname, account_id: account.id };
+    ).run(studentRecordId, cls.id, account.id, uniqueNickname, now, now);
+    existing = { id: studentRecordId, nickname: uniqueNickname, account_id: account.id };
   }
 
   const activeSession = db
@@ -310,28 +322,26 @@ export function enrollStudentAccountInSnapshot(
   );
   if (!cls) return null;
 
-  const nickname = sanitizeNickname(account.nama) || 'Siswa';
+  const baseNickname = sanitizeNickname(account.nama) || 'Siswa';
   const students = snapRows<Record<string, unknown>>(data, 'students').map(normalizeStudent);
-  let existing = students.find(
-    (s) =>
-      s.class_id === cls.id &&
-      (s.account_id === account.id || eqNoCase(s.nickname, nickname))
-  );
+  const classStudents = students.filter((s) => s.class_id === cls.id);
+  let existing = classStudents.find((s) => s.account_id === account.id);
 
   if (existing) {
     existing = {
       ...existing,
-      account_id: existing.account_id || account.id,
       updated_at: now,
     };
     snapPut(data, 'students', [existing.id], existing as unknown as Record<string, unknown>);
   } else {
+    const takenLower = new Set(classStudents.map((s) => s.nickname.toLowerCase()));
+    const uniqueNickname = makeUniqueClassNickname(baseNickname, takenLower);
     const studentRecordId = generateId('student');
     existing = {
       id: studentRecordId,
       class_id: cls.id,
       account_id: account.id,
-      nickname,
+      nickname: uniqueNickname,
       pin_hash: null,
       created_at: now,
       updated_at: now,

@@ -30,8 +30,8 @@ const loginSchema = z.object({
   identifier: z.string().trim().optional(),
   email: z.string().trim().optional(),
   nis: z.string().trim().optional(),
-  pw: z.string().optional(),
-  password: z.string().optional(),
+  pw: z.string().max(128).optional(),
+  password: z.string().max(128).optional(),
 });
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -196,9 +196,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const dummy = NextResponse.json({}, { status: 200 });
     const issued = setSessionCookie(dummy, studentUser, { request });
 
-    const redirectTo = studentUser.classId
-      ? `/app/class/${encodeURIComponent(studentUser.classId)}`
-      : '/app/student/classes';
+    const redirectTo = '/app/student/classes';
 
     const response = NextResponse.json(
       {

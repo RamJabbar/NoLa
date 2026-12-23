@@ -264,8 +264,6 @@ function UnifiedAuthContent() {
 
         if (isGuru) {
           router.push('/app/teacher');
-        } else if (data.student?.classId) {
-          router.push(`/app/class/${encodeURIComponent(data.student.classId)}`);
         } else {
           router.push('/app/student/classes');
         }
@@ -301,7 +299,7 @@ function UnifiedAuthContent() {
         setLang(data.teacher.preferredLanguage);
       }
       notifyAuthChanged();
-      router.push(data.redirectTo ?? (isGuru ? '/app/teacher' : '/app/join'));
+      router.push(data.redirectTo ?? (isGuru ? '/app/teacher' : '/app/student/classes'));
     } catch {
       setError(messages.common.error);
     } finally {

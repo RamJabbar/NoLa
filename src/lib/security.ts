@@ -309,7 +309,26 @@ export function createRateLimiter(options: RateLimitOptions): SlidingWindowRateL
 
 const globalForRateLimit = globalThis as unknown as {
   __nolaAiRateLimiter?: SlidingWindowRateLimiter;
+  __nolaPinRateLimiter?: SlidingWindowRateLimiter;
 };
+
+function getPinRateLimiter(): SlidingWindowRateLimiter {
+  if (!globalForRateLimit.__nolaPinRateLimiter) {
+    globalForRateLimit.__nolaPinRateLimiter = new SlidingWindowRateLimiter({
+      maxRequests: 12,
+      windowMs: 5 * 60_000,
+    });
+  }
+  return globalForRateLimit.__nolaPinRateLimiter;
+}
+
+/**
+ * Limits 4-digit PIN verification attempts per client+class+nickname to block brute force
+ * without blocking classmates sharing a school NAT IP.
+ */
+export function checkStudentPinRateLimit(key: string): RateLimitResult {
+  return getPinRateLimiter().check(key);
+}
 
 function getAiRateLimiter(): SlidingWindowRateLimiter {
   if (!globalForRateLimit.__nolaAiRateLimiter) {

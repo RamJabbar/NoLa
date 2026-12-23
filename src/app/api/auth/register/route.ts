@@ -149,6 +149,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         expiresIn: cookieResult.expiresIn,
         expiresAt: cookieResult.expiresAt,
         teacher: teacherUser,
+        redirectTo: '/app/teacher',
       },
       { status: 201 }
     );
@@ -285,6 +286,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       expiresIn: cookieResult.expiresIn,
       expiresAt: cookieResult.expiresAt,
       student: studentUser,
+      redirectTo: '/app/student/classes',
     },
     { status: 201 }
   );

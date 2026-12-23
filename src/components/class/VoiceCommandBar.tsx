@@ -579,7 +579,7 @@ export function VoiceCommandBar({
 
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/55 p-1.5 transition-colors focus-within:border-[#165DFC]/50 focus-within:bg-white sm:flex-row sm:items-center"
+        className="flex flex-row items-center gap-1.5 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/55 p-1.5 transition-colors focus-within:border-[#165DFC]/50 focus-within:bg-white sm:gap-2"
       >
         {/* Voice Mic Button */}
         <button
@@ -587,7 +587,9 @@ export function VoiceCommandBar({
           onClick={isListening ? stopListening : startListening}
           disabled={disabled || processing || !speechSupported}
           aria-pressed={isListening}
-          className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-all sm:text-sm ${
+          aria-label={isListening ? messages.whiteboard.voiceStop : messages.whiteboard.voiceButton}
+          title={isListening ? messages.whiteboard.voiceStop : messages.whiteboard.voiceButton}
+          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl text-xs font-bold transition-all sm:w-auto sm:px-4 sm:text-sm ${
             isListening
               ? 'animate-pulse bg-[var(--nola-danger)] text-white shadow-sm'
               : 'bg-[#FF6B1A] text-white shadow-2xs hover:bg-[#EA580C] disabled:opacity-50'
@@ -596,23 +598,23 @@ export function VoiceCommandBar({
           {isListening ? (
             <>
               <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              <span>{messages.whiteboard.voiceStop}</span>
+              <span className="hidden sm:inline">{messages.whiteboard.voiceStop}</span>
             </>
           ) : speechSupported ? (
             <>
               <Mic className="h-4 w-4" aria-hidden="true" />
-              <span>{messages.whiteboard.voiceButton}</span>
+              <span className="hidden sm:inline">{messages.whiteboard.voiceButton}</span>
             </>
           ) : (
             <>
               <MicOff className="h-4 w-4" aria-hidden="true" />
-              <span>{messages.whiteboard.voiceButton}</span>
+              <span className="hidden sm:inline">{messages.whiteboard.voiceButton}</span>
             </>
           )}
         </button>
 
         {/* Text Command Fallback / Direct Input */}
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <input
             type="text"
             value={commandText}
@@ -620,7 +622,7 @@ export function VoiceCommandBar({
             disabled={disabled || processing}
             aria-label={messages.whiteboard.voiceButton}
             placeholder={messages.whiteboard.voiceHint}
-            className="h-10 w-full rounded-xl bg-transparent px-3 text-sm text-[#0B1A33] placeholder:text-[#64748B] focus:outline-none disabled:opacity-60"
+            className="h-10 w-full min-w-0 rounded-xl bg-transparent px-2 text-sm text-[#0B1A33] placeholder:text-[#64748B] focus:outline-none disabled:opacity-60 sm:px-3"
           />
         </div>
 
@@ -628,7 +630,7 @@ export function VoiceCommandBar({
         <button
           type="submit"
           disabled={disabled || processing || !commandText.trim()}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7DFD3] bg-white px-4 text-xs font-bold text-[#0B1A33] shadow-2xs transition hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6] disabled:opacity-45 sm:text-sm"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] shadow-2xs transition hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6] disabled:opacity-45 sm:px-4 sm:text-sm"
         >
           {processing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
