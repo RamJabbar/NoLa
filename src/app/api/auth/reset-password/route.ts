@@ -25,6 +25,64 @@ const schema = z.discriminatedUnion('action', [
     token: z.string().regex(/^\d{6}$/), password: z.string().min(MIN_PASSWORD_LENGTH).max(128) }),
 ]);
 
+function buildOtpEmailContent(code: string) {
+  const safeCode = code.replace(/[^0-9]/g, '');
+  const text = [
+    'Halo,',
+    '',
+    `Kode One-Time Password (OTP) reset password NoLa Anda adalah: ${safeCode}`,
+    '',
+    'Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.',
+    'Abaikan email ini jika Anda tidak meminta reset password.',
+    '',
+    'Terima kasih telah menggunakan NoLa!',
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kode OTP Reset Password NoLa</title>
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#F7F1E6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0B1A33;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:520px;margin:0 auto;background-color:#FFFFFF;border:1px solid #EBE3D9;border-radius:16px;overflow:hidden;">
+    <tr>
+      <td style="padding:28px 32px 16px;text-align:center;">
+        <h1 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:#2563EB;">Email OTP</h1>
+        <p style="margin:6px 0 0;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#64748B;">NoLa &bull; Reset Password</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px;">
+        <div style="height:1px;background-color:#E5E7EB;"></div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px 32px 12px;">
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#1E293B;">Halo,</p>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#1E293B;">Kode One-Time Password (OTP) Anda untuk reset password adalah:</p>
+        <div style="margin:0 auto 24px;padding:18px 16px;text-align:center;background-color:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;">
+          <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:38px;font-weight:800;letter-spacing:8px;color:#16A34A;display:inline-block;padding-left:8px;">${safeCode}</span>
+        </div>
+        <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#334155;">Gunakan kode OTP ini untuk membuat password baru Anda. Kode berlaku selama <strong>10 menit</strong>. Jangan bagikan kode ini kepada siapa pun.</p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#334155;">Abaikan email ini jika Anda tidak meminta reset password.</p>
+        <p style="margin:18px 0 0;font-size:14px;font-weight:600;color:#0B1A33;">Terima kasih telah menggunakan NoLa!</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:20px 32px 26px;text-align:center;border-top:1px solid #F1ECE4;background-color:#FCF9F5;">
+        <p style="margin:0;font-size:12px;color:#64748B;">&copy; 2026 NoLa. All rights reserved.</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#94A3B8;">Papan Tulis Pintar untuk Pembelajaran Bahasa</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { text, html };
+}
+
 function digest(email: string, code: string, secret: string) {
   return crypto.createHmac('sha256', secret).update(email + ':' + code).digest('hex');
 }
@@ -84,11 +142,13 @@ export async function POST(request: Request) {
               auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
               connectionTimeout: 10000,
             });
+            const { text, html } = buildOtpEmailContent(code);
             await transport.sendMail({
               from: SMTP_FROM,
               to: email,
-              subject: 'Kode reset password NoLa',
-              text: `Kode reset password NoLa: ${code}\nBerlaku selama 10 menit. Abaikan jika Anda tidak meminta reset.`,
+              subject: 'Kode OTP Reset Password NoLa',
+              text,
+              html,
             });
           } catch {
             await transactFirebase((snap) => {
@@ -173,8 +233,14 @@ export async function POST(request: Request) {
       try {
         const transport = nodemailer.createTransport({ host: SMTP_HOST, port, secure: port === 465,
           requireTLS: port !== 465, auth: { user: SMTP_USER, pass: SMTP_PASSWORD }, connectionTimeout: 10000 });
-        await transport.sendMail({ from: SMTP_FROM, to: email, subject: 'Kode reset password NoLa',
-          text: `Kode reset password NoLa: ${code}\nBerlaku selama 10 menit. Abaikan jika Anda tidak meminta reset.` });
+        const { text, html } = buildOtpEmailContent(code);
+        await transport.sendMail({
+          from: SMTP_FROM,
+          to: email,
+          subject: 'Kode OTP Reset Password NoLa',
+          text,
+          html,
+        });
       } catch {
         db.prepare('DELETE FROM password_reset_codes WHERE email = ? AND code_hash = ?').run(email, digest(email, code, secret));
         return jsonError('Email tidak dapat dikirim. Coba lagi nanti.', 503);

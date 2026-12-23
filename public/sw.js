@@ -16,7 +16,7 @@
  */
 
 
-const CACHE_NAME = 'nola-offline-v13';
+const CACHE_NAME = 'nola-offline-v14';
 
 const PRECACHE_URLS = [
   '/app',

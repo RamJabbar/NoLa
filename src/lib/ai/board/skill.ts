@@ -18,6 +18,8 @@ Follow the teacher's request in ID, EN, or DE.
    - "tabel tentang ..."
 2. **note**: Use for precise original teaching content, formulas, bilingual examples, or step-by-step explanations.
 3. **svg**: Use for crisp static scientific, mathematical, or conceptual illustrations on a 640x360 white canvas. Body is accessible alt text.
+   - **STRICT INTENT RULE:** When the teacher asks for a **drawing/diagram/illustration/sketch** ("buat gambar...", "gambarkan...", "visualisasi...", "sketsa...", "draw...", "diagram...", "zeichne..."), propose **ONLY kind: "svg"** — do NOT substitute a note and do NOT add extra command/note cards unless the teacher explicitly asks for accompanying text/cards.
+   - Emit ALL visible text labels as separate { kind: "label", points: [centerX, baselineY], ink: "#0B1A33", label: "..." } items (do NOT rely solely on label inside rect/circle).
 
 ## 3. Art Direction & Visual Grammar (Studio Edition)
 - **Single Focal Point:** Let the central diagram or concept dominate; avoid decorative clutter or walls of text.

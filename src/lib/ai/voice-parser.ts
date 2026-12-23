@@ -1078,7 +1078,7 @@ function buildConceptMapData(
   // 6. Dynamic concept map for ANY arbitrary topic
   const topic = extractTopicPhrase(
     transcript,
-    /(buatkan|buat|bikin|gambar|gambarkan|tampilkan|create|make|draw|generate|build|erstelle|zeichne|mach|peta\s+konsep|mind\s*map|diagram|konsep|bagan|konzeptkarte|begriffskarte|tentang|mengenai|soal|about|of|on|for|über|zum\s+thema|dalam\s+bahasa\s+\w+|in\s+english|in\s+german|in\s+indonesian|auf\s+deutsch|auf\s+englisch|a|an|the|eine|einen|ein)/gi
+    /(?:^|[\s,.;:!?])(?:buatkan|buat|bikin|gambar|gambarkan|tampilkan|create|make|draw|generate|build|erstelle|zeichne|mach|peta\s+konsep|mind\s*map|diagram|konsep|bagan|konzeptkarte|begriffskarte|tentang|mengenai|soal|about|of|on|for|über|zum\s+thema|dalam\s+bahasa\s+\w+|in\s+english|in\s+german|in\s+indonesian|auf\s+deutsch|auf\s+englisch|a|an|the|eine|einen|ein)(?=$|[\s,.;:!?])/gi
   );
 
   const cleanTopic = topic || (lang === 'en' ? 'Main Topic' : lang === 'de' ? 'Hauptthema' : 'Topik Utama');
@@ -1356,7 +1356,7 @@ function buildTableElement(
   // General structured table
   const topic = extractTopicPhrase(
     transcript,
-    /(buatkan|buat|bikin|create|make|generate|erstelle|tabel|table|tabelle|perbandingan|tentang|about|über|a|an|the|eine)/gi
+    /(?:^|[\s,.;:!?])(?:buatkan|buat|bikin|create|make|generate|erstelle|tabel|table|tabelle|perbandingan|tentang|about|über|a|an|the|eine)(?=$|[\s,.;:!?])/gi
   );
   const label = topic ? topic[0].toUpperCase() + topic.slice(1) : lang === 'en' ? 'Lesson Summary' : lang === 'de' ? 'Zusammenfassung' : 'Ringkasan Materi';
 
@@ -1462,7 +1462,7 @@ function buildVocabCardElement(
   const topicInfo = detectVocabTopic(transcript);
   const specificQuery = extractTopicPhrase(
     transcript,
-    /(buatkan|buat|bikin|create|make|generate|erstelle|kartu|kosakata|kosa\s+kata|kata|vocab(?:ulary)?|cards?|flashcards?|vokabelkarten?|tema|tentang|mengenai|about|über|dalam|bahasa|in|auf|jerman|german|deutsch|inggris|english|indonesia|indonesian|\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan)/gi
+    /(?:^|[\s,.;:!?])(?:buatkan|buat|bikin|create|make|generate|erstelle|kartu|kosakata|kosa\s+kata|kata|vocab(?:ulary)?|cards?|flashcards?|vokabelkarten?|tema|tentang|mengenai|about|über|dalam|bahasa|in|auf|jerman|german|deutsch|inggris|english|indonesia|indonesian|\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan)(?=$|[\s,.;:!?])/gi
   );
 
   // PRD 5.1a rule: pull from bundled dictionary.json (5.12) first when available
@@ -1728,7 +1728,7 @@ export function parseVoiceCommandFastPath(
     const quizCount = extractCount(cleanTranscript, 5, 15);
     const quizTopic = extractTopicPhrase(
       cleanTranscript,
-      /(buatkan|buat|bikin|create|make|generate|erstelle|mach|kuis|quiz|soal|pertanyaan|questions?|fragen|tentang|mengenai|about|über|mit|with|of|a|an|ein|\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|one|two|three|four|five|six|seven|eight|nine|ten|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)/gi
+      /(?:^|[\s,.;:!?])(?:buatkan|buat|bikin|create|make|generate|erstelle|mach|kuis|quiz|soal|pertanyaan|questions?|fragen|tentang|mengenai|about|über|mit|with|of|a|an|ein|\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|one|two|three|four|five|six|seven|eight|nine|ten|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)(?=$|[\s,.;:!?])/gi
     );
 
     return {

@@ -256,20 +256,53 @@ function renderElementBody(el: BoardElement) {
                 const ink = typeof shape.ink === 'string' ? shape.ink : '#0B1A33';
                 const fill = typeof shape.fill === 'string' ? shape.fill : 'none';
                 if (shape.kind === 'circle' && p.length >= 3) {
-                  return <circle key={idx} cx={p[0]} cy={p[1]} r={p[2]} stroke={ink} fill={fill} />;
+                  const textColor = fill && fill.toLowerCase() !== '#ffffff' && fill.toLowerCase() !== 'none' ? '#ffffff' : ink;
+                  return (
+                    <g key={idx}>
+                      <circle cx={p[0]} cy={p[1]} r={p[2]} stroke={ink} fill={fill} />
+                      {shape.label && (
+                        <text
+                          x={p[0]}
+                          y={Math.min(355, Math.max(14, p[1] + 5))}
+                          fill={textColor}
+                          fontSize="12"
+                          fontWeight="700"
+                          textAnchor="middle"
+                        >
+                          {shape.label}
+                        </text>
+                      )}
+                    </g>
+                  );
                 }
                 if (shape.kind === 'rect' && p.length >= 4) {
                   return (
-                    <rect
-                      key={idx}
-                      x={p[0]}
-                      y={p[1]}
-                      width={p[2]}
-                      height={p[3]}
-                      rx={10}
-                      stroke={ink}
-                      fill={fill}
-                    />
+                    <g key={idx}>
+                      <rect
+                        x={p[0]}
+                        y={p[1]}
+                        width={p[2]}
+                        height={p[3]}
+                        rx={10}
+                        stroke={ink}
+                        fill={fill}
+                      />
+                      {shape.label && (
+                        <text
+                          x={Math.round(p[0] + p[2] / 2)}
+                          y={Math.max(14, Math.min(355, Math.round(p[1] + Math.min(24, p[3] / 2 + 5))))}
+                          fill="#0B1A33"
+                          stroke="#ffffff"
+                          strokeWidth="3"
+                          paintOrder="stroke"
+                          fontSize="12"
+                          fontWeight="700"
+                          textAnchor="middle"
+                        >
+                          {shape.label}
+                        </text>
+                      )}
+                    </g>
                   );
                 }
                 if (shape.kind === 'line' && p.length >= 4) {

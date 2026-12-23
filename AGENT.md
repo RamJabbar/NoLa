@@ -2,7 +2,7 @@
 
 > **NoLa** (*kNOwledge LAnguage* — *Papan Tulis Pintar untuk Pembelajaran Bahasa*) is a privacy-first interactive language classroom web application for **Indonesian (`id`)**, **English (`en`)**, and **German (`de`)**.
 
-Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `d3fee40`+) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **Firebase RTDB default persistence + SQLite fallback**, **role-based navigation & multi-class students**, **full-screen whiteboard studio**, **ADK board agent + Computer-Use cursor**, and **pre-commit verification**.
+Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `3b9fb17`+) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **Firebase RTDB default persistence + SQLite fallback**, **role-based navigation & multi-class students**, **full-screen whiteboard studio**, **ADK board agent + Computer-Use cursor**, **security invariants**, and **pre-commit verification**.
 
 ---
 
@@ -242,6 +242,12 @@ SQLite with `PRAGMA foreign_keys = ON` and idempotent startup migrations (`initi
 
 - **Single Session Cookie (`nola_auth_token`):** Holds an RFC 7519 **HS256 JWT** (`sub`, `role`, `isGuru`, `user`, `iss: 'nola-auth'`, `aud: 'nola-web'`, `jti`, `iat`, `nbf`, `exp`). Only ONE account can be signed in per browser (legacy `nola_teacher_session` and `nola_student_session` cookies are cleared on login/logout).
 - **Roles:** `superadmin`, `admin`, `teacher`, `student`.
+- **Password Reset OTP (`/app/login?tab=reset`, `POST /api/auth/reset-password`):** 6-box individual OTP input (auto-advance, backspace, arrows, paste), step indicator, resend countdown (`60s`), `Email Akun (Guru / Siswa)` label, password visibility toggle, autofill CSS override, and styled HTML OTP email template (`buildOtpEmailContent`).
+- **Role-Locked Login:** `/app/login?role=teacher` and `/app/login?role=student` hide the `Siswa | Guru` switcher; switcher only shows when `/app/login` is opened without `?role=`.
+- **Student Auth Hardening:**
+  - `POST /api/auth/login` (with `.max(128)` password cap) and `POST /api/auth/register` ALWAYS return `redirectTo: '/app/student/classes'` (dashboard — never auto-enter `/app/class/<id>`).
+  - `POST /api/auth/student/join` rejects any nickname tied to a password-protected `student_accounts` record (`401 ACCOUNT_PROTECTED`) and rate-limits 4-digit PIN guesses (`checkStudentPinRateLimit`, 12 attempts / 5 min per `IP + classCode + nickname`).
+  - `enrollStudentAccountInClass` & `enrollStudentAccountInSnapshot` match existing enrollments ONLY by `account_id === account.id` (never hijack by nickname!) and disambiguate duplicate class nicknames (`makeUniqueClassNickname`).
 - **Passwords:** `MIN_PASSWORD_LENGTH = 8`; supports `scrypt` (`hashPassword`) and fast `pbkdf2_sha256` (`hashPasswordBatch`), verified in constant time (`crypto.timingSafeEqual`).
 - **TTL:** Default `24h` (`DEFAULT_JWT_TTL_SECONDS = 86400`), configurable via `NOLA_JWT_TTL_SECONDS` (`300`..`604800`).
 - **Session Helpers:** `getTeacherSession(req)`, `getStudentSession(req)`, `getAdminSession(req)`, `getBothSessions(req)`. Client components call `notifyAuthChanged()` after auth state changes so `Navbar` refreshes `/api/auth/me`.
@@ -367,6 +373,14 @@ Always run before committing or pushing:
 
 ## 16. Recent Changelog Summary (For Peer Agents / GPT Sol)
 
+- **Latest (Join Glitch, AI Diagram Accuracy, Whiteboard Overlaps, OTP UX & Docs):**
+  - Fixed `/app/join` flashing guest nickname/PIN fields before `/api/auth/me` finishes (`authChecking` loading card).
+  - Fixed **4 `extractTopicPhrase` regexes** in `src/lib/ai/voice-parser.ts` missing word boundaries (previously stripped every `'a'`, `'an'`, `'on'`, `'of'`, `'the'` inside words, e.g. `"Jaringan Saraf Tiruan"` → `"J ring n S r f Tiru n"`).
+  - Strengthened `src/lib/ai/board/skill.ts` (explicitly emit ONLY `svg` for drawing/diagram prompts, separate `label` items) and added `rect`/`circle` `label` auto-render fallback in BOTH `src/lib/ai/board/svg.ts` and `src/components/whiteboard/WhiteboardCanvas.tsx`.
+  - Fixed desktop Teacher Whiteboard overlaps (`teacher/class/[id]/page.tsx`): Panel Drawer starts at `md:top-16` (clears top-left class pill), AI bar fits cleanly between open Drawer & Zoom bar (`md:left-[28rem] md:right-[20.5rem]`), `toast` moved to `top-[116px] md:top-3` (clears mobile zoom bar & drawer tabs), fixed `Sync...` descender clip (`leading-snug`).
+  - Upgraded Reset Password OTP UI (6-box OTP, step indicator, countdown resend, `Email Akun (Guru / Siswa)`, autofill CSS override, styled HTML OTP email), role-locked `/app/login?role=teacher|student`, hardened `firebase-store.ts` (`12s` GET / `15s` write timeout, `3x` read retries with backoff + diagnostic log), and bumped `public/sw.js` to `nola-offline-v14`.
+  - Expanded `README.md` with deeper product explanation + Vercel/Firebase `401` setup & troubleshooting guide.
+- **`3b9fb17` — Security Hardening, Diagram Drag, Student Dashboard Redirect & 375px Polish:** Blocked `student/join` takeover of `account_id`-backed students (`401 ACCOUNT_PROTECTED`), isolated duplicate-name enrollments, added `checkStudentPinRateLimit`, capped login password length (`.max(128)`), redirected student login/register to `/app/student/classes`, fixed `nextLevelMin: 200` + `classId` fallback in `/api/student/profile`, enabled direct header & diagram (`sketch`/`concept_map`) dragging + `lastX/lastY` commit + removed dead `drawGestureRef` copy-paste block in `WhiteboardCanvas.tsx`, fixed `CanvasTool` `'shape' -> 'rect'`, wired `mobileMoreSheetOpen` on mobile `⋯`, compact 1-row mobile AI composer, and labelled `Minta Edit` on student live class.
 - **`d3fee40` — Whiteboard Studio Polish:** Slower Computer-Use AI cursor (`520ms`), `.nola-tip-right` left-rail tooltips (zero clipping), collapsible bottom-center `✨ AI Asisten` pill, and anti-collision SVG layering + `14px` halo labels (`skill.ts`, `svg.ts`, `WhiteboardCanvas.tsx`).
 - **`ad68b01` — Guest Access Boundary:** `/app/speaking` auth-gated for guests; Guest navbar & `/app` restricted to Beranda, Kamus, and Mading; `/app` "Gabung sebagai Siswa" routed to `/app/login?role=student`; redundant guest join links removed from `/app/login` and signed-in `/app/join`.
 - **`b98352d` — ADK Studio Templates & Live Cursor:** Redesigned `concept_map` (bezier branches), `list`, `table`, and `text` cards; added `Auto` vs `Izin` AI permission modes, live Computer-Use cursor, `focusTrigger` auto-fit, and `isDraft: false` on applied ADK outputs; added inline `Tantangan` tab inside the Teacher Studio left drawer so teachers never leave their live session.

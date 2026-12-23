@@ -34,8 +34,10 @@ function UnifiedAuthContent() {
   const searchParams = useSearchParams();
   const { lang, setLang, messages } = useI18n();
 
+  const queryRole = searchParams.get('role');
+  const hasLockedRole = queryRole === 'student' || queryRole === 'teacher';
   const initialRole: RoleMode =
-    searchParams.get('role') === 'student' ? 'student' : 'teacher';
+    queryRole === 'student' ? 'student' : 'teacher';
   const initialTab: AuthTab =
     searchParams.get('tab') === 'register'
       ? 'register'
@@ -66,8 +68,12 @@ function UnifiedAuthContent() {
   const [resetEmail, setResetEmail] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [resetNewPassword, setResetNewPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [resetStep, setResetStep] = useState<'request' | 'confirm'>('request');
+  const [resetSentNotice, setResetSentNotice] = useState<string | null>(null);
+  const [resetCooldown, setResetCooldown] = useState(0);
   const [resetSuccess, setResetSuccess] = useState<string | null>(null);
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
@@ -88,6 +94,18 @@ function UnifiedAuthContent() {
       setTab(qTab);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const timer = setTimeout(() => setResetCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resetCooldown]);
+
+  useEffect(() => {
+    if (tab === 'reset' && resetStep === 'confirm') {
+      setTimeout(() => otpRefs.current[0]?.focus(), 80);
+    }
+  }, [tab, resetStep]);
 
   const isGuru = roleMode === 'teacher';
 
@@ -115,16 +133,29 @@ function UnifiedAuthContent() {
       switchToRegisterStudent: 'Belum punya akun siswa? Daftar di sini',
       switchToLoginStudent: 'Sudah punya akun siswa? Masuk di sini',
       forgotPw: 'Lupa password?',
-      resetTitle: 'Reset Password (via Email)',
+      resetTitle: 'Reset Password',
+      resetSubtitleRequest: 'Masukkan email akun Guru atau Siswa untuk menerima kode OTP 6 digit.',
+      resetSubtitleConfirm: 'Masukkan kode OTP 6 digit yang dikirim ke email Anda lalu buat password baru.',
+      resetEmailLabel: 'Email Akun (Guru / Siswa)',
+      resetEmailPlaceholder: 'nama@email.com',
+      resetStep1: 'Email Akun',
+      resetStep2: 'OTP & Password Baru',
       resetRequestBtn: 'Kirim Kode OTP',
-      resetTokenLabel: 'Kode OTP dari email',
-      resetNewPwLabel: 'Password Baru (min. 8 karakter)',
+      resetTokenLabel: 'Kode Verifikasi OTP (6 Digit)',
+      resetSentPrefix: 'Kode OTP dikirim ke',
+      resetSentSuffix: 'Berlaku 10 menit — periksa juga folder Spam.',
+      resetResendBtn: 'Kirim Ulang OTP',
+      resetResendCountdown: 'Kirim ulang dalam',
+      resetChangeEmail: 'Ganti email',
+      resetNewPwLabel: 'Password Baru',
       resetConfirmBtn: 'Simpan Password Baru',
       backToLogin: 'Kembali ke halaman Masuk',
       demoStudentBtn: 'Masuk Cepat Siswa Demo (Raka · NIS 20260001)',
       resetSuccessMsg: 'Password berhasil diperbarui. Silakan login kembali.',
       showPasswordLabel: 'Tampilkan password',
       hidePasswordLabel: 'Sembunyikan password',
+      invalidOtpMsg: 'Masukkan tepat 6 digit kode OTP dari email Anda.',
+      switchRoleLink: 'Ganti peran di Beranda',
     },
     en: {
       studentRole: 'Student',
@@ -149,16 +180,29 @@ function UnifiedAuthContent() {
       switchToRegisterStudent: 'No student account yet? Register here',
       switchToLoginStudent: 'Already have a student account? Sign in',
       forgotPw: 'Forgot password?',
-      resetTitle: 'Reset Password (via Email)',
-      resetRequestBtn: 'Send OTP',
-      resetTokenLabel: 'Email OTP',
-      resetNewPwLabel: 'New Password (min. 8 chars)',
+      resetTitle: 'Reset Password',
+      resetSubtitleRequest: 'Enter your Teacher or Student account email to receive a 6-digit OTP.',
+      resetSubtitleConfirm: 'Enter the 6-digit OTP sent to your email and create a new password.',
+      resetEmailLabel: 'Account Email (Teacher / Student)',
+      resetEmailPlaceholder: 'name@email.com',
+      resetStep1: 'Account Email',
+      resetStep2: 'OTP & New Password',
+      resetRequestBtn: 'Send OTP Code',
+      resetTokenLabel: '6-Digit Verification Code',
+      resetSentPrefix: 'OTP code sent to',
+      resetSentSuffix: 'Valid for 10 minutes — check your Spam folder too.',
+      resetResendBtn: 'Resend OTP',
+      resetResendCountdown: 'Resend in',
+      resetChangeEmail: 'Change email',
+      resetNewPwLabel: 'New Password',
       resetConfirmBtn: 'Update Password',
       backToLogin: 'Back to Sign In',
       demoStudentBtn: 'Quick Demo Student Login (Raka · NIS 20260001)',
       resetSuccessMsg: 'Password updated successfully. Please sign in again.',
       showPasswordLabel: 'Show password',
       hidePasswordLabel: 'Hide password',
+      invalidOtpMsg: 'Please enter the exact 6-digit OTP code from your email.',
+      switchRoleLink: 'Switch role on Home',
     },
     de: {
       studentRole: 'Schüler',
@@ -183,16 +227,29 @@ function UnifiedAuthContent() {
       switchToRegisterStudent: 'Noch kein Schülerkonto? Jetzt registrieren',
       switchToLoginStudent: 'Bereits ein Schülerkonto? Hier anmelden',
       forgotPw: 'Passwort vergessen?',
-      resetTitle: 'Passwort zurücksetzen (E-Mail)',
-      resetRequestBtn: 'OTP senden',
-      resetTokenLabel: 'E-Mail-OTP',
-      resetNewPwLabel: 'Neues Passwort (mind. 8 Zeichen)',
+      resetTitle: 'Passwort zurücksetzen',
+      resetSubtitleRequest: 'Gib die E-Mail deines Lehrkraft- oder Schülerkontos für einen 6-stelligen OTP ein.',
+      resetSubtitleConfirm: 'Gib den 6-stelligen Code aus der E-Mail ein und wähle ein neues Passwort.',
+      resetEmailLabel: 'Konto-E-Mail (Lehrkraft / Schüler)',
+      resetEmailPlaceholder: 'name@email.de',
+      resetStep1: 'Konto-E-Mail',
+      resetStep2: 'OTP & Passwort',
+      resetRequestBtn: 'OTP-Code senden',
+      resetTokenLabel: '6-stelliger Bestätigungscode',
+      resetSentPrefix: 'OTP-Code gesendet an',
+      resetSentSuffix: '10 Minuten gültig — prüfe auch den Spam-Ordner.',
+      resetResendBtn: 'OTP erneut senden',
+      resetResendCountdown: 'Erneut senden in',
+      resetChangeEmail: 'E-Mail ändern',
+      resetNewPwLabel: 'Neues Passwort',
       resetConfirmBtn: 'Passwort speichern',
       backToLogin: 'Zurück zur Anmeldung',
       demoStudentBtn: 'Demo-Schüler Schnell-Login (Raka · NIS 20260001)',
       resetSuccessMsg: 'Passwort erfolgreich aktualisiert. Bitte melde dich erneut an.',
       showPasswordLabel: 'Passwort anzeigen',
       hidePasswordLabel: 'Passwort verbergen',
+      invalidOtpMsg: 'Bitte gib genau den 6-stelligen OTP-Code aus deiner E-Mail ein.',
+      switchRoleLink: 'Rolle auf der Startseite wechseln',
     },
   }[lang];
 
@@ -307,43 +364,63 @@ function UnifiedAuthContent() {
     }
   };
 
+  const sendResetOtpRequest = async () => {
+    setError(null);
+    setResetSuccess(null);
+    const cleanedEmail = resetEmail.trim();
+    if (!cleanedEmail) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'request', email: cleanedEmail }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? messages.common.error);
+        return;
+      }
+      setResetToken('');
+      setResetStep('confirm');
+      setResetSentNotice(`${copy.resetSentPrefix} ${cleanedEmail}. ${copy.resetSentSuffix}`);
+      setResetCooldown(60);
+    } catch {
+      setError(messages.common.error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleResetSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setResetSuccess(null);
+
+    if (resetStep === 'request') {
+      await sendResetOtpRequest();
+      return;
+    }
+
+    const cleanCode = resetToken.replace(/\D/g, '');
+    if (cleanCode.length !== 6) {
+      setError(copy.invalidOtpMsg);
+      return;
+    }
+    if (resetNewPassword.length < 8) {
+      setError(copy.passwordMinHint);
+      return;
+    }
+
     setSubmitting(true);
-
     try {
-      if (resetStep === 'request') {
-        const res = await fetch('/api/auth/reset-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'request', email: resetEmail.trim() }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        if (!res.ok) {
-          setError(data.error ?? messages.common.error);
-          return;
-        }
-        setResetToken('');
-        setResetStep('confirm');
-        return;
-      }
-
-      if (resetNewPassword.length < 8) {
-        setError(copy.passwordMinHint);
-        return;
-      }
-
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'confirm',
           email: resetEmail.trim(),
-          token: resetToken.trim(),
+          token: cleanCode,
           password: resetNewPassword,
         }),
       });
@@ -353,14 +430,59 @@ function UnifiedAuthContent() {
         return;
       }
       setResetSuccess(copy.resetSuccessMsg);
+      setResetSentNotice(null);
       setResetStep('request');
+      setResetToken('');
       setResetNewPassword('');
+      setResetCooldown(0);
       setTab('login');
     } catch {
       setError(messages.common.error);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleOtpChange = (index: number, raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    const chars = Array.from({ length: 6 }, (_, i) => resetToken[i] ?? '');
+    if (digits.length === 0) {
+      chars[index] = '';
+      setResetToken(chars.join(''));
+      return;
+    }
+    if (digits.length > 1) {
+      const next = Array.from({ length: 6 }, (_, i) => digits[i] ?? '');
+      setResetToken(next.join(''));
+      const focusIdx = Math.min(digits.length, 5);
+      otpRefs.current[focusIdx]?.focus();
+      return;
+    }
+    chars[index] = digits;
+    setResetToken(chars.join(''));
+    if (index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !resetToken[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      otpRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    e.preventDefault();
+    setResetToken(pasted.padEnd(6, '').slice(0, 6));
+    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
   };
 
   const handleDemoTeacherLogin = async () => {
@@ -439,10 +561,16 @@ function UnifiedAuthContent() {
       <div className="mb-5 text-center sm:mb-6">
         <div
           className={`nola-float mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0B1A33] text-white shadow-[0_4px_0_#0B1A33] ${
-            isGuru ? 'bg-[var(--nola-primary)]' : 'bg-[#165DFC]'
+            tab === 'reset'
+              ? 'bg-[#165DFC]'
+              : isGuru
+                ? 'bg-[var(--nola-primary)]'
+                : 'bg-[#165DFC]'
           }`}
         >
-          {isGuru ? (
+          {tab === 'reset' ? (
+            <KeyRound className="h-7 w-7" aria-hidden="true" />
+          ) : isGuru ? (
             <GraduationCap className="h-7 w-7" aria-hidden="true" />
           ) : (
             <User className="h-7 w-7" aria-hidden="true" />
@@ -451,13 +579,17 @@ function UnifiedAuthContent() {
         <h1 className="mt-4 font-sans text-3xl font-extrabold tracking-tight text-[var(--nola-ink)]">
           {headingTitle}
         </h1>
-        <p className="mt-1 text-xs font-medium text-[var(--nola-ink-secondary)]">
-          {copy.singleSessionNote}
+        <p className="mx-auto mt-1.5 max-w-sm text-xs font-medium leading-relaxed text-[var(--nola-ink-secondary)]">
+          {tab === 'reset'
+            ? resetStep === 'request'
+              ? copy.resetSubtitleRequest
+              : copy.resetSubtitleConfirm
+            : copy.singleSessionNote}
         </p>
       </div>
 
-      {/* Role Switcher Pill: Siswa (isGuru=false) vs Guru (isGuru=true) */}
-      {tab !== 'reset' && (
+      {/* Role Switcher Pill: shown ONLY when user opens /app/login without an explicit ?role= query */}
+      {tab !== 'reset' && !hasLockedRole && (
         <div className="mb-4 rounded-2xl border border-[#EBE3D9] bg-white p-1.5 shadow-xs">
           <div
             ref={roleTrackRef}
@@ -621,7 +753,46 @@ function UnifiedAuthContent() {
         )}
 
         {tab === 'reset' ? (
-          <form onSubmit={(e) => void handleResetSubmit(e)} className="space-y-4 p-6">
+          <form onSubmit={(e) => void handleResetSubmit(e)} className="space-y-5 p-5 sm:p-6">
+            {/* Step Progress Indicator */}
+            <div className="flex items-center gap-2 text-[11px] font-bold">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
+                  resetStep === 'request'
+                    ? 'bg-[#0B1A33] text-white'
+                    : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px]">
+                  {resetStep === 'confirm' ? '✓' : '1'}
+                </span>
+                {copy.resetStep1}
+              </span>
+              <span className="h-px flex-1 bg-[#E7DFD3]" aria-hidden="true" />
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
+                  resetStep === 'confirm'
+                    ? 'bg-[#0B1A33] text-white'
+                    : 'bg-[#F7F1E6] text-[#64748B]'
+                }`}
+              >
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-current/15 text-[10px]">
+                  2
+                </span>
+                {copy.resetStep2}
+              </span>
+            </div>
+
+            {resetSentNotice && resetStep === 'confirm' && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold leading-relaxed text-emerald-800"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                <span>{resetSentNotice}</span>
+              </div>
+            )}
+
             {error && (
               <div
                 role="alert"
@@ -633,52 +804,134 @@ function UnifiedAuthContent() {
             )}
 
             <div>
-              <label htmlFor="reset-email" className="block text-sm font-bold text-[var(--nola-ink)]">
-                {messages.auth.emailLabel}
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="reset-email" className="block text-sm font-bold text-[var(--nola-ink)]">
+                  {copy.resetEmailLabel}
+                </label>
+                {resetStep === 'confirm' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetStep('request');
+                      setResetSentNotice(null);
+                      setResetToken('');
+                      setError(null);
+                    }}
+                    className="text-xs font-semibold text-[#165DFC] hover:underline"
+                  >
+                    {copy.resetChangeEmail}
+                  </button>
+                )}
+              </div>
               <input
                 id="reset-email"
                 type="email"
                 required
+                readOnly={resetStep === 'confirm'}
+                autoComplete="email"
                 value={resetEmail}
                 onChange={(e) => setResetEmail(e.target.value)}
-                placeholder={messages.auth.emailPlaceholder}
-                className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)]"
+                placeholder={copy.resetEmailPlaceholder}
+                className={`mt-1.5 block w-full rounded-xl border-2 px-3.5 py-2.5 text-sm text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)] transition focus:outline-none ${
+                  resetStep === 'confirm'
+                    ? 'border-[#E7DFD3] bg-[#F7F1E6]/70 font-medium text-[#475569]'
+                    : 'border-[#E7DFD3] bg-white focus:border-[#165DFC]'
+                }`}
               />
             </div>
 
             {resetStep === 'confirm' && (
               <>
                 <div>
-                  <label htmlFor="reset-token" className="block text-sm font-bold text-[var(--nola-ink)]">
+                  <label className="block text-sm font-bold text-[var(--nola-ink)]">
                     {copy.resetTokenLabel}
                   </label>
-                  <input
-                    id="reset-token"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    required
-                    value={resetToken}
-                    onChange={(e) => setResetToken(e.target.value)}
-                    className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 font-mono text-xs text-[var(--nola-ink)]"
-                  />
+                  <div
+                    className="mt-2 grid grid-cols-6 gap-2 sm:gap-2.5"
+                    role="group"
+                    aria-label={copy.resetTokenLabel}
+                  >
+                    {Array.from({ length: 6 }).map((_, idx) => {
+                      const digit = resetToken[idx] ?? '';
+                      return (
+                        <input
+                          key={idx}
+                          ref={(el) => {
+                            otpRefs.current[idx] = el;
+                          }}
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                          maxLength={6}
+                          aria-label={`Digit OTP ${idx + 1}`}
+                          value={digit}
+                          onChange={(e) => handleOtpChange(idx, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                          onPaste={handleOtpPaste}
+                          className={`h-13 w-full rounded-xl border-2 text-center font-mono text-2xl font-extrabold transition focus:outline-none sm:h-14 ${
+                            digit
+                              ? 'border-[#16A34A] bg-[#F0FDF4] text-[#15803D]'
+                              : 'border-[#D5CBBF] bg-white text-[#0B1A33] focus:border-[#165DFC] focus:ring-4 focus:ring-[#165DFC]/15'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex items-center justify-end">
+                    <button
+                      type="button"
+                      disabled={submitting || resetCooldown > 0}
+                      onClick={() => void sendResetOtpRequest()}
+                      className="text-xs font-semibold text-[#165DFC] hover:underline disabled:cursor-not-allowed disabled:text-[#64748B] disabled:no-underline"
+                    >
+                      {resetCooldown > 0
+                        ? `${copy.resetResendCountdown} ${resetCooldown}s`
+                        : copy.resetResendBtn}
+                    </button>
+                  </div>
                 </div>
+
                 <div>
-                  <label htmlFor="reset-new-pw" className="block text-sm font-bold text-[var(--nola-ink)]">
-                    {copy.resetNewPwLabel}
-                  </label>
-                  <input
-                    id="reset-new-pw"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={resetNewPassword}
-                    onChange={(e) => setResetNewPassword(e.target.value)}
-                    className="mt-1.5 block w-full rounded-xl border border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2.5 text-[var(--nola-ink)]"
-                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="reset-new-pw" className="block text-sm font-bold text-[var(--nola-ink)]">
+                      {copy.resetNewPwLabel}
+                    </label>
+                    <span
+                      className={`text-xs font-bold ${
+                        resetNewPassword.length >= 8
+                          ? 'text-emerald-700'
+                          : 'text-[var(--nola-ink-muted)]'
+                      }`}
+                    >
+                      {copy.passwordMinHint} {resetNewPassword.length >= 8 ? '✓' : ''}
+                    </span>
+                  </div>
+                  <div className="relative mt-1.5">
+                    <input
+                      id="reset-new-pw"
+                      type={showResetPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      value={resetNewPassword}
+                      onChange={(e) => setResetNewPassword(e.target.value)}
+                      placeholder={messages.auth.passwordPlaceholder}
+                      className="block w-full rounded-xl border-2 border-[#E7DFD3] bg-white py-2.5 pr-11 pl-3.5 text-sm text-[var(--nola-ink)] placeholder:text-[var(--nola-ink-muted)] focus:border-[#165DFC] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPassword((prev) => !prev)}
+                      aria-label={showResetPassword ? copy.hidePasswordLabel : copy.showPasswordLabel}
+                      className="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+                    >
+                      {showResetPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -693,6 +946,7 @@ function UnifiedAuthContent() {
                 type="button"
                 onClick={() => {
                   setTab('login');
+                  setResetSentNotice(null);
                   setError(null);
                 }}
                 className="text-sm font-semibold text-[var(--nola-primary)] hover:underline"

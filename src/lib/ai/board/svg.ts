@@ -22,13 +22,17 @@ function render(shape: z.infer<typeof drawing>) {
   const invalid = () => { throw new Error(`Invalid ${kind} geometry in 640x360 viewBox`); };
   if (kind === 'circle') {
     if (p.length !== 3 || !a || x < a || y < a || x+a > 640 || y+a > 360) invalid();
-    return `<circle cx="${x}" cy="${y}" r="${a}" ${style}/>`;
+    const circleEl = `<circle cx="${x}" cy="${y}" r="${a}" ${style}/>`;
+    if (!label) return circleEl;
+    const textColor = fill && fill.toLowerCase() !== '#ffffff' && fill.toLowerCase() !== 'none' ? '#ffffff' : ink;
+    return `${circleEl}<text x="${x}" y="${Math.min(355, Math.max(14, y + 5))}" fill="${textColor}" font-size="12" font-weight="700" text-anchor="middle">${xml(label)}</text>`;
   }
   if (p.length % 2 || p.some((v, i) => i % 2 && v > 360)) invalid();
   switch (kind) {
     case 'rect':
       if (p.length !== 4 || !a || !b || x+a > 640 || y+b > 360) invalid();
-      return `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="10" ${style}/>`;
+      if (!label) return `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="10" ${style}/>`;
+      return `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="10" ${style}/><text x="${Math.round(x + a / 2)}" y="${Math.max(14, Math.min(355, Math.round(y + Math.min(24, b / 2 + 5))))}" fill="#0B1A33" stroke="#ffffff" stroke-width="3" paint-order="stroke" font-size="12" font-weight="700" text-anchor="middle">${xml(label)}</text>`;
     case 'label':
       if (p.length !== 2 || !label || y < 14 || y > 355) return invalid();
       return `<text x="${x}" y="${y}" fill="${ink}" stroke="#ffffff" stroke-width="4" paint-order="stroke" font-weight="600" text-anchor="middle">${xml(label)}</text>`;

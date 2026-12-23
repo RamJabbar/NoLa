@@ -1,23 +1,37 @@
-# NoLa — Papan Tulis Pintar untuk Pembelajaran Bahasa
+# NoLa — Papan Tulis Pintar Berbasis AI untuk Pembelajaran Bahasa
 
-**NoLa** adalah aplikasi web papan tulis digital berbasis AI untuk kelas bahasa (**Bahasa Indonesia**, **Bahasa Inggris**, dan **Bahasa Jerman**). Guru berbicara, papan langsung terbentuk dan tersinkronisasi real-time ke perangkat siswa, lalu materi dapat disimpan, diterjemahkan langsung di papan, dijadikan kuis live, dipajang di mading digital, serta diubah menjadi challenge mandiri dan latihan berbicara.
+**NoLa** (*kNOwledge LAnguage*) adalah aplikasi web **papan tulis digital kolaboratif berbasis AI** yang dirancang khusus untuk pembelajaran bahasa (**Bahasa Indonesia**, **Bahasa Inggris**, dan **Bahasa Jerman**).
+
+### Apa Masalah yang Diselesaikan NoLa?
+- Di kelas bahasa tradisional, guru sering harus bolak-balik antara papan tulis fisik, kamus, slide presentasi, kuis, dan catatan presensi.
+- Siswa kesulitan mengikuti penjelasan cepat lintas bahasa (misalnya struktur **SPOK** Indonesia, **SVO** Inggris, **V2** Jerman, artikel **`der/die/das`**, serta pelafalan umlaut **`ä, ö, ü, ß`**) dan tidak memiliki arsip interaktif setelah jam pelajaran selesai.
+- Banyak alat AI pendidikan mengharuskan siswa membuat email pribadi atau mengunggah rekaman suara ke cloud—berisiko untuk privasi anak sekolah.
+
+### Bagaimana NoLa Bekerja?
+1. **Guru membuka Papan Tulis Full-Screen (`100dvh`)** → berbicara atau mengetik perintah (mis. *"buat kartu kosakata tema makanan bahasa Jerman"*, *"bedah kalimat: Adik membaca buku di perpustakaan"*, atau *"buat sebuah gambar neural network"*).
+2. **AI Agent (`@google/adk` + `gemini-3.5-flash-lite`)** menyusun materi bahasa terstruktur **atau menggambar diagram SVG `640×360` langsung ke papan** dengan animasi **kursor bergaya Computer-Use** (tersedia mode **`Auto`** langsung gambar maupun mode **`Izin`** pratinjau dulu).
+3. **Siswa bergabung instan lewat kode kelas / QR** (atau login akun NIS/Email untuk multi-kelas), langsung otomatis tercatat **Hadir**, melihat papan tersinkronisasi **real-time (`< 1 dtk`)**, menjawab **Kuis Live**, meminta **Izin Edit Terkendali** (maks. 1 siswa pada satu waktu), dan mengerjakan **Tantangan & Latihan Bicara** secara mandiri.
+4. **Satu ekosistem kelas lengkap tanpa pindah-pindah aplikasi:** Mading digital baca-saja, ekspor **PNG/PDF** resolusi tinggi, **Kamus Offline Trilingual** (`75.000+` entri), **Dasbor Analitik Guru** (skor & kata yang paling sering salah diucapkan), **Profil Progres Siswa**, serta **Portal Manajemen RBAC** (Superadmin/Admin).
 
 ---
 
-## Ringkasan Mode
+## Ringkasan Mode & Akses Peran
 
-- **Mode Kelas (Live):** Papan tulis pintar berbasis suara + sinkronisasi real-time Socket.IO (`< 1 dtk`), gabung siswa lewat kode kelas / QR tanpa email, presensi otomatis, roda putar & bagi kelompok, kuis papan live, terjemahan langsung di papan, ekspor PNG/PDF, dan izin edit siswa terkendali (1 siswa pada satu waktu).
-- **Mode Mandiri:** Challenge belajar mandiri (pilihan ganda, isian rumpang, dan soal berbicara), latihan berbicara baca-lalu-dikoreksi tanpa menyimpan audio dan tanpa skor aksen (Indonesia, Inggris, Jerman), mading digital baca-saja, kamus offline trilingual, poin & level pribadi, serta dasbor progres guru.
+- **Tamu (tanpa login):** Hanya dapat mengakses **Beranda (`/app`)**, **Kamus Offline (`/app/dictionary`)**, dan **Mading Digital (`/app/mading`)** (plus `/app/login` dan `/app/join`). Halaman Latihan Bicara terkunci untuk pengguna login.
+- **Mode Kelas Live (Guru — `/app/teacher/class/[id]`):** Papan tulis full-screen `100dvh` dengan dock kiri vertikal (Presensi, Kuis, Akses Edit, Tantangan inline tanpa keluar sesi, Pena 5 warna, Bentuk, `+ Kartu`, dan Hapus), menu `⋯` (Kode kelas, QR, Bahasa papan, Sesi baru, Ekspor PNG/PDF, Simpan materi), serta tombol lipat **`✨ AI Asisten`** di bawah.
+- **Mode Kelas Live (Siswa — `/app/student/classes` & `/app/class/[id]`):** Hub multi-kelas (siswa dapat bergabung & berpindah banyak kelas dengan URL berbasis `classId` acak yang tidak mudah ditebak), sinkronisasi real-time, modal kuis live, pengumuman spin wheel, dan tombol `Minta Edit`.
+- **Mode Mandiri & Progres:** Challenge belajar mandiri (`mcq`, `fill_blank`, `speaking` dengan peluruhan poin percobaan `100% → 75% → 50% → 25%`), latihan berbicara berbasis browser tanpa menyimpan audio dan tanpa skor aksen, mading digital baca-saja, profil progres siswa (`/app/student/profile`), serta dasbor analitik guru (`/app/teacher/dashboard`).
+- **Portal Manajemen (`/app/manajemen/*`):** Konsol khusus **Superadmin** dan **Admin** untuk mengelola akun guru, siswa, kelas, serta perencanaan skrip administrasi.
 
-### Keunggulan AI papan tulis
+### Keunggulan AI Papan Tulis (`@google/adk`)
 
-- **Agen papan berbasis Google ADK** dapat merancang beberapa materi dalam satu permintaan, membaca konteks papan yang sudah ada, dan mencoba memperbaiki rancangan yang gagal validasi.
-- **Bisa menggambar komponen SVG sendiri** seperti diagram, garis, bentuk, kurva, dan label. Server menyusun SVG dari geometri yang dibatasi dan tervalidasi.
-- **Preview aman untuk guru.** Materi baru berupa draf, penempatannya menghindari kartu yang ada, dan hasil tidak tersimpan atau dipublikasikan otomatis.
-- **Gemini 3.1 Flash-Lite** berjalan di server. Tanpa API key, parser lokal tetap dapat menangani perintah papan terstruktur.
-- **Batas sumber daya jelas:** hingga enam item, 40 bentuk per SVG, tiga panggilan model, dan timeout inferensi empat detik.
+- **Agen papan berbasis Google ADK (`src/lib/ai/board/`)** dapat merancang hingga 6 elemen materi dalam satu permintaan, membaca konteks papan yang ada (`inspect_board`), memvalidasi skema via `Type.OBJECT` + Zod, serta menyusun SVG aman tanpa injeksi HTML.
+- **10 tipe elemen papan tulis:** `text`, `concept_map` (kurva bezier), `list`, `table`, `translation`, `groups`, `vocab_card`, `sentence_analysis`, `language_compare`, dan **`sketch`** (coretan pena, bentuk vektor, & ilustrasi SVG dari AI ADK).
+- **Mode `Auto` vs `Izin`:** Guru dapat memilih agar agen langsung menggambar secara bertahap dengan **kursor Computer-Use** (`Auto`) atau menampilkan pratinjau untuk disetujui dulu (`Izin`).
+- **Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`)** menjadi model default terpadu (`NOLA_BOARD_MODEL` / `NOLA_AI_MODEL`), dengan fallback parser lokal deterministik apabila `GEMINI_API_KEY` belum diisi atau jaringan terganggu.
+- **Standar Keamanan & UX:** Auth tunggal HS256 JWT (`nola_auth_token`), proteksi ambil-alih akun siswa di `/api/auth/student/join`, disambiguasi nickname otomatis untuk akun bernama sama, reset password **OTP 6 digit via email HTML** (masa berlaku 10 menit, countdown kirim ulang 60s), dan rate limit pada endpoint AI serta PIN.
 
-Aktifkan dengan mengisi `GEMINI_API_KEY` dan `NOLA_AUTH_SECRET` di environment server. Dokumentasi request dan response ada di [docs/board-agent.md](docs/board-agent.md). Integrasi tombol dan renderer SVG ke kanvas belum tersedia.
+Dokumentasi teknis request/response agen ada di [docs/board-agent.md](docs/board-agent.md).
 
 ---
 
@@ -73,11 +87,12 @@ Cek urutan berikut jika temanmu mendapat error `401`:
 ## Tech Stack
 
 - **Framework:** Next.js 15 (App Router, React 19, TypeScript) + Tailwind CSS v4
-- **Real-Time Sync:** Custom Node HTTP Server (`server.ts`) + Socket.IO pada satu port
-- **Database:** SQLite lokal (`better-sqlite3`, mode WAL, zero-setup dengan demo seed otomatis)
+- **Real-Time Sync:** Firebase Realtime Database SSE Proxy (`/api/sessions/[id]/stream`, kompatibel Vercel) dengan fallback otomatis ke Socket.IO (`server.ts`)
+- **Database:** Firebase RTDB (`NOLA_DATA_STORE=firebase`, `/nola_private_data/v1`, **default**) + SQLite lokal opsional (`better-sqlite3`, `NOLA_DATA_STORE=sqlite`)
 - **Suara & Privasi:** Browser W3C Web Speech API (`SpeechRecognition` & `SpeechSynthesis`) — 100% di perangkat, **tidak pernah menyimpan atau mengunggah rekaman suara**
-- **AI Engine:** Jalur cepat deterministik lokal (`< 50 ms`, berjalan tanpa API key untuk demo juri) + dukungan opsional LLM server-side (`OPENAI_API_KEY` atau `GEMINI_API_KEY`) dengan rate limit dan fallback aman
-- **Testing:** Vitest (unit & integration test)
+- **AI Engine:** Google ADK (`@google/adk` + `@google/genai`, default `gemini-3.5-flash-lite`) + jalur cepat deterministik lokal (`< 50 ms`) dengan rate limit & fallback aman
+- **Auth & Email OTP:** Single-account HS256 JWT `HttpOnly` cookie (`nola_auth_token`), `scrypt` password hashing, reset password OTP 6 digit via SMTP (`nodemailer`)
+- **Testing:** Vitest & Bun Test (unit & integration test)
 
 ---
 

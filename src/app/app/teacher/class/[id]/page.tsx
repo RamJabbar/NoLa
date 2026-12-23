@@ -1401,7 +1401,7 @@ export default function TeacherClassStudioPage() {
           <p className="truncate text-xs font-extrabold leading-tight text-[#0F172A] sm:text-[13px]">
             {classRoom.name}
           </p>
-          <div className="flex items-center gap-1.5 text-[10.5px] leading-none">
+          <div className="flex items-center gap-1.5 text-[10.5px] leading-snug">
             {connectionStatus === 'connected' ? (
               <span className="inline-flex items-center gap-1 font-semibold text-[#0F766E]">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
@@ -1601,7 +1601,7 @@ export default function TeacherClassStudioPage() {
         <div
           role={toast.kind === 'error' ? 'alert' : 'status'}
           aria-live="polite"
-          className={`no-print fixed left-1/2 top-16 z-50 flex -translate-x-1/2 items-center justify-between gap-3 rounded-xl border px-4 py-2 text-xs font-semibold shadow-lg backdrop-blur-md sm:text-sm ${
+          className={`no-print fixed left-1/2 top-[116px] z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border px-4 py-2 text-xs font-semibold shadow-lg backdrop-blur-md md:top-3 sm:text-sm ${
             toast.kind === 'error'
               ? 'border-red-300 bg-[var(--nola-danger-soft)] text-[var(--nola-danger)]'
               : toast.kind === 'success'
@@ -2087,13 +2087,21 @@ export default function TeacherClassStudioPage() {
             type="button"
             onClick={() => setAiBarOpen(true)}
             aria-label="Buka Asisten AI Papan Tulis"
-            className="no-print fixed bottom-20 left-1/2 z-30 inline-flex h-10 -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#0B1A33] bg-[#0B1A33] px-4 text-xs font-extrabold text-white shadow-[0_4px_0_#FF6B1A,0_10px_24px_rgba(11,26,51,0.22)] transition hover:-translate-y-0.5 hover:bg-[#162D54] active:translate-y-0 md:bottom-3.5"
+            className={`no-print fixed bottom-20 left-1/2 z-30 inline-flex h-10 -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#0B1A33] bg-[#0B1A33] px-4 text-xs font-extrabold text-white shadow-[0_4px_0_#FF6B1A,0_10px_24px_rgba(11,26,51,0.22)] transition hover:-translate-y-0.5 hover:bg-[#162D54] active:translate-y-0 md:bottom-3.5 ${
+              drawerOpen ? 'md:left-[calc(50%+60px)]' : ''
+            }`}
           >
             <Sparkles className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />
             <span>AI Asisten</span>
           </button>
         ) : (
-          <div className="no-print absolute bottom-20 left-3 right-3 z-20 md:bottom-3 md:left-1/2 md:right-auto md:w-[min(520px,calc(100vw-20rem))] md:-translate-x-1/2">
+          <div
+            className={`no-print absolute bottom-20 left-3 right-3 z-30 ${
+              drawerOpen
+                ? 'md:bottom-3 md:left-[28rem] md:right-[20.5rem] md:mx-auto md:max-w-[560px] xl:left-[28rem] xl:right-[20.5rem]'
+                : 'md:bottom-3 md:left-1/2 md:right-auto md:w-[min(520px,calc(100vw-20rem))] md:-translate-x-1/2'
+            }`}
+          >
             <VoiceCommandBar
               language={boardLang}
               existingElements={elements}
@@ -2113,7 +2121,7 @@ export default function TeacherClassStudioPage() {
           <aside
             ref={mobileDrawerAsideRef}
             aria-label="Panel Kontrol Kelas"
-            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-40 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-3 md:bottom-3 md:w-[360px]"
+            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-40 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-16 md:bottom-3 md:w-[360px]"
           >
             {/* Drawer Header with Close */}
             <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-2">

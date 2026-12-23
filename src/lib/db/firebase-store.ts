@@ -54,18 +54,28 @@ async function send(url: URL, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   const token = process.env.FIREBASE_DATABASE_ACCESS_TOKEN?.trim();
   if (token) headers.set('Authorization', 'Bearer ' + token);
-  // Retry reads once. A failed write response does not prove the write failed.
-  const attempts = (init.method ?? 'GET') === 'GET' ? 2 : 1;
+  const isRead = (init.method ?? 'GET') === 'GET';
+  const attempts = isRead ? 3 : 1;
+  const timeoutMs = isRead ? 12000 : 15000;
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(url, {
-        ...init, headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
+        ...init,
+        headers,
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeoutMs),
       });
-      if (attempt === attempts || ![502, 503, 504].includes(response.status)) return response;
+      if (attempt === attempts || ![429, 502, 503, 504].includes(response.status)) return response;
       await response.body?.cancel();
-    } catch {
-      if (attempt === attempts) throw new FirebaseStoreError('Firebase data store unavailable.');
+    } catch (err) {
+      if (attempt === attempts) {
+        const reason = err instanceof Error ? err.name : 'NetworkError';
+        console.warn(`[NoLa Firebase] ${init.method ?? 'GET'} ${url.pathname} failed after ${attempts} attempts (${reason}).`);
+        throw new FirebaseStoreError('Firebase data store unavailable.');
+      }
     }
+    await new Promise((resolve) => setTimeout(resolve, attempt === 1 ? 250 : 600));
   }
 }
 

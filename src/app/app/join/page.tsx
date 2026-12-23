@@ -34,6 +34,7 @@ function JoinClassForm() {
   const [error, setError] = useState<string | null>(null);
   const [activeStudent, setActiveStudent] = useState<StudentSessionUser | null>(null);
   const [activeTeacher, setActiveTeacher] = useState<TeacherSessionUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -51,11 +52,13 @@ function JoinClassForm() {
         if (!active) return;
         setActiveTeacher(data.teacher ?? null);
         setActiveStudent(data.student ?? null);
-        if (data.student?.nickname && !nickname) {
-          setNickname(data.student.nickname);
+        if (data.student?.nickname) {
+          setNickname((prev) => prev || data.student!.nickname);
         }
       } catch {
         // Offline safe
+      } finally {
+        if (active) setAuthChecking(false);
       }
     };
     void loadMe();
@@ -135,8 +138,25 @@ function JoinClassForm() {
         </p>
       </div>
 
-      {/* Explicit Single-Session Notice / Authenticated Student Card */}
-      {activeTeacher ? (
+      {/* Wait briefly for session check so logged-in students never see a guest nickname form flash */}
+      {authChecking ? (
+        <div className="nola-card flex flex-col items-center justify-center gap-3 p-10 text-center">
+          <Loader2
+            className="h-6 w-6 animate-spin text-[var(--nola-primary)]"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-semibold text-[var(--nola-ink-secondary)]">
+            {lang === 'de'
+              ? 'Anmeldestatus wird geprüft...'
+              : lang === 'en'
+                ? 'Checking your session...'
+                : 'Memeriksa sesi login Anda...'}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Explicit Single-Session Notice / Authenticated Student Card */}
+          {activeTeacher ? (
         <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#FF6B1A]/35 bg-[#FFF3EB] p-3.5 text-xs text-[#0B1A33]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
           <p className="font-medium leading-relaxed">
@@ -384,6 +404,8 @@ function JoinClassForm() {
             </span>
           </Link>
         </div>
+      )}
+        </>
       )}
     </div>
   );
