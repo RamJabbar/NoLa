@@ -20,7 +20,8 @@ const LEGACY_COOKIE_NAMES = ['nola_teacher_session', 'nola_student_session'] as 
 
 export const MIN_PASSWORD_LENGTH = 8;
 
-const DEFAULT_JWT_TTL_SECONDS = 60 * 60 * 24; // 24 hours — stable across full school day in production
+const DEFAULT_JWT_TTL_SECONDS = 60 * 60 * 24; // 24 hours — online-only roles (admin/superadmin)
+export const OFFLINE_ROLE_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days sliding — Teacher & Student PWA offline support
 const MIN_PROD_TTL_SECONDS = 300;
 const MAX_PROD_TTL_SECONDS = 60 * 60 * 24 * 7;
 const CLOCK_SKEW_LEEWAY_SECONDS = 30;
@@ -130,6 +131,12 @@ const JWT_HEADER_B64 = Buffer.from(
   'utf8'
 ).toString('base64url');
 
+export interface JwtDeviceMeta {
+  fpHash?: string;
+  devName?: string;
+  lastLoginAt?: string;
+}
+
 export interface JwtClaims {
   sub: string;
   role: UserRole;
@@ -141,6 +148,9 @@ export interface JwtClaims {
   iat: number;
   nbf: number;
   exp: number;
+  fpHash?: string;
+  devName?: string;
+  lastLoginAt?: string;
 }
 
 export interface IssuedJwtResult {
@@ -161,9 +171,17 @@ function hmacSha256Base64Url(input: string): string {
 /**
  * Signs a SessionUser into a standard RFC 7519 HS256 JWT along with expiry metadata.
  */
+export function getDefaultTtlForRole(role: UserRole): number {
+  if (role === 'teacher' || role === 'student') {
+    return OFFLINE_ROLE_TTL_SECONDS;
+  }
+  return getProductionJwtTtlSeconds();
+}
+
 export function issueAuthToken(
   user: SessionUser,
-  ttlSeconds = getProductionJwtTtlSeconds()
+  ttlSeconds = getDefaultTtlForRole(user.role),
+  deviceMeta?: JwtDeviceMeta
 ): IssuedJwtResult {
   const nowSec = Math.floor(Date.now() / 1000);
   const exp = nowSec + ttlSeconds;
@@ -178,6 +196,9 @@ export function issueAuthToken(
     iat: nowSec,
     nbf: nowSec,
     exp,
+    ...(deviceMeta?.fpHash ? { fpHash: deviceMeta.fpHash.slice(0, 64) } : {}),
+    ...(deviceMeta?.devName ? { devName: deviceMeta.devName.slice(0, 80) } : {}),
+    ...(deviceMeta?.lastLoginAt ? { lastLoginAt: deviceMeta.lastLoginAt } : {}),
   };
   const encodedPayload = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
   const signingInput = `${JWT_HEADER_B64}.${encodedPayload}`;
@@ -392,10 +413,10 @@ export function getCookieNameForRole(_role: UserRole): string {
 export function setSessionCookie(
   response: NextResponse,
   user: SessionUser,
-  options?: { request?: Request; ttlSeconds?: number; token?: string }
+  options?: { request?: Request; ttlSeconds?: number; token?: string; deviceMeta?: JwtDeviceMeta }
 ): IssuedJwtResult {
-  const ttlSeconds = options?.ttlSeconds ?? getProductionJwtTtlSeconds();
-  const issued = issueAuthToken(user, ttlSeconds);
+  const ttlSeconds = options?.ttlSeconds ?? getDefaultTtlForRole(user.role);
+  const issued = issueAuthToken(user, ttlSeconds, options?.deviceMeta);
   const secure = shouldUseSecureCookie(options?.request);
 
   response.cookies.set(AUTH_COOKIE_NAME, options?.token ?? issued.token, {

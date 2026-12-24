@@ -31,6 +31,7 @@ import {
 } from '@/components/I18nProvider';
 import { useSlidingIndicator } from '@/components/MotionPrimitives';
 import { NolaLogo } from '@/components/NolaLogo';
+import { clearOfflineSession } from '@/lib/offline/db';
 import type {
   AdminSessionUser,
   LanguageCode,
@@ -252,6 +253,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       } catch {
         // Ignore storage restrictions
       }
+      await clearOfflineSession();
       const cleared: AuthMeResponse = { teacher: null, student: null, admin: null };
       cachedNavbarAuth = cleared;
       setAuth(cleared);

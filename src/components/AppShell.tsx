@@ -7,13 +7,15 @@ import { useI18n } from '@/components/I18nProvider';
 import { PageTransition } from '@/components/MotionPrimitives';
 import { Navbar } from '@/components/Navbar';
 import { NolaLogo } from '@/components/NolaLogo';
+import { OfflineAuthSync } from '@/components/offline/OfflineAuthSync';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { lang, messages } = useI18n();
   const pathname = usePathname();
   const isLearningSession =
     Boolean(pathname?.startsWith('/app/teacher/class/')) ||
-    Boolean(pathname?.startsWith('/app/class/'));
+    Boolean(pathname?.startsWith('/app/class/')) ||
+    Boolean(pathname?.startsWith('/app/offline/board'));
   const isManajemenConsole =
     Boolean(pathname?.startsWith('/app/manajemen')) &&
     pathname !== '/app/manajemen/login';
@@ -27,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col text-[#0B1A33]">
       <Navbar />
+      <OfflineAuthSync />
       <main id="main-content" className="min-w-0 flex-1">
         <PageTransition>{children}</PageTransition>
       </main>

@@ -16,11 +16,14 @@
  */
 
 
-const CACHE_NAME = 'nola-offline-v14';
+const CACHE_NAME = 'nola-offline-v15';
 
 const PRECACHE_URLS = [
   '/app',
+  '/app/offline/board',
   '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
   '/data/langle.json',
   '/app/dictionary',
   '/app/speaking',
@@ -99,11 +102,12 @@ function createHonestOfflineResponse() {
     <p>Halaman ini membutuhkan jaringan aktif. Sinkronisasi papan tulis langsung, Mading kelas, dan penyimpanan poin hanya tersedia saat online.</p>
     <p>Saat offline, Anda tetap dapat menggunakan fitur lokal yang sudah dimuat sebelumnya:</p>
     <ul>
-      <li>Papan tulis guru satu perangkat</li>
+      <li>Papan tulis Offline Mode via WebRTC (QR Hotspot, kuis, presensi, suara)</li>
       <li>Kamus bahasa offline</li>
-      <li>Kuis lokal &amp; latihan pelafalan</li>
+      <li>Latihan pelafalan</li>
     </ul>
-    <a href="/app">Kembali ke Ruang Belajar</a>
+    <a href="/app/offline/board">Buka Papan Tulis Offline</a>
+    <a href="/app" style="background:#0B1A33;margin-left:0.5rem;">Kembali ke Beranda</a>
   </main>
 </body>
 </html>`;
@@ -125,6 +129,7 @@ self.addEventListener('fetch', (event) => {
   // 1. Static assets: network-first with cache fallback so dev/rebuilds never serve stale chunks
   if (
     url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
     url.pathname === '/manifest.json'
   ) {
     event.respondWith(
@@ -189,10 +194,15 @@ self.addEventListener('fetch', (event) => {
 
     const isOfflineCapableRoute =
       url.pathname === '/app' ||
+      url.pathname.startsWith('/app/offline/board') ||
       url.pathname.startsWith('/app/dictionary') ||
       url.pathname.startsWith('/app/speaking');
 
-    if (!isOfflineCapableRoute) {
+    const isClassBoardRoute =
+      url.pathname.startsWith('/app/teacher/class/') ||
+      url.pathname.startsWith('/app/class/');
+
+    if (!isOfflineCapableRoute && !isClassBoardRoute) {
       event.respondWith(
         fetch(request).catch(() => createHonestOfflineResponse())
       );
@@ -210,7 +220,8 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() =>
           caches
-            .match(request)
+            .match(isClassBoardRoute ? '/app/offline/board' : request)
+            .then((cached) => cached || caches.match('/app/offline/board'))
             .then((cached) => cached || createHonestOfflineResponse())
         )
     );

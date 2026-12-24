@@ -50,6 +50,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
+import { saveOfflineBoard } from '@/lib/offline/db';
 import {
   AttendanceWheelPanel,
   type WheelBroadcastInput,
@@ -1425,6 +1426,32 @@ export default function TeacherClassStudioPage() {
             </span>
           </div>
         </div>
+
+        <Link
+          href={`/app/offline/board?classId=${encodeURIComponent(classRoom.id)}&classCode=${encodeURIComponent(classRoom.classCode)}&back=${encodeURIComponent(`/app/teacher/class/${classRoom.id}`)}`}
+          onClick={() => {
+            void saveOfflineBoard({
+              key: `class:${classRoom.id}`,
+              classId: classRoom.id,
+              classCode: classRoom.classCode,
+              className: classRoom.name,
+              sessionId: activeSessionId ?? null,
+              title: sessionTitle || classRoom.name,
+              language: boardLang,
+              elements,
+              components: [],
+              attendance: [],
+              quizzes: [],
+              quizResponses: {},
+              updatedAt: new Date().toISOString(),
+            });
+          }}
+          title="Beralih ke Offline Mode (WebRTC Hotspot)"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100"
+        >
+          <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden md:inline">Offline</span>
+        </Link>
 
         {/* Three-Dot (⋯) Menu: QR, Copy Code, Bahasa, Sesi Baru, Ekspor, Simpan */}
         <div ref={exportMenuRef} className="relative">

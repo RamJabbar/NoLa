@@ -37,6 +37,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { ElementEditorModal } from '@/components/whiteboard/ElementEditorModal';
+import { RichMarkdownText, stripMarkdownInline } from '@/components/whiteboard/RichMarkdownText';
 import { getSpeechLocale } from '@/lib/i18n';
 import type { BoardElement, LanguageCode, SentencePartRole } from '@/types';
 
@@ -442,9 +443,7 @@ function renderElementBody(el: BoardElement) {
       const text = String(c.text ?? c.body ?? '');
       return (
         <div className="rounded-xl border border-[#EBE3D9] bg-[#FDFBF7] px-3.5 py-3">
-          <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#0B1A33] break-words">
-            {text || 'Catatan kosong'}
-          </p>
+          <RichMarkdownText text={text || 'Catatan kosong'} />
         </div>
       );
     }
@@ -544,11 +543,11 @@ function renderElementBody(el: BoardElement) {
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold text-[#0B1A33] leading-snug">
-                        {node.label}
+                        {stripMarkdownInline(node.label)}
                       </p>
                       {node.description && (
                         <p className="mt-1 text-[11.5px] text-[#4A5568] leading-snug">
-                          {node.description}
+                          {stripMarkdownInline(node.description)}
                         </p>
                       )}
                     </div>
@@ -1552,7 +1551,9 @@ export function WhiteboardCanvas({
             updatedAt: now,
           };
           onChangeElements([...elements, newEl]);
-          selectElement(newId);
+          if (g.kind !== 'pen') {
+            selectElement(newId);
+          }
         }
       }
       return;
@@ -1605,6 +1606,27 @@ export function WhiteboardCanvas({
       container.removeEventListener('wheel', handleNativeWheel);
     };
   }, []);
+
+  // Allow Escape key to cancel active drawing gesture & exit pen/shape mode cleanly
+  useEffect(() => {
+    const isDrawingTool =
+      activeTool === 'pen' ||
+      activeTool === 'rect' ||
+      activeTool === 'circle' ||
+      activeTool === 'line' ||
+      activeTool === 'arrow';
+    if (!isDrawingTool) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        drawGestureRef.current = null;
+        setDraftDrawing(null);
+        setActiveTool('select');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTool, setActiveTool]);
 
   const handleCardDragStart = (
     e: ReactPointerEvent<HTMLElement>,
@@ -1710,6 +1732,37 @@ export function WhiteboardCanvas({
           </div>
         )}
 
+        {/* Floating Cancel/Done Pill while Pen or Shape tool is active (works on HP & Laptop) */}
+        {editable &&
+          (activeTool === 'pen' ||
+            activeTool === 'rect' ||
+            activeTool === 'circle' ||
+            activeTool === 'line' ||
+            activeTool === 'arrow') && (
+            <div className="no-print fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#0B1A33] bg-[#0B1A33] px-3 py-1.5 text-xs font-extrabold text-white shadow-xl md:top-3">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-full ring-2 ring-white/60"
+                  style={{ backgroundColor: strokeColor }}
+                />
+                {activeTool === 'pen'
+                  ? 'Mode Pena aktif'
+                  : `Mode ${activeTool === 'rect' ? 'Kotak' : activeTool === 'circle' ? 'Lingkaran' : activeTool === 'arrow' ? 'Panah' : 'Garis'} aktif`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  drawGestureRef.current = null;
+                  setDraftDrawing(null);
+                  setActiveTool('select');
+                }}
+                className="rounded-full bg-[#FF6B1A] px-2.5 py-0.5 text-[11px] font-extrabold text-white hover:bg-[#E0530A]"
+              >
+                Selesai / Batal
+              </button>
+            </div>
+          )}
+
         {/* Transformed Infinite Board Layer */}
         <div
           style={{
@@ -1728,6 +1781,81 @@ export function WhiteboardCanvas({
               el.color && /^#[0-9a-fA-F]{3,8}$/.test(el.color)
                 ? el.color
                 : meta.defaultBg;
+            const sketchKind =
+              el.type === 'sketch'
+                ? String((el.content as Record<string, unknown> | undefined)?.kind ?? '')
+                : '';
+            const isFreehandOrShape =
+              el.type === 'sketch' &&
+              (sketchKind === 'pen' ||
+                sketchKind === 'rect' ||
+                sketchKind === 'circle' ||
+                sketchKind === 'line' ||
+                sketchKind === 'arrow');
+
+            if (isFreehandOrShape) {
+              return (
+                <div
+                  key={el.id}
+                  data-board-card="true"
+                  role="group"
+                  tabIndex={0}
+                  aria-label={`${meta.label}: ${el.title || 'Coretan'}`}
+                  onPointerDown={(e) => {
+                    if (editable && activeTool === 'select') {
+                      handleCardDragStart(e, el, true);
+                    }
+                  }}
+                  onClick={(e) => {
+                    if (activeTool === 'select') {
+                      e.stopPropagation();
+                      selectElement(el.id);
+                    }
+                  }}
+                  onKeyDown={(e) => handleCardKeyDown(e, el)}
+                  style={{
+                    left: `${posX}px`,
+                    top: `${posY}px`,
+                    width: `${el.width}px`,
+                    height: `${el.height}px`,
+                  }}
+                  className={`absolute select-none ${
+                    editable && activeTool === 'select'
+                      ? 'cursor-grab active:cursor-grabbing'
+                      : activeTool === 'pen' ||
+                          activeTool === 'rect' ||
+                          activeTool === 'circle' ||
+                          activeTool === 'line' ||
+                          activeTool === 'arrow'
+                        ? 'pointer-events-none'
+                        : ''
+                  } ${
+                    isSelected
+                      ? 'z-20 rounded-lg outline-2 outline-dashed outline-[#165DFC]'
+                      : 'z-[5]'
+                  }`}
+                >
+                  {editable && isSelected && (
+                    <div
+                      className="no-print absolute -top-9 right-0 z-30 flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-1.5 py-1 shadow-md"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteElement(el.id)}
+                        title="Hapus coretan"
+                        aria-label="Hapus coretan"
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  )}
+                  {renderElementBody(el)}
+                </div>
+              );
+            }
 
             return (
               <div
@@ -1910,7 +2038,7 @@ export function WhiteboardCanvas({
                       </span>
                       {el.title && (
                         <h3 className="mt-1 text-sm font-bold leading-snug text-[var(--nola-ink)] break-words">
-                          {el.title}
+                          {stripMarkdownInline(el.title)}
                         </h3>
                       )}
                     </div>

@@ -636,6 +636,13 @@ export default function StudentLiveClassPage() {
                     <span className="hidden rounded-full border border-[#BFDBFE]/80 bg-[#EFF6FF] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-[#1D4ED8] sm:inline-flex">
                       {student.classCode}
                     </span>
+                    <Link
+                      href={`/app/offline/board?classId=${encodeURIComponent(student.classId)}&classCode=${encodeURIComponent(student.classCode)}&back=${encodeURIComponent(`/app/class/${student.classId}`)}`}
+                      title="Beralih ke Offline Mode (WebRTC Hotspot)"
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-900 hover:bg-amber-100"
+                    >
+                      Offline (WebRTC)
+                    </Link>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-medium text-[#64748B]">
                     {(sessionMeta?.title || sessionTitle) && (

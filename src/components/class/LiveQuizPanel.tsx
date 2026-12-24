@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { LiveQuizPayload } from '@/hooks/useLiveSession';
 import { useI18n } from '@/components/I18nProvider';
+import { stripMarkdownInline } from '@/components/whiteboard/RichMarkdownText';
 import type { BoardElement, LanguageCode, QuizQuestion, QuizStats } from '@/types';
 
 export interface LiveQuizPanelProps {
@@ -141,16 +142,23 @@ export function LiveQuizPanel({
         })}`
       );
       setDraftQuestions(
-        data.questions.map((q, idx) => ({
-          ...q,
-          id: q.id || `q-${idx + 1}`,
-          options:
+        data.questions.map((q, idx) => {
+          const cleanOptions =
             q.type === 'mcq'
-              ? q.options && q.options.length >= 2
-                ? q.options
-                : [q.correctAnswer, '', '', '']
-              : undefined,
-        }))
+              ? (q.options && q.options.length >= 2
+                  ? q.options
+                  : [q.correctAnswer, '', '', '']
+                ).map((o) => stripMarkdownInline(o || ''))
+              : undefined;
+          return {
+            ...q,
+            id: q.id || `q-${idx + 1}`,
+            prompt: stripMarkdownInline(q.prompt || ''),
+            correctAnswer: stripMarkdownInline(q.correctAnswer || ''),
+            explanation: q.explanation ? stripMarkdownInline(q.explanation) : '',
+            options: cleanOptions,
+          };
+        })
       );
       setDraftOpen(true);
       setNotice(messages.boardQuiz.draftReviewNotice);
@@ -510,7 +518,7 @@ export function LiveQuizPanel({
                   className="flex items-center justify-between gap-2 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface)] px-3 py-2 text-xs"
                 >
                   <span className="line-clamp-1 font-semibold text-[var(--nola-ink)]">
-                    {idx + 1}. {q.prompt}
+                    {idx + 1}. {stripMarkdownInline(q.prompt)}
                   </span>
                   <span className="shrink-0 rounded-full bg-[var(--nola-primary-soft)] px-2 py-0.5 font-bold text-[var(--nola-primary-ink)]">
                     {answered}
@@ -576,7 +584,7 @@ export function LiveQuizPanel({
                 >
                   <div className="flex items-start justify-between gap-2 text-xs">
                     <p className="font-bold text-[var(--nola-ink)]">
-                      {idx + 1}. {q.prompt}
+                      {idx + 1}. {stripMarkdownInline(q.prompt)}
                     </p>
                     <span className="shrink-0 font-extrabold text-[var(--nola-primary-ink)]">
                       {t('boardQuiz.accuracyPercent', { percent: pct })}
@@ -591,7 +599,7 @@ export function LiveQuizPanel({
                   <p className="mt-1.5 text-[0.7rem] text-[var(--nola-ink-muted)]">
                     {messages.boardQuiz.correctAnswerLabel}:{' '}
                     <span className="font-bold text-[var(--nola-ink)]">
-                      {q.correctAnswer}
+                      {stripMarkdownInline(q.correctAnswer)}
                     </span>{' '}
                     ({correct}/{total})
                   </p>
@@ -745,26 +753,50 @@ export function LiveQuizPanel({
                     </p>
                     {(q.options ?? ['', '', '', '']).map((opt, optIdx) => {
                       const isCorrect = opt.trim() !== '' && q.correctAnswer === opt;
+                      const letter = String.fromCharCode(65 + optIdx);
                       return (
-                        <div key={optIdx} className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`correct-${q.id}`}
-                            checked={isCorrect}
-                            onChange={() => updateQuestion(qIdx, { correctAnswer: opt })}
-                            aria-label={`${messages.boardQuiz.correctAnswerLabel} ${optIdx + 1}`}
-                            className="h-4 w-4 accent-[var(--nola-success)]"
-                          />
+                        <div
+                          key={optIdx}
+                          className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 transition ${
+                            isCorrect
+                              ? 'border-emerald-400 bg-emerald-50/70'
+                              : 'border-[var(--nola-border)] bg-[var(--nola-surface)]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updateQuestion(qIdx, { correctAnswer: opt })}
+                            disabled={!opt.trim()}
+                            aria-label={`${messages.boardQuiz.correctAnswerLabel} ${letter}`}
+                            title="Tandai sebagai jawaban benar"
+                            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold transition disabled:opacity-40 ${
+                              isCorrect
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            }`}
+                          >
+                            {isCorrect ? '✓' : letter}
+                          </button>
                           <input
                             type="text"
                             value={opt}
                             onChange={(e) => updateMcqOption(qIdx, optIdx, e.target.value)}
-                            placeholder={`Opsi ${String.fromCharCode(65 + optIdx)}`}
-                            className="flex-1 rounded-lg border border-[var(--nola-border)] bg-[var(--nola-surface)] px-2.5 py-1.5 text-xs text-[var(--nola-ink)]"
+                            placeholder={`Opsi ${letter}`}
+                            className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[var(--nola-ink)] outline-none"
                           />
+                          {isCorrect && (
+                            <span className="shrink-0 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                              Benar
+                            </span>
+                          )}
                         </div>
                       );
                     })}
+                    {!q.correctAnswer.trim() && (
+                      <p className="text-[11px] font-semibold text-amber-700">
+                        Klik huruf A/B/C/D untuk memilih kunci jawaban benar.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div>
