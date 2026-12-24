@@ -212,18 +212,18 @@ export function OfflineBoardWorkspace({
   const isTeacher = session?.role === 'teacher';
   const displayName =
     session?.role === 'teacher'
-      ? (session.user as { name?: string }).name || 'Guru'
-      : (session?.user as { nickname?: string }).nickname || 'Siswa';
+      ? (session.user as { name?: string } | undefined)?.name || 'Guru'
+      : (session?.user as { nickname?: string } | undefined)?.nickname || 'Siswa';
   const studentNisn =
     session?.role === 'student'
-      ? (session.user as { nisn?: string | null; nis?: string | null }).nisn ||
-        (session.user as { nis?: string | null }).nis ||
+      ? (session.user as { nisn?: string | null; nis?: string | null } | undefined)?.nisn ||
+        (session.user as { nis?: string | null } | undefined)?.nis ||
         null
       : null;
   const studentClassCode =
     initialClassCode ||
     (session?.role === 'student'
-      ? (session.user as { classCode?: string }).classCode || ''
+      ? (session.user as { classCode?: string } | undefined)?.classCode || ''
       : '');
   const backHref =
     onlineBackHref ||
@@ -444,7 +444,7 @@ export function OfflineBoardWorkspace({
       studentPeerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authState, session?.role, session?.user.id]);
+  }, [authState, session?.role, session?.user?.id]);
 
   // Keep teacher hub snapshot synchronized with local board/quiz/attendance edits
   useEffect(() => {
@@ -547,7 +547,7 @@ export function OfflineBoardWorkspace({
   // Queue offline data to IndexedDB sync_queue (auto-sent & auto-deleted when back online!)
   const handleQueueBoardSave = async () => {
     const targetSessionId =
-      (session?.classes.find((c) => c.id === initialClassId)?.activeSessionId) || null;
+      session?.classes?.find((c) => c.id === initialClassId)?.activeSessionId || null;
     if (targetSessionId) {
       await enqueueOfflineAction({
         type: 'board_save',
@@ -590,7 +590,7 @@ export function OfflineBoardWorkspace({
 
   const handleQueueAttendance = async () => {
     const targetSessionId =
-      session?.classes.find((c) => c.id === initialClassId)?.activeSessionId || null;
+      session?.classes?.find((c) => c.id === initialClassId)?.activeSessionId || null;
     if (!targetSessionId || attendance.length === 0) {
       showToast(
         attendance.length === 0
