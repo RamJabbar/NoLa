@@ -190,6 +190,7 @@ export function OfflineBoardWorkspace({
   const [offerFrames, setOfferFrames] = useState<string[]>([]);
   const [answerFrames, setAnswerFrames] = useState<string[]>([]);
   const [teacherScanMode, setTeacherScanMode] = useState(false);
+  const [creatingOffer, setCreatingOffer] = useState(false);
   const [pendingOfferPeerId, setPendingOfferPeerId] = useState<string | null>(null);
   const [studentScanMode, setStudentScanMode] = useState(true);
 
@@ -496,7 +497,8 @@ export function OfflineBoardWorkspace({
   // Teacher QR flow: create offer for next student
   const handleStartTeacherOffer = async () => {
     const hub = teacherHubRef.current;
-    if (!hub) return;
+    if (!hub || creatingOffer) return;
+    setCreatingOffer(true);
     try {
       const { peerId, packet } = await hub.createOfferForStudent(displayName);
       const frames = await encodePacketToQrFrames(packet);
@@ -506,6 +508,8 @@ export function OfflineBoardWorkspace({
       showToast(`QR Offer siap (${frames.length} frame). Minta siswa scan sekarang.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membuat QR Offer.');
+    } finally {
+      setCreatingOffer(false);
     }
   };
 
@@ -1020,11 +1024,16 @@ export function OfflineBoardWorkspace({
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
+                        disabled={creatingOffer}
                         onClick={() => void handleStartTeacherOffer()}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B1A33] px-3 py-2 text-xs font-bold text-white hover:bg-[#162D54]"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B1A33] px-3 py-2 text-xs font-bold text-white hover:bg-[#162D54] disabled:opacity-60"
                       >
                         <QrCode className="h-3.5 w-3.5" />
-                        {offerFrames.length > 0 ? 'Buat QR Offer Baru' : 'Tambah Siswa (QR)'}
+                        {creatingOffer
+                          ? 'Membuat QR Offer...'
+                          : offerFrames.length > 0
+                            ? 'Buat QR Offer Baru'
+                            : 'Tambah Siswa (QR)'}
                       </button>
                       {offerFrames.length > 0 && (
                         <button

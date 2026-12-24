@@ -156,7 +156,7 @@ export function OfflineModePanel({ role, classes, variant = 'card' }: OfflineMod
               key={cls.id}
               href={boardHref(role, cls)}
               aria-disabled={!session}
-              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border-2 border-[#0B1A33] px-3.5 text-xs font-extrabold transition ${
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border-2 border-[#0B1A33] px-3.5 text-xs font-extrabold ${
                 session
                   ? 'bg-[#0B1A33] text-white hover:bg-[#162D54]'
                   : 'pointer-events-none bg-white text-slate-400 opacity-60'

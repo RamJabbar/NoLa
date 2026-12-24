@@ -61,10 +61,17 @@ async function compressString(text: string): Promise<string> {
   if (typeof CompressionStream !== 'undefined') {
     try {
       const cs = new CompressionStream('deflate-raw');
+      // Read readable stream CONCURRENTLY with write/close so internal buffer never deadlocks on >1KB SDP!
+      const readPromise = new Response(cs.readable).arrayBuffer();
       const writer = cs.writable.getWriter();
-      await writer.write(raw);
-      await writer.close();
-      const buf = await new Response(cs.readable).arrayBuffer();
+      await Promise.all([
+        readPromise,
+        (async () => {
+          await writer.write(raw);
+          await writer.close();
+        })(),
+      ]);
+      const buf = await readPromise;
       return 'z' + bytesToBase64Url(new Uint8Array(buf));
     } catch {
       // fall through to uncompressed
@@ -79,10 +86,16 @@ async function decompressString(encoded: string): Promise<string> {
   const bytes = base64UrlToBytes(body);
   if (mode === 'z' && typeof DecompressionStream !== 'undefined') {
     const ds = new DecompressionStream('deflate-raw');
+    const readPromise = new Response(ds.readable).arrayBuffer();
     const writer = ds.writable.getWriter();
-    await writer.write(bytes as unknown as BufferSource);
-    await writer.close();
-    const buf = await new Response(ds.readable).arrayBuffer();
+    await Promise.all([
+      readPromise,
+      (async () => {
+        await writer.write(bytes as unknown as BufferSource);
+        await writer.close();
+      })(),
+    ]);
+    const buf = await readPromise;
     return new TextDecoder().decode(buf);
   }
   if (mode === 'r') {
