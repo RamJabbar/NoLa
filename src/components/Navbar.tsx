@@ -115,6 +115,7 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   const appearanceMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const authLoadedRef = useRef(false);
+  const authReqIdRef = useRef(0);
   const prevPathnameRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -125,14 +126,17 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
   }, []);
 
   const fetchAuth = useCallback(async () => {
+    const reqId = ++authReqIdRef.current;
     try {
       const res = await fetch('/api/auth/me', {
         method: 'GET',
         credentials: 'same-origin',
         cache: 'no-store',
       });
+      if (reqId !== authReqIdRef.current) return;
       if (!res.ok) return;
       const data = (await res.json()) as AuthMeResponse;
+      if (reqId !== authReqIdRef.current) return;
       const nextAuth: AuthMeResponse = {
         teacher: data.teacher ?? null,
         student: data.student ?? null,
@@ -142,8 +146,9 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       setAuth(nextAuth);
       setAuthLoaded(true);
     } catch {
-      // Offline or unreachable server — preserve existing UI state quietly
-      setAuthLoaded(true);
+      if (reqId === authReqIdRef.current) {
+        setAuthLoaded(true);
+      }
     }
   }, []);
 
@@ -548,6 +553,8 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
       <header
         ref={headerRef}
         className={`no-print pointer-events-none sticky top-3 z-50 px-[12px] transition-transform duration-200 ease-out sm:px-[16px] ${
+          auth.admin ? '' : 'hidden md:block'
+        } ${
           scrolled ? '-translate-y-0.5' : 'translate-y-0'
         }`}
       >
@@ -1419,8 +1426,8 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                 aria-current={active ? 'page' : undefined}
                 className={`no-nola-motion flex min-h-[44px] items-center justify-center rounded-full transition-[background-color,color,padding,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
                   active
-                    ? 'gap-[6px] bg-white px-[12px] py-[8px] text-[#0B1A33] shadow-[0_2px_10px_rgba(0,0,0,0.16)]'
-                    : 'w-[44px] shrink-0 text-slate-300/80 hover:bg-white/10 hover:text-white'
+                    ? 'gap-[5px] bg-white px-[10px] py-[8px] text-[#0B1A33] shadow-[0_2px_10px_rgba(0,0,0,0.16)]'
+                    : 'w-[40px] shrink-0 text-slate-300/80 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <Icon
@@ -1431,12 +1438,20 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
                   aria-hidden="true"
                 />
                 {active && (
-                  <span className="max-w-[96px] truncate whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
+                  <span className="max-w-[78px] truncate whitespace-nowrap text-xs font-extrabold tracking-tight text-[#0B1A33]">
                     {label}
                   </span>
                 )}
               </Link>
             ))}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label={lang === 'de' ? 'Menü öffnen' : lang === 'en' ? 'Open menu' : 'Buka menu & akun'}
+              className="no-nola-motion flex h-[44px] w-[40px] shrink-0 items-center justify-center rounded-full text-slate-300/90 transition hover:bg-white/10 hover:text-white active:scale-[0.94]"
+            >
+              <Menu className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
         </nav>
       )}

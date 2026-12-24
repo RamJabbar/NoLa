@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -21,33 +21,65 @@ import type { AdminSessionUser, StudentSessionUser, TeacherSessionUser } from '@
 
 export default function WorkspacePage() {
   const { lang, messages: m } = useI18n();
+  const [authReady, setAuthReady] = useState(false);
   const [teacher, setTeacher] = useState<TeacherSessionUser | null>(null);
   const [student, setStudent] = useState<StudentSessionUser | null>(null);
   const [admin, setAdmin] = useState<AdminSessionUser | null>(null);
+  const reqIdRef = useRef(0);
 
   useEffect(() => {
-    const syncAuth = async () => {
+    const syncAuth = async (reset = false) => {
+      const reqId = ++reqIdRef.current;
+      if (reset) {
+        setAuthReady(false);
+        setTeacher(null);
+        setStudent(null);
+        setAdmin(null);
+      }
       try {
         const res = await fetch('/api/auth/me', {
           credentials: 'same-origin',
           cache: 'no-store',
         });
+        if (reqId !== reqIdRef.current) return;
         if (!res.ok) return;
         const data = (await res.json()) as {
+          role?: string | null;
           teacher?: TeacherSessionUser | null;
           student?: StudentSessionUser | null;
           admin?: AdminSessionUser | null;
         };
-        setTeacher(data.teacher ?? null);
-        setStudent(data.student ?? null);
-        setAdmin(data.admin ?? null);
+        if (reqId !== reqIdRef.current) return;
+        const role = data.role ?? (data.admin ? data.admin.role : data.teacher ? 'teacher' : data.student ? 'student' : null);
+        if (role === 'admin' || role === 'superadmin') {
+          setAdmin(data.admin ?? null);
+          setTeacher(null);
+          setStudent(null);
+        } else if (role === 'teacher') {
+          setTeacher(data.teacher ?? null);
+          setStudent(null);
+          setAdmin(null);
+        } else if (role === 'student') {
+          setStudent(data.student ?? null);
+          setTeacher(null);
+          setAdmin(null);
+        } else {
+          setTeacher(null);
+          setStudent(null);
+          setAdmin(null);
+        }
       } catch {
         // Ignore offline check error
+      } finally {
+        if (reqId === reqIdRef.current) {
+          setAuthReady(true);
+        }
       }
     };
-    void syncAuth();
-    window.addEventListener('nola-auth-changed', syncAuth);
-    return () => window.removeEventListener('nola-auth-changed', syncAuth);
+    void syncAuth(false);
+    const onAuthChanged = () => void syncAuth(true);
+    window.addEventListener('nola-auth-changed', onAuthChanged);
+    return () => window.removeEventListener('nola-auth-changed', onAuthChanged);
   }, []);
 
   const copy = {
@@ -138,8 +170,14 @@ export default function WorkspacePage() {
         </div>
       </ScrollReveal>
 
-      {/* Primary Role Entry — routes cleanly according to single active account */}
-      {admin ? (
+      {/* Primary Role Entry — waits for /api/auth/me so stale/wrong role cards never flash */}
+      {!authReady ? (
+        <div className="mt-8 grid gap-4 md:grid-cols-3" aria-busy="true">
+          <div className="h-44 animate-pulse rounded-[1.5rem] border border-[#E7DFD3] bg-white/70" />
+          <div className="h-44 animate-pulse rounded-[1.5rem] border border-[#E7DFD3] bg-white/70" />
+          <div className="h-44 animate-pulse rounded-[1.5rem] border border-[#E7DFD3] bg-white/70" />
+        </div>
+      ) : admin ? (
         <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5">
           <ScrollReveal delay={50} className="h-full sm:col-span-2">
             <Link
