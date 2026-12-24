@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
-  clearSessionCookie,
   getActiveJwtClaims,
   OFFLINE_ROLE_TTL_SECONDS,
   setSessionCookie,
@@ -64,18 +63,17 @@ export async function POST(request: Request): Promise<NextResponse> {
   const fpHash = parsedBody.fpHash || '';
   const deviceName = parsedBody.deviceName || claims.devName || 'Browser';
 
-  // Soft device binding check: if token was already bound to another device, reject & clear cookie
+  // Soft device binding: a mismatch only refuses the OFFLINE grant.
+  // The online session cookie is never cleared here, so users are not randomly logged out.
   if (claims.fpHash && fpHash && claims.fpHash !== fpHash) {
-    const res = NextResponse.json(
+    return NextResponse.json(
       {
         ok: false,
         error: 'DEVICE_MISMATCH',
-        message: 'Sesi terikat ke perangkat lain. Silakan login ulang secara online.',
+        message: 'Akses offline terikat ke browser lain. Logout lalu login ulang di perangkat ini untuk memindahkan akses offline.',
       },
-      { status: 401 }
+      { status: 409 }
     );
-    clearSessionCookie(res, 'all', request);
-    return res;
   }
 
   const nowIso = new Date().toISOString();

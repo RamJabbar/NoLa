@@ -72,7 +72,8 @@ export function Navbar() {
   const pathname = usePathname();
   const isLearningSession =
     Boolean(pathname?.startsWith('/app/teacher/class/')) ||
-    Boolean(pathname?.startsWith('/app/class/'));
+    Boolean(pathname?.startsWith('/app/class/')) ||
+    Boolean(pathname?.startsWith('/app/offline/board'));
   const isManajemenConsole =
     Boolean(pathname?.startsWith('/app/manajemen')) &&
     pathname !== '/app/manajemen/login';

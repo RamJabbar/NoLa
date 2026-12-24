@@ -2,17 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { WifiOff, RefreshCw, CheckCircle2 } from 'lucide-react';
-import { clearOfflineSession, saveOfflineSession, type OfflineSessionRecord } from '@/lib/offline/db';
-import { getDeviceFingerprint } from '@/lib/offline/fingerprint';
+import { ensureOfflineSession } from '@/lib/offline/session-sync';
 import { flushOfflineSyncQueue, getPendingSyncCount } from '@/lib/offline/sync-queue';
 
 /**
- * Mounted inside AppShell.
- * 1. When online & logged in as Teacher or Student, silently calls POST /api/auth/offline-session
- *    to extend the 7-day sliding cookie AND store the device-bound offline session in IndexedDB.
- *    (Admin/Superadmin receive 403 and are strictly kept online-only.)
- * 2. Automatically flushes IndexedDB sync_queue whenever internet reconnects, deleting synced items.
- * 3. Shows a subtle floating pill only when offline or when queued items are syncing/pending.
+ * Mounted once in AppShell.
+ * - Online: refreshes the sliding 7-day offline grant (Teacher & Student) and flushes the sync queue.
+ * - Offline: shows a small pill linking to the offline whiteboard.
+ * It NEVER logs the user out of the online session.
  */
 export function OfflineAuthSync() {
   const [online, setOnline] = useState(true);
@@ -33,51 +30,7 @@ export function OfflineAuthSync() {
         return;
       }
       setOnline(true);
-
-      // 1. Refresh sliding 7-day offline session for Teacher & Student only
-      try {
-        const fp = await getDeviceFingerprint();
-        const res = await fetch('/api/auth/offline-session', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fpHash: fp.fpHash, deviceName: fp.deviceName }),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as {
-            ok: boolean;
-            role: 'teacher' | 'student';
-            user: OfflineSessionRecord['user'];
-            classes: OfflineSessionRecord['classes'];
-            deviceName: string;
-            fpHash: string;
-            lastLoginAt: string;
-            lastOnlineAt: string;
-            offlineExpiresAt: string;
-          };
-          if (data.ok && (data.role === 'teacher' || data.role === 'student')) {
-            await saveOfflineSession({
-              key: 'active',
-              role: data.role,
-              user: data.user,
-              classes: data.classes ?? [],
-              deviceName: data.deviceName,
-              fpHash: data.fpHash,
-              lastLoginAt: data.lastLoginAt,
-              lastOnlineAt: data.lastOnlineAt,
-              offlineExpiresAt: data.offlineExpiresAt,
-            });
-          }
-        } else if (res.status === 401 || res.status === 403) {
-          // 403 = admin (online-only), 401 = expired/logged out/device mismatch
-          await clearOfflineSession();
-        }
-      } catch {
-        // Network flap — keep existing offline session intact
-      }
-
-      // 2. Auto-flush any offline attendance/quiz/board changes and purge synced records
+      await ensureOfflineSession();
       const result = await flushOfflineSyncQueue();
       setPendingCount(result.remaining);
       if (result.synced > 0) {
@@ -88,22 +41,22 @@ export function OfflineAuthSync() {
 
     void syncAuthAndQueue();
 
-    const onOnline = () => {
-      void syncAuthAndQueue();
-    };
+    const onOnline = () => void syncAuthAndQueue();
     const onOffline = () => {
       setOnline(false);
       refreshPending();
     };
-    const onQueueEvent = () => refreshPending();
+    const onAuthChanged = () => void syncAuthAndQueue();
 
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('nola:sync-queue-updated', onQueueEvent);
+    window.addEventListener('nola:sync-queue-updated', refreshPending);
+    window.addEventListener('nola-auth-changed', onAuthChanged);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('nola:sync-queue-updated', onQueueEvent);
+      window.removeEventListener('nola:sync-queue-updated', refreshPending);
+      window.removeEventListener('nola-auth-changed', onAuthChanged);
     };
   }, []);
 
@@ -123,7 +76,7 @@ export function OfflineAuthSync() {
           className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-md hover:bg-amber-100"
         >
           <WifiOff className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-          <span>Offline · Buka Papan WebRTC</span>
+          <span>Offline · Buka Papan Offline</span>
         </a>
       )}
       {online && pendingCount > 0 && (

@@ -763,7 +763,7 @@ export function OfflineBoardWorkspace({
     : '';
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#FBF6EE]">
+    <div className="fixed inset-0 h-dvh w-screen overflow-hidden overscroll-none bg-[#FBF6EE]">
       {/* Hidden audio output for WebRTC voice */}
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 

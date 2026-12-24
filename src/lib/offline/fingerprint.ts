@@ -1,7 +1,9 @@
 /**
- * Soft device/browser fingerprint for offline session binding (Teacher & Student only).
- * Note: Client fingerprints discourage casual cookie/IndexedDB copying across devices,
- * while cryptographic integrity online is enforced by the server-signed HS256 JWT.
+ * Stable soft device fingerprint for offline session binding (Teacher & Student only).
+ *
+ * IMPORTANT: Only signals that do NOT change during normal use are included.
+ * Screen size (rotation / zoom), language, and browser version are deliberately
+ * excluded so users are never logged out just by rotating a phone or updating Chrome.
  */
 
 export interface DeviceFingerprintInfo {
@@ -24,6 +26,7 @@ function parseBrowserAndOs(ua: string): { browser: string; os: string } {
   if (/Edg\//i.test(ua)) browser = 'Edge';
   else if (/Firefox\//i.test(ua)) browser = 'Firefox';
   else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/SamsungBrowser/i.test(ua)) browser = 'Samsung Internet';
   else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
   else if (/Safari\//i.test(ua)) browser = 'Safari';
 
@@ -44,11 +47,7 @@ function getOrCreateInstallId(): string {
     const existing = window.localStorage.getItem(key);
     if (existing && existing.length >= 16) return existing;
     const bytes = new Uint8Array(12);
-    if (window.crypto?.getRandomValues) {
-      window.crypto.getRandomValues(bytes);
-    } else {
-      for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-    }
+    window.crypto.getRandomValues(bytes);
     const created = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
     window.localStorage.setItem(key, created);
     return created;
@@ -65,34 +64,14 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprintInfo> {
   const ua = navigator.userAgent || '';
   const { browser, os } = parseBrowserAndOs(ua);
   const deviceName = `${browser} · ${os}`;
-  const tz = (() => {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    } catch {
-      return '';
-    }
-  })();
 
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  const signals = [
-    ua,
-    navigator.platform || '',
-    navigator.language || '',
-    tz,
-    `${window.screen?.width ?? 0}x${window.screen?.height ?? 0}x${window.screen?.colorDepth ?? 0}`,
-    String(navigator.hardwareConcurrency ?? ''),
-    String(nav.deviceMemory ?? ''),
-    String(navigator.maxTouchPoints ?? 0),
-    getOrCreateInstallId(),
-  ];
-  const raw = signals.join('|');
-  const summary = `${deviceName} (${window.screen?.width ?? 0}×${window.screen?.height ?? 0}, ${tz || 'UTC'})`;
+  // Stable signals only: per-browser install id + browser/OS family + CPU cores
+  const raw = [getOrCreateInstallId(), browser, os, String(navigator.hardwareConcurrency ?? '')].join('|');
 
   let fpHash = '';
   try {
     if (window.crypto?.subtle) {
-      const encoded = new TextEncoder().encode(raw);
-      const digest = await window.crypto.subtle.digest('SHA-256', encoded);
+      const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
       fpHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0'))
         .join('')
         .slice(0, 32);
@@ -100,10 +79,9 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprintInfo> {
   } catch {
     fpHash = '';
   }
-
   if (!fpHash) {
     fpHash = `${fnv1aHex(raw)}${fnv1aHex(raw + ':2')}${fnv1aHex(raw + ':3')}${fnv1aHex(raw + ':4')}`;
   }
 
-  return { fpHash, deviceName, summary };
+  return { fpHash, deviceName, summary: deviceName };
 }

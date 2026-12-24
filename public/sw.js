@@ -11,11 +11,12 @@
  * - Auth, classes, sessions, quizzes, attendance, AI APIs, Socket.IO
  */
 
-const CACHE_NAME = 'nola-offline-v16';
+const CACHE_NAME = 'nola-offline-v17';
 
 const PRECACHE_PAGES = [
   '/',
   '/app',
+  '/app/teacher',
   '/app/offline/board',
   '/app/dictionary',
   '/app/speaking',

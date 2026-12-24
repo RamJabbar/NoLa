@@ -27,6 +27,8 @@ import {
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
 import { ClassQrModal } from '@/components/class/ClassQrModal';
+import { OfflineModePanel } from '@/components/offline/OfflineModePanel';
+import { ensureOfflineSession } from '@/lib/offline/session-sync';
 import type { LanguageCode, Material, TeacherSessionUser } from '@/types';
 
 interface TeacherClassSummary {
@@ -58,6 +60,7 @@ export default function TeacherHubPage() {
 
   // Demo login state when unauthenticated
   const [demoLoading, setDemoLoading] = useState(false);
+  const [offlineFallback, setOfflineFallback] = useState(false);
 
   // Create Class Modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -84,11 +87,30 @@ export default function TeacherHubPage() {
   const loadHub = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setOfflineFallback(false);
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const off = await ensureOfflineSession();
+        if (off.status === 'ready' && off.session.role === 'teacher') {
+          setOfflineFallback(true);
+          return;
+        }
+      }
+
       const meRes = await fetch('/api/auth/me', {
         credentials: 'same-origin',
         cache: 'no-store',
       });
+      if (!meRes.ok) {
+        // Transient 5xx / Firebase hiccup — never kick a signed-in teacher to the login screen
+        const off = await ensureOfflineSession();
+        if (off.status === 'ready' && off.session.role === 'teacher') {
+          setOfflineFallback(true);
+          return;
+        }
+        setError(messages.common.error);
+        return;
+      }
       const meData = (await meRes.json().catch(() => ({}))) as {
         teacher?: TeacherSessionUser | null;
       };
@@ -121,6 +143,11 @@ export default function TeacherHubPage() {
         setMaterials(Array.isArray(matData.materials) ? matData.materials : []);
       }
     } catch {
+      const off = await ensureOfflineSession();
+      if (off.status === 'ready' && off.session.role === 'teacher') {
+        setOfflineFallback(true);
+        return;
+      }
       setError(messages.common.error);
     } finally {
       setLoading(false);
@@ -278,6 +305,10 @@ export default function TeacherHubPage() {
     );
   }
 
+  if (offlineFallback) {
+    return <OfflineModePanel role="teacher" variant="fallback" />;
+  }
+
   // Unauthenticated Teacher Prompt
   if (!teacher) {
     return (
@@ -381,6 +412,18 @@ export default function TeacherHubPage() {
           <span>{messages.classes.createClass}</span>
         </button>
       </header>
+
+      {/* Offline Mode (WebRTC Hotspot + QR pairing guide & quick launcher) */}
+      <OfflineModePanel
+        role="teacher"
+        classes={classes.map((c) => ({
+          id: c.id,
+          name: c.name,
+          classCode: c.classCode,
+          language: c.language,
+          activeSessionId: c.activeSessionId,
+        }))}
+      />
 
       {/* Summary KPI Strip + Quick Search */}
       {classes.length > 0 && (

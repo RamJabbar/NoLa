@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { notifyAuthChanged, useI18n } from '@/components/I18nProvider';
 import { ScrollReveal } from '@/components/MotionPrimitives';
+import { OfflineModePanel } from '@/components/offline/OfflineModePanel';
+import { ensureOfflineSession } from '@/lib/offline/session-sync';
 import type { LanguageCode } from '@/types';
 
 interface EnrolledClassItem {
@@ -38,6 +40,7 @@ export default function StudentClassesPage() {
   const { lang, messages } = useI18n();
 
   const [loading, setLoading] = useState(true);
+  const [offlineFallback, setOfflineFallback] = useState(false);
   const [unauthenticated, setUnauthenticated] = useState(false);
   const [hasAccount, setHasAccount] = useState(false);
   const [classes, setClasses] = useState<EnrolledClassItem[]>([]);
@@ -125,7 +128,16 @@ export default function StudentClassesPage() {
     setLoading(true);
     setError(null);
     setUnauthenticated(false);
+    setOfflineFallback(false);
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const off = await ensureOfflineSession();
+        if (off.status === 'ready' && off.session.role === 'student') {
+          setOfflineFallback(true);
+          return;
+        }
+      }
+
       const res = await fetch('/api/student/classes', {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -136,6 +148,11 @@ export default function StudentClassesPage() {
         return;
       }
       if (!res.ok) {
+        const off = await ensureOfflineSession();
+        if (off.status === 'ready' && off.session.role === 'student') {
+          setOfflineFallback(true);
+          return;
+        }
         const errData = (await res.json().catch(() => ({}))) as { error?: string };
         setError(errData.error ?? messages.common.error);
         return;
@@ -147,6 +164,11 @@ export default function StudentClassesPage() {
       setHasAccount(Boolean(data.hasAccount));
       setClasses(Array.isArray(data.classes) ? data.classes : []);
     } catch {
+      const off = await ensureOfflineSession();
+      if (off.status === 'ready' && off.session.role === 'student') {
+        setOfflineFallback(true);
+        return;
+      }
       setError(messages.common.error);
     } finally {
       setLoading(false);
@@ -264,6 +286,10 @@ export default function StudentClassesPage() {
     );
   }
 
+  if (offlineFallback) {
+    return <OfflineModePanel role="student" variant="fallback" />;
+  }
+
   if (unauthenticated) {
     return (
       <div className="mx-auto max-w-lg px-4 py-12 pb-24 sm:px-6 lg:pb-12">
@@ -320,6 +346,18 @@ export default function StudentClassesPage() {
           </Link>
         </div>
       </ScrollReveal>
+
+      {/* Offline Mode (WebRTC Hotspot + QR pairing guide & quick launcher) */}
+      <OfflineModePanel
+        role="student"
+        classes={classes.map((c) => ({
+          id: c.classId,
+          name: c.className,
+          classCode: c.classCode,
+          language: c.language,
+          activeSessionId: c.activeSessionId,
+        }))}
+      />
 
       {/* Quick Join Another Class */}
       <ScrollReveal delay={40}>
