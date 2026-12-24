@@ -2,6 +2,8 @@
 
 **NoLa** (*kNOwledge LAnguage*) adalah aplikasi web **papan tulis digital kolaboratif berbasis AI** yang dirancang khusus untuk pembelajaran bahasa (**Bahasa Indonesia**, **Bahasa Inggris**, dan **Bahasa Jerman**).
 
+> **Live Demo Production:** **https://nola-study.vercel.app** (hosted di Vercel + Firebase Realtime Database).
+
 ### Apa Masalah yang Diselesaikan NoLa?
 - Di kelas bahasa tradisional, guru sering harus bolak-balik antara papan tulis fisik, kamus, slide presentasi, kuis, dan catatan presensi.
 - Siswa kesulitan mengikuti penjelasan cepat lintas bahasa (misalnya struktur **SPOK** Indonesia, **SVO** Inggris, **V2** Jerman, artikel **`der/die/das`**, serta pelafalan umlaut **`ä, ö, ü, ß`**) dan tidak memiliki arsip interaktif setelah jam pelajaran selesai.
@@ -29,7 +31,20 @@
 - **10 tipe elemen papan tulis:** `text`, `concept_map` (kurva bezier), `list`, `table`, `translation`, `groups`, `vocab_card`, `sentence_analysis`, `language_compare`, dan **`sketch`** (coretan pena, bentuk vektor, & ilustrasi SVG dari AI ADK).
 - **Mode `Auto` vs `Izin`:** Guru dapat memilih agar agen langsung menggambar secara bertahap dengan **kursor Computer-Use** (`Auto`) atau menampilkan pratinjau untuk disetujui dulu (`Izin`).
 - **Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`)** menjadi model default terpadu (`NOLA_BOARD_MODEL` / `NOLA_AI_MODEL`), dengan fallback parser lokal deterministik apabila `GEMINI_API_KEY` belum diisi atau jaringan terganggu.
-- **Standar Keamanan & UX:** Auth tunggal HS256 JWT (`nola_auth_token`), proteksi ambil-alih akun siswa di `/api/auth/student/join`, disambiguasi nickname otomatis untuk akun bernama sama, reset password **OTP 6 digit via email HTML** (masa berlaku 10 menit, countdown kirim ulang 60s), dan rate limit pada endpoint AI serta PIN.
+- **Standar Keamanan & UX:** Auth tunggal HS256 JWT (`nola_auth_token`), **sliding 7-day offline session + device binding** untuk Guru & Siswa (`POST /api/auth/offline-session`, Admin/Superadmin tetap wajib online), proteksi ambil-alih akun siswa di `/api/auth/student/join`, disambiguasi nickname otomatis untuk akun bernama sama, reset password **OTP 6 digit via email HTML** (masa berlaku 10 menit, countdown kirim ulang 60s), dan rate limit pada endpoint AI serta PIN.
+
+### Mode Offline Penuh (PWA + WebRTC QR Hotspot + Suara + AI On-Device Opsional)
+
+- **Login permanen sliding 7 hari (Guru & Siswa):** Setelah login sekali saat online, sesi offline (nama, NISN/email, kelas, `deviceName`, `fpHash` stabil) disimpan di **IndexedDB** (`nola_offline_db`) dan otomatis diperpanjang **`+7 hari`** setiap membuka NoLa saat online. Jika tidak aktif > 7 hari, wajib login ulang online. **Admin/Superadmin tetap wajib online (`403 ADMIN_ONLINE_ONLY`).**
+- **PWA Full-Cache (`nola-offline-v17`):** [public/manifest.json](public/manifest.json) kini memakai icon PNG asli (`192×192`, `512×512`). Service Worker [public/sw.js](public/sw.js) otomatis mem-cache 8 halaman utama (`/`, `/app`, `/app/teacher`, `/app/offline/board`, `/app/dictionary`, `/app/speaking`, `/app/login`, `/app/student/classes`) **beserta seluruh chunk `/_next/static/*` JS, CSS, dan font woff2** (cache-first) sehingga tetap terbuka normal meski di-refresh tanpa internet.
+- **Papan Tulis Offline (`/app/offline/board`) + WebRTC Star Topology:**
+  - Guru menyalakan hotspot HP (boleh tanpa kuota/internet), siswa konek ke Wi-Fi, lalu **saling memindai QR animasi multi-frame** (`CompressionStream('deflate-raw')` + base64url + CRC16, `3/5/7 FPS`, scanner kamera `jsqr`).
+  - Mendukung papan tulis penuh (pena transparan tanpa frame kartu, bentuk, kartu, undo/redo), **izin edit 1 siswa**, **presensi otomatis**, **spin wheel**, dan **kuis live offline** lewat WebRTC DataChannel.
+  - **Fitur Suara (Minta Mic / Tunjuk Bicara):** Transceiver audio di-preallocate sejak handshake awal (tanpa scan QR ulang). Default **2 arah Guru ↔ 1 Siswa**, dilengkapi toggle **"Siarkan suara ke semua siswa"** untuk broadcast relay.
+  - **Antrean Sinkronisasi Otomatis (`sync_queue`):** Perubahan papan, presensi, dan kuis offline disimpan sementara di IndexedDB lalu **otomatis dikirim ke server & dihapus dari IndexedDB** begitu internet kembali.
+- **AI On-Device Opsional (Hugging Face → OPFS, nol beban Vercel):**
+  - Guru dapat memilih mengunduh model langsung dari Hugging Face ke browser (**FunctionGemma 270M ONNX q4f16 ~406 MB** via `@huggingface/transformers`, atau **Gemma 4 E2B Web ~1.9 GB** via `@litert-lm/core` WebGPU). Jika perangkat terbatas, tidak wajib diunduh — parser perintah lokal instan tetap berjalan.
+- **Panduan & Akses Cepat:** Kartu **`Mode Offline · Tanpa Internet`** (4 langkah hotspot + status masa berlaku offline + tombol langsung `Papan Offline · <Nama Kelas>`) tersedia langsung di `/app/teacher` dan `/app/student/classes`.
 
 Dokumentasi teknis request/response agen ada di [docs/board-agent.md](docs/board-agent.md).
 
@@ -87,11 +102,12 @@ Cek urutan berikut jika temanmu mendapat error `401`:
 ## Tech Stack
 
 - **Framework:** Next.js 15 (App Router, React 19, TypeScript) + Tailwind CSS v4
-- **Real-Time Sync:** Firebase Realtime Database SSE Proxy (`/api/sessions/[id]/stream`, kompatibel Vercel) dengan fallback otomatis ke Socket.IO (`server.ts`)
-- **Database:** Firebase RTDB (`NOLA_DATA_STORE=firebase`, `/nola_private_data/v1`, **default**) + SQLite lokal opsional (`better-sqlite3`, `NOLA_DATA_STORE=sqlite`)
+- **Real-Time Sync:** Firebase Realtime Database SSE Proxy (`/api/sessions/[id]/stream`, kompatibel Vercel), Socket.IO fallback (`server.ts`), dan **WebRTC Star Hub + QR Animasi (`jsqr`)** untuk mode offline hotspot tanpa internet
+- **Database & Offline Storage:** Firebase RTDB (`NOLA_DATA_STORE=firebase`, `/nola_private_data/v1`, **default**), SQLite lokal opsional (`better-sqlite3`), plus **IndexedDB (`nola_offline_db`) + OPFS** untuk sesi offline, sync queue otomatis, dan bobot AI on-device
 - **Suara & Privasi:** Browser W3C Web Speech API (`SpeechRecognition` & `SpeechSynthesis`) — 100% di perangkat, **tidak pernah menyimpan atau mengunggah rekaman suara**
-- **AI Engine:** Google ADK (`@google/adk` + `@google/genai`, default `gemini-3.5-flash-lite`) + jalur cepat deterministik lokal (`< 50 ms`) dengan rate limit & fallback aman
-- **Auth & Email OTP:** Single-account HS256 JWT `HttpOnly` cookie (`nola_auth_token`), `scrypt` password hashing, reset password OTP 6 digit via SMTP (`nodemailer`)
+- **AI Engine:** Google ADK (`@google/adk` + `@google/genai`, default `gemini-3.5-flash-lite`), **AI On-Device opsional** (`@litert-lm/core` Gemma 4 E2B WebGPU & `@huggingface/transformers` FunctionGemma 270M ONNX dari Hugging Face), + jalur cepat deterministik lokal (`< 50 ms`)
+- **UI & Markdown:** Renderer **Pure JSX Markdown (`RichMarkdownText.tsx`)** untuk `**bold**`, `### judul`, `*italic*`, `` `code` ``, dan bullet tanpa `dangerouslySetInnerHTML`; coretan pena transparan langsung di kanvas dengan tombol `Selesai / Batal` & `Escape`; **single floating pill bottom navbar** pada tampilan mobile (`< 768px`) dengan tombol `≡ Menu`
+- **Auth & Email OTP:** Single-account HS256 JWT `HttpOnly` cookie (`nola_auth_token`, **7 hari sliding** untuk Guru/Siswa dengan soft device binding stabil, **24 jam online-only** untuk Admin/Superadmin), `scrypt` password hashing, reset password OTP 6 digit via SMTP (`nodemailer`)
 - **Testing:** Vitest & Bun Test (unit & integration test)
 
 ---
@@ -181,7 +197,8 @@ Alur uji cepat (mengikuti PRD Bagian 9 — dibuka dengan elemen bahasa 5.1a):
 
 ## Batasan yang Diketahui & Klaim Offline Jujur
 
-- **Cakupan Offline (PWA):** Hanya mencakup papan guru satu perangkat (snapshot lokal), latihan membaca & koreksi kata lokal, kuis lokal, dan kamus offline terbundel. **Papan live real-time, mading digital, penyimpanan challenge, dan poin membutuhkan koneksi jaringan.**
+- **Cakupan Offline (PWA `nola-offline-v17`):** Mendukung penuh **Papan Tulis Offline Mode (`/app/offline/board`)** kolaboratif lewat **WebRTC hotspot Wi-Fi lokal tanpa internet** (QR animasi, izin edit 1 siswa, presensi lokal, spin wheel, kuis live offline, voice 2 arah/broadcast), kamus offline, latihan bicara lokal, dan **AI on-device opsional** (Gemma 4 E2B / FunctionGemma 270M dari Hugging Face). Perubahan offline disimpan sementara di IndexedDB lalu **otomatis disinkronkan & dibersihkan** saat internet kembali. *Catatan: pairing WebRTC memerlukan kedua perangkat di Wi-Fi hotspot yang sama tanpa AP Isolation, dan Gemma 4 E2B memerlukan WebGPU.*
+- **Mading digital, penyimpanan permanen cloud, challenge server, dan portal Admin/Superadmin** tetap membutuhkan koneksi internet aktif.
 - **Web Speech API:** Ketersediaan pengenalan suara bergantung pada dukungan browser (Chrome/Edge/Android WebView sangat baik; Firefox/Safari tertentu terbatas). Selalu tersedia jalur input teks cadangan di papan suara dan latihan berbicara.
 - **Database Lokal:** SQLite lokal cocok untuk demo lomba, server tunggal, dan uji lapangan cepat; untuk skala multi-server produksi diperlukan migrasi ke database terkelola.
 - **Tidak Dibangun (Non-Goal / Roadmap):** Video call/chat suara, katalog kursus berlangganan, halaman translate mandiri, e-book terjemahan, peringkat publik global, percakapan bebas AI, dan paket bahasa Jepang (struktur `src/lib/i18n` sudah siap penambahan bahasa baru tanpa ubah logika inti).

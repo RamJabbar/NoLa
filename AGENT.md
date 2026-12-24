@@ -2,7 +2,7 @@
 
 > **NoLa** (*kNOwledge LAnguage* — *Papan Tulis Pintar untuk Pembelajaran Bahasa*) is a privacy-first interactive language classroom web application for **Indonesian (`id`)**, **English (`en`)**, and **German (`de`)**.
 
-Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `3b9fb17`+) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **Firebase RTDB default persistence + SQLite fallback**, **role-based navigation & multi-class students**, **full-screen whiteboard studio**, **ADK board agent + Computer-Use cursor**, **security invariants**, and **pre-commit verification**.
+Read this handbook first before planning, designing, refactoring, or extending NoLa. It reflects the current codebase (`HEAD` at `4c5b3af`, live on **https://nola-study.vercel.app**) and serves as the authoritative reference for **product scope**, **Graphify codebase navigation**, **NoLa v2 design & typography**, **Firebase RTDB default persistence + SQLite fallback**, **Full Offline PWA (7-day sliding auth, IndexedDB sync queue, WebRTC QR hub & voice relay, optional LiteRT/FunctionGemma on-device AI)**, **role-based navigation & multi-class students**, **full-screen whiteboard studio**, **ADK board agent + Computer-Use cursor**, **security invariants**, and **pre-commit verification**.
 
 ---
 
@@ -366,14 +366,32 @@ Always run before committing or pushing:
 2. **Integration Tests:**
    - `NOLA_DATA_STORE=sqlite bun test tests/p1-p2-integration.test.ts`
    - `SMTP_HOST="" SMTP_USER="" SMTP_PASSWORD="" bun test tests/firebase-store-integration.test.ts`
-3. **Production Build:** `bun run build` (`0` errors, `53/53` static pages)
+3. **Production Build:** `bun run build` (`0` errors, `55/55` static pages)
 4. **Live Smoke Check:** Start with `NODE_ENV=production ./node_modules/.bin/tsx server.ts` and verify desktop (`1024px`–`1400px`, `A` 100% & `A++` 125%), mobile (`390×844`), full-screen studio + left dock tooltips (`.nola-tip-right`), collapsible `✨ AI Asisten` pill + Computer-Use cursor, guest access boundary (`/app/speaking` blocked for guests), and multi-class student switching (`/app/student/classes`).
 
 ---
 
 ## 16. Recent Changelog Summary (For Peer Agents / GPT Sol)
 
-- **Latest (Join Glitch, AI Diagram Accuracy, Whiteboard Overlaps, OTP UX & Docs):**
+- **`4c5b3af` — `/app` Auth Race Guard & Single Mobile Bottom Navbar:**
+  - Added monotonic `reqIdRef`/`authReqIdRef` guards and strict `data.role` switching in `src/app/app/page.tsx` and `src/components/Navbar.tsx` (plus loading skeleton during `nola-auth-changed`) so stale `/api/auth/me` responses never flash teacher cards (`Ibu Sari Wulandari`) for logged-in students.
+  - Mobile (`< 768px`) now displays **ONE** navbar: hid top `<header>` (`hidden md:block`, kept for admin since admin has no bottom dock) and added a `≡ Menu` button inside the floating bottom pill dock that opens the existing slide-up bottom sheet (account/logout, `ID/EN/DE`, font scale, login).
+- **`7143f15` & `467760f` — Stable Device Binding, Full-Screen Offline Board, QR Codec Deadlock Fix & Hub Panels:**
+  - Fixed `CompressionStream`/`DecompressionStream` deadlock in `src/lib/offline/qr-codec.ts` by reading `cs.readable` concurrently (`Promise.all`) so animated QR Offer renders in `~1s` (added loading state on `Tambah Siswa (QR)`).
+  - Stabilized `src/lib/offline/fingerprint.ts` (uses only `installId`, browser/OS family, and `hardwareConcurrency` — excludes screen rotation, zoom, UA version) and changed `POST /api/auth/offline-session` mismatch from cookie-clearing `401` to non-destructive `409` so users are never randomly logged out online.
+  - Added `src/lib/offline/session-sync.ts` and `src/components/offline/OfflineModePanel.tsx` (4-step QR Hotspot instructions + expiry badge + per-class launcher + offline fallback view) wired into `/app/teacher` and `/app/student/classes`.
+  - Hid `<Navbar />` on `/app/offline/board`, changed wrapper to `fixed inset-0 h-dvh w-screen overflow-hidden overscroll-none`, and bumped `public/sw.js` to **`nola-offline-v17`** (includes `/app/teacher`).
+- **`624211b` — Offline Crash Fix & Full Next.js Chunk Precaching (`nola-offline-v16`):**
+  - Fixed `TypeError: can't access property "nickname" of undefined` on `/app/offline/board` when `session` was `null` before IndexedDB resolved (`OfflineBoardWorkspace.tsx`).
+  - Upgraded `public/sw.js` to extract & precache **all `/_next/static/*` JS, CSS, and font chunks** from precached HTML pages during `install`, switch static assets to **cache-first**, and match navigations with `ignoreSearch: true`.
+- **`8967eec` — Full Offline PWA, 7-Day Sliding Auth, WebRTC QR Hub & Voice Relay, Optional On-Device AI, Pen/Markdown/Quiz Fixes:**
+  - **7-day sliding auth (`src/lib/auth.ts`, `src/app/api/auth/offline-session/route.ts`):** `OFFLINE_ROLE_TTL_SECONDS = 7d` for `teacher`/`student` only; `admin`/`superadmin` remain strictly `24h` online-only (`403 ADMIN_ONLINE_ONLY`). Logout clears IndexedDB via `clearOfflineSession()` in `Navbar.tsx`.
+  - **IndexedDB & Auto-Sync Queue (`src/lib/offline/db.ts`, `sync-queue.ts`, `OfflineAuthSync.tsx`):** Queues offline board saves, attendance, and quizzes; auto-flushes to server APIs on reconnect and **immediately deletes synced rows from IndexedDB** upon `2xx`.
+  - **WebRTC Star Hub + Animated QR + Voice Relay (`src/lib/offline/webrtc-hub.ts`, `qr-codec.ts`, `AnimatedQrPanel.tsx`, `QrVideoScanner.tsx`, `jsqr`):** `iceServers: []`, pre-allocated `sendrecv` audio transceiver (zero renegotiation), 2-way Teacher↔Student default + **"Siarkan suara ke semua siswa"** broadcast toggle, 1-student edit lock, offline attendance, spin wheel, and offline live quiz over DataChannel.
+  - **Optional On-Device AI (`src/lib/offline/on-device-ai.ts`, `OnDeviceAiModal.tsx`):** Dynamically loads runtimes from CDN & weights directly from Hugging Face to OPFS (**FunctionGemma 270M ONNX q4f16 ~406 MB** via `@huggingface/transformers`, **Gemma 4 E2B Web ~1.9 GB** via `@litert-lm/core` WebGPU) — zero Vercel bundle weight, optional fallback to instant local parser.
+  - **PWA Assets:** Real `192×192` & `512×512` PNG icons (`public/icons/`) wired into `public/manifest.json`; dedicated `/app/offline/board` route + `OfflineBoardWorkspace.tsx` + Online/Offline toggles on teacher & student boards.
+  - **3 Board Bug Fixes:** Transparent borderless freehand pen/shape strokes with `Escape` & floating **`Mode Pena aktif · Selesai / Batal`** pill (`WhiteboardCanvas.tsx`); pure JSX **`RichMarkdownText.tsx`** (`**bold**`, `### headings`, `*italic*`, `` `code` ``, lists, no raw asterisks); upgraded `LiveQuizPanel.tsx` (`A/B/C/D` option badges, highlighted correct answer, missing-key hint, markdown stripping).
+- **`d5fc681` — Join Glitch, AI Diagram Accuracy, Whiteboard Overlaps, OTP UX & Docs:**
   - Fixed `/app/join` flashing guest nickname/PIN fields before `/api/auth/me` finishes (`authChecking` loading card).
   - Fixed **4 `extractTopicPhrase` regexes** in `src/lib/ai/voice-parser.ts` missing word boundaries (previously stripped every `'a'`, `'an'`, `'on'`, `'of'`, `'the'` inside words, e.g. `"Jaringan Saraf Tiruan"` → `"J ring n S r f Tiru n"`).
   - Strengthened `src/lib/ai/board/skill.ts` (explicitly emit ONLY `svg` for drawing/diagram prompts, separate `label` items) and added `rect`/`circle` `label` auto-render fallback in BOTH `src/lib/ai/board/svg.ts` and `src/components/whiteboard/WhiteboardCanvas.tsx`.
