@@ -8,9 +8,14 @@
  * (`stt_baseline_fallback`) so we never misrepresent STT matching as phoneme assessment.
  */
 
-import { analyzeAcousticFrame, initWasmDsp } from './dsp/dsp-engine';
+import { analyzeAcousticFrame, initWasmDsp, isWasmDspLoaded } from './dsp/dsp-engine';
 import { alignTargetToObserved, type CtcTokenSpan } from './ctc-alignment';
 import { normalizeIpaToken, sentenceToPhonemes } from './g2p';
+import {
+  assessViaPranaE2ee,
+  fetchPranaPublicKey,
+  getCachedPranaKeyInfo,
+} from './prana-e2ee-client';
 import { analyzeAudioQuality } from './vad';
 import type {
   AudioQualityReport,
@@ -18,11 +23,14 @@ import type {
   LivePronunciationResult,
 } from './types';
 
+export type InferenceMode = 'lightweight' | 'prana_e2ee' | 'local_worker';
+
 export interface ModelLoadProgress {
   phase: 'idle' | 'loading_runtime' | 'loading_model' | 'fallback_wasm' | 'ready' | 'error';
   progress: number;
-  backend?: 'webgpu' | 'wasm';
+  backend?: 'webgpu' | 'wasm' | 'prana_e2ee_cpu_int8';
   modelId?: string;
+  fingerprint?: string;
   message: string;
 }
 
@@ -49,7 +57,8 @@ type ProgressListener = (state: ModelLoadProgress) => void;
 class AcousticEngineManager {
   private worker: Worker | null = null;
   private ready = false;
-  private backend: 'webgpu' | 'wasm' | null = null;
+  private backend: 'webgpu' | 'wasm' | 'prana_e2ee_cpu_int8' | null = null;
+  private mode: InferenceMode = 'lightweight';
   private modelId = 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX';
   private reqSeq = 1;
   private pending = new Map<
@@ -81,7 +90,56 @@ class AcousticEngineManager {
   }
 
   isModelReady(): boolean {
-    return this.ready;
+    return this.ready || this.mode === 'prana_e2ee';
+  }
+
+  getInferenceMode(): InferenceMode {
+    return this.mode;
+  }
+
+  setInferenceMode(next: InferenceMode): void {
+    this.mode = next;
+    if (next === 'lightweight') {
+      this.emitStatus({
+        phase: 'idle',
+        progress: 0,
+        message: 'Mode ringan aktif (Rust/WASM DSP + VAD lokal).',
+      });
+    } else if (next === 'prana_e2ee') {
+      const cached = getCachedPranaKeyInfo();
+      this.emitStatus({
+        phase: cached ? 'ready' : 'loading_runtime',
+        progress: cached ? 100 : 30,
+        backend: 'prana_e2ee_cpu_int8',
+        modelId: this.modelId,
+        fingerprint: cached?.fingerprint,
+        message: cached
+          ? 'Prana E2EE siap (ECDH P-256 + AES-256-GCM).'
+          : 'Menghubungi kunci E2EE Prana...',
+      });
+      void fetchPranaPublicKey()
+        .then((info) => {
+          if (this.mode !== 'prana_e2ee') return;
+          this.emitStatus({
+            phase: 'ready',
+            progress: 100,
+            backend: 'prana_e2ee_cpu_int8',
+            modelId: info.modelId,
+            fingerprint: info.fingerprint,
+            message: info.modelReady
+              ? 'Prana E2EE siap (ECDH P-256 + AES-256-GCM).'
+              : 'Kunci E2EE terverifikasi · model Prana sedang pemanasan...',
+          });
+        })
+        .catch((err) => {
+          if (this.mode !== 'prana_e2ee') return;
+          this.emitStatus({
+            phase: 'error',
+            progress: 0,
+            message: err instanceof Error ? err.message : 'Gagal menghubungi server Prana.',
+          });
+        });
+    }
   }
 
   private ensureWorker(): Worker {
@@ -167,6 +225,7 @@ class AcousticEngineManager {
 
   /** Starts lazy loading the local phoneme model + Rust/WASM DSP module. */
   async loadModel(preferWebGpu = true): Promise<boolean> {
+    this.mode = 'local_worker';
     void initWasmDsp();
     if (this.ready) return true;
     try {
@@ -300,14 +359,39 @@ class AcousticEngineManager {
         vowelSample,
         inferenceMs: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart),
         modelId: this.ready ? this.modelId : undefined,
-        backend: this.ready ? (this.backend ?? 'wasm') : 'js_fallback',
+        backend: this.ready ? (this.backend ?? 'wasm') : isWasmDspLoaded() ? 'wasm' : 'js_fallback',
         createdAt: new Date().toISOString(),
         summaryKey,
       };
     }
 
-    // If local CTC phoneme model is NOT ready yet, return honest DSP-only uncertain result
-    if (!this.ready || !this.worker) {
+    // Dispatch to E2EE Prana HF Space OR dedicated local Web Worker.
+    const uniqueTargetTokens = Array.from(
+      new Set(targetWords.flatMap((w) => w.phonemes.map(normalizeIpaToken)))
+    );
+
+    let spansRaw: WorkerSpan[];
+    let frameDurationSec: number;
+    let inferenceMs: number;
+    let actualModelId: string;
+    let actualBackend: 'webgpu' | 'wasm' | 'prana_e2ee_cpu_int8';
+    let method: LivePronunciationResult['method'];
+
+    if (this.mode === 'prana_e2ee') {
+      const pranaRes = await assessViaPranaE2ee({
+        samples,
+        sampleRate,
+        language,
+        targetTokens: uniqueTargetTokens,
+        timeoutMs: Math.max(timeoutMs, 25000),
+      });
+      spansRaw = pranaRes.spans;
+      frameDurationSec = pranaRes.frameDurationSec;
+      inferenceMs = pranaRes.inferenceMs;
+      actualModelId = pranaRes.modelId;
+      actualBackend = pranaRes.backend;
+      method = 'ctc_phoneme_prana_e2ee';
+    } else if (!this.ready || !this.worker) {
       return {
         id: baseId,
         exerciseId,
@@ -340,49 +424,50 @@ class AcousticEngineManager {
         },
         vowelSample,
         inferenceMs: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart),
-        backend: 'js_fallback',
+        backend: isWasmDspLoaded() ? 'wasm' : 'js_fallback',
         createdAt: new Date().toISOString(),
-        summaryKey: 'uncertain_low_conf',
+        summaryKey: 'model_not_loaded',
       };
+    } else {
+      const pcmCopy = samples.slice();
+      const requestId = this.reqSeq++;
+      const workerRes = await new Promise<WorkerResultPayload>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.pending.delete(requestId);
+          reject(new Error('Inferensi fonem melebihi batas waktu.'));
+        }, timeoutMs);
+
+        this.pending.set(requestId, {
+          resolve: (val) => {
+            clearTimeout(timer);
+            resolve(val);
+          },
+          reject: (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        });
+
+        this.worker!.postMessage(
+          {
+            type: 'infer',
+            requestId,
+            pcmBuffer: pcmCopy.buffer,
+            sampleRate,
+            targetTokens: uniqueTargetTokens,
+          },
+          [pcmCopy.buffer]
+        );
+      });
+      spansRaw = workerRes.spans;
+      frameDurationSec = workerRes.frameDurationSec;
+      inferenceMs = workerRes.inferenceMs;
+      actualModelId = workerRes.modelId;
+      actualBackend = workerRes.backend;
+      method = 'ctc_phoneme_local';
     }
 
-    // Dispatch to dedicated Web Worker with transferable PCM buffer
-    const uniqueTargetTokens = Array.from(
-      new Set(targetWords.flatMap((w) => w.phonemes.map(normalizeIpaToken)))
-    );
-    const pcmCopy = samples.slice();
-    const requestId = this.reqSeq++;
-
-    const workerRes = await new Promise<WorkerResultPayload>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(requestId);
-        reject(new Error('Inferensi fonem melebihi batas waktu.'));
-      }, timeoutMs);
-
-      this.pending.set(requestId, {
-        resolve: (val) => {
-          clearTimeout(timer);
-          resolve(val);
-        },
-        reject: (err) => {
-          clearTimeout(timer);
-          reject(err);
-        },
-      });
-
-      this.worker!.postMessage(
-        {
-          type: 'infer',
-          requestId,
-          pcmBuffer: pcmCopy.buffer,
-          sampleRate,
-          targetTokens: uniqueTargetTokens,
-        },
-        [pcmCopy.buffer]
-      );
-    });
-
-    const spans: CtcTokenSpan[] = workerRes.spans.map((s) => ({
+    const spans: CtcTokenSpan[] = spansRaw.map((s) => ({
       token: normalizeIpaToken(s.token),
       startFrame: s.startFrame,
       endFrame: s.endFrame,
@@ -393,25 +478,16 @@ class AcousticEngineManager {
       targetWords,
       spans,
       language,
-      workerRes.frameDurationSec,
+      frameDurationSec,
       quality
     );
 
-    // Enrich GOP scores using exact per-target log-prob margins emitted by the worker
+    // Enrich GOP scores using exact per-target log-prob margins emitted by the worker or Prana
     if (aligned.status === 'scored') {
-      const gopLookup = new Map<string, number>();
-      for (const s of workerRes.spans) {
-        if (s.avgTargetGopDiff) {
-          for (const [tok, diff] of Object.entries(s.avgTargetGopDiff)) {
-            const key = `${tok}:${s.startFrame}`;
-            gopLookup.set(key, Math.max(0, Math.min(1, Math.exp(diff * 0.55))));
-          }
-        }
-      }
       for (const p of aligned.phonemes) {
         if (p.status === 'correct' || p.status === 'substitution') {
-          const matchingSpan = workerRes.spans.find(
-            (s) => Math.abs(s.startFrame * workerRes.frameDurationSec - p.startSec) < 0.05
+          const matchingSpan = spansRaw.find(
+            (s) => Math.abs(s.startFrame * frameDurationSec - p.startSec) < 0.05
           );
           const diff = matchingSpan?.avgTargetGopDiff?.[p.target];
           if (diff !== undefined) {
@@ -435,7 +511,7 @@ class AcousticEngineManager {
       exerciseId,
       language,
       targetText,
-      method: 'ctc_phoneme_local',
+      method,
       isPhonemeLevel: true,
       sentenceScore: aligned.sentenceScore,
       confidence: aligned.confidence,
@@ -448,9 +524,9 @@ class AcousticEngineManager {
       omissions: aligned.omissions,
       fluency: aligned.fluency,
       vowelSample,
-      inferenceMs: workerRes.inferenceMs,
-      modelId: workerRes.modelId,
-      backend: workerRes.backend,
+      inferenceMs,
+      modelId: actualModelId,
+      backend: actualBackend,
       createdAt: new Date().toISOString(),
       summaryKey,
     };

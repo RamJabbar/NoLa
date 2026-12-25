@@ -9,6 +9,7 @@ export type { Difficulty, LanguageCode };
 
 export type AssessmentMethod =
   | 'ctc_phoneme_local'
+  | 'ctc_phoneme_prana_e2ee'
   | 'dsp_vowel_local'
   | 'stt_baseline_fallback';
 
@@ -100,7 +101,7 @@ export interface LivePronunciationResult {
   inferenceMs: number;
   /** Optional model identifier actually executed. */
   modelId?: string;
-  backend?: 'webgpu' | 'wasm' | 'js_fallback';
+  backend?: 'webgpu' | 'wasm' | 'js_fallback' | 'prana_e2ee_cpu_int8';
   createdAt: string;
   /** Optional plain-language explanation shown to student. */
   summaryKey:
@@ -109,6 +110,7 @@ export interface LivePronunciationResult {
     | 'needs_practice'
     | 'uncertain_noise'
     | 'uncertain_low_conf'
+    | 'model_not_loaded'
     | 'retry_quiet'
     | 'retry_clipped'
     | 'retry_short'

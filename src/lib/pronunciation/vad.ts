@@ -24,8 +24,8 @@ export const DEFAULT_VAD_CONFIG: VadConfig = {
   silenceHangoverMs: 850,
   minUtteranceMs: 320,
   maxUtteranceMs: 12000,
-  snrMarginDb: 10,
-  absMinRmsDb: -48,
+  snrMarginDb: 7.5,
+  absMinRmsDb: -54,
 };
 
 export function computeRms(frame: Float32Array): number {
@@ -239,7 +239,7 @@ export function analyzeAudioQuality(
   const snrDb = p85Db - noiseFloorDb;
   const clippingRatio = computeClippingRatio(samples);
 
-  const activeThreshold = Math.max(-48, noiseFloorDb + 8);
+  const activeThreshold = Math.max(-52, noiseFloorDb + 7.5);
   const activeFrames = frameDbs.filter((d) => d >= activeThreshold).length;
   const speechRatio = frameDbs.length > 0 ? activeFrames / frameDbs.length : 0;
 
@@ -248,7 +248,7 @@ export function analyzeAudioQuality(
     flag = 'clipped';
   } else if (durationSec < 0.3) {
     flag = 'too_short';
-  } else if (p85Db < -44 || speechRatio < 0.08) {
+  } else if (p85Db < -48 || speechRatio < 0.08) {
     flag = 'too_quiet';
   } else if (snrDb < 7.5 && noiseFloorDb > -38) {
     flag = 'noisy';

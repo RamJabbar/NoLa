@@ -290,7 +290,7 @@ function TeacherDashboardContent() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 border-b border-[#E7DFD3] pb-5 md:flex-row md:items-center">
-        <div>
+        <div className="min-w-0">
           <Link
             href="/app/teacher"
             className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
@@ -309,12 +309,12 @@ function TeacherDashboardContent() {
         </div>
 
         {classes.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:w-auto">
             <select
               aria-label={messages.classes.className}
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="min-h-11 rounded-full border-2 border-[#E7DFD3] bg-[var(--nola-surface)] px-4 py-2 text-sm font-bold text-[var(--nola-ink)] focus:border-[#165DFC] focus:outline-none"
+              className="min-h-11 w-full min-w-0 max-w-full rounded-full border-2 border-[#E7DFD3] bg-[var(--nola-surface)] px-4 py-2 text-sm font-bold text-[var(--nola-ink)] focus:border-[#165DFC] focus:outline-none sm:w-auto sm:max-w-[320px]"
             >
               {classes.map((cls) => (
                 <option key={cls.id} value={cls.id}>

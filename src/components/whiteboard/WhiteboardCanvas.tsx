@@ -1829,10 +1829,11 @@ export function WhiteboardCanvas({
                     width: `${el.width}px`,
                     height: `${el.height}px`,
                   }}
-                  className={`absolute select-none ${
+                  className={`absolute select-none touch-none ${
                     editable && activeTool === 'select'
                       ? 'cursor-grab active:cursor-grabbing'
-                      : activeTool === 'pen' ||
+                      : !editable ||
+                          activeTool === 'pen' ||
                           activeTool === 'rect' ||
                           activeTool === 'circle' ||
                           activeTool === 'line' ||

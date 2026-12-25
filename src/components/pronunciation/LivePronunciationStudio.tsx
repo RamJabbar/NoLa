@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   acousticEngine,
+  type InferenceMode,
   type ModelLoadProgress,
 } from '@/lib/pronunciation/acoustic-engine';
 import {
@@ -90,6 +91,7 @@ const SUMMARY_COPY: Record<LivePronunciationResult['summaryKey'], { text: string
   needs_practice: { text: 'Yuk ulangi lagi — fokus ke bunyi berwarna oranye di bawah.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   uncertain_noise: { text: 'Suara sekitar agak ramai — coba ulangi di tempat lebih tenang.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
   uncertain_low_conf: { text: 'Belum terdengar cukup jelas — coba ucapkan perlahan ya.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
+  model_not_loaded: { text: 'Suaramu terdengar jelas! Mode ringan aktif — unduh Model Fonem untuk skor per bunyi otomatis.', tone: 'bg-blue-50 text-blue-900 border-blue-200' },
   retry_quiet: { text: 'Suaramu terlalu pelan. Dekatkan sedikit ke mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   retry_clipped: { text: 'Suaramu terlalu keras. Jauhkan sedikit dari mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   retry_short: { text: 'Ucapan terlalu singkat. Bacakan seluruh kalimat dengan tenang.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
@@ -106,6 +108,9 @@ export function LivePronunciationStudio({
   const vadRef = useRef<ContinuousVad>(new ContinuousVad());
   const audioCtxRef = useRef<AudioContext | null>(null);
   const workletNodeRef = useRef<AudioWorkletNode | null>(null);
+  const scriptNodeRef = useRef<ScriptProcessorNode | null>(null);
+  const zeroGainRef = useRef<GainNode | null>(null);
+  const micStartIdRef = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const autoNextTimerRef = useRef<number | null>(null);
@@ -124,6 +129,9 @@ export function LivePronunciationStudio({
   });
   const [lastResult, setLastResult] = useState<LivePronunciationResult | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelLoadProgress>(() => acousticEngine.getStatus());
+  const [inferenceMode, setInferenceMode] = useState<InferenceMode>(() =>
+    acousticEngine.getInferenceMode()
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [micLevelDb, setMicLevelDb] = useState(-60);
   const [dspKind, setDspKind] = useState<'rust_wasm' | 'ts_fallback'>('ts_fallback');
@@ -153,6 +161,7 @@ export function LivePronunciationStudio({
   }, []);
 
   const stopSessionResources = useCallback(() => {
+    micStartIdRef.current += 1;
     if (autoNextTimerRef.current) {
       window.clearTimeout(autoNextTimerRef.current);
       autoNextTimerRef.current = null;
@@ -166,6 +175,23 @@ export function LivePronunciationStudio({
         // ignore
       }
       workletNodeRef.current = null;
+    }
+    if (scriptNodeRef.current) {
+      try {
+        scriptNodeRef.current.onaudioprocess = null;
+        scriptNodeRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      scriptNodeRef.current = null;
+    }
+    if (zeroGainRef.current) {
+      try {
+        zeroGainRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      zeroGainRef.current = null;
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
@@ -364,50 +390,66 @@ export function LivePronunciationStudio({
   const startLiveSession = async () => {
     setErrorMsg(null);
     setStateSafe('INITIALIZING', 'user_start');
+    const startId = ++micStartIdRef.current;
 
     try {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         throw new Error('Browser ini belum mendukung mikrofon lokal.');
       }
 
+      // Create & unlock AudioContext synchronously inside the user gesture for iOS Safari / Android Chrome.
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtxCtor) {
+        throw new Error('Browser ini belum mendukung Web Audio API.');
+      }
+      const ctx = new AudioCtxCtor();
+      audioCtxRef.current = ctx;
+      void ctx.resume().catch(() => {});
+
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: false,
+          autoGainControl: true,
           channelCount: 1,
         },
         video: false,
       });
+
+      if (startId !== micStartIdRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        void ctx.close().catch(() => {});
+        return;
+      }
       streamRef.current = stream;
 
-      const ctx = new AudioContext();
-      audioCtxRef.current = ctx;
-      await ctx.audioWorklet.addModule('/worklets/pcm-capture-processor.js');
+      if (ctx.state !== 'running') {
+        await ctx.resume().catch(() => {});
+      }
 
       const source = ctx.createMediaStreamSource(stream);
-      const worklet = new AudioWorkletNode(ctx, 'nola-pcm-capture', {
-        processorOptions: { targetSampleRate: 16000, frameSize: 512 },
-      });
-      workletNodeRef.current = worklet;
+      // Zero-gain sink keeps AudioWorklet / ScriptProcessor active on mobile WebKit/Chromium with zero echo.
+      const zeroGain = ctx.createGain();
+      zeroGain.gain.value = 0;
+      zeroGain.connect(ctx.destination);
+      zeroGainRef.current = zeroGain;
+
       calibFramesRef.current = [];
       frameCounterRef.current = 0;
 
-      // Lightweight mobile-first default: do NOT auto-download the 188-303 MB phoneme model!
-      // Users on capable laptops/devices can opt in explicitly inside "Detail Teknis & Privasi".
-      setStateSafe('CALIBRATING', 'mic_ready');
-
-      worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+      const handlePcmFrame = (frame: Float32Array) => {
+        if (startId !== micStartIdRef.current) return;
         const state = fsmRef.current.getState();
         if (state === 'PAUSED' || state === 'STOPPED' || state === 'IDLE') return;
 
-        const frame = new Float32Array(event.data);
         frameCounterRef.current += 1;
 
-        if (frameCounterRef.current % 4 === 0) {
+        if (frameCounterRef.current % 3 === 0) {
           const dsp = analyzeAcousticFrame(frame, 16000);
           setMicLevelDb(dsp.rmsDb);
-          if (dsp.f1Hz && dsp.f2Hz && dsp.formantConfidence >= 0.5 && dsp.rmsDb > -40) {
+          if (dsp.f1Hz && dsp.f2Hz && dsp.formantConfidence >= 0.45 && dsp.rmsDb > -48) {
             const pt: LiveVowelPoint = {
               f1Hz: dsp.f1Hz,
               f2Hz: dsp.f2Hz,
@@ -422,14 +464,16 @@ export function LivePronunciationStudio({
 
         if (state === 'CALIBRATING') {
           calibFramesRef.current.push(frame);
-          if (calibFramesRef.current.length >= 18) {
+          if (calibFramesRef.current.length >= 16) {
             const rmsArr: number[] = calibFramesRef.current.map((f) => {
               let sq = 0;
               for (let k = 0; k < f.length; k++) sq += f[k] * f[k];
               return 20 * Math.log10(Math.max(Math.sqrt(sq / f.length), 1e-6));
             });
             rmsArr.sort((a, b) => a - b);
-            vadRef.current.setNoiseFloorDb(rmsArr[Math.floor(rmsArr.length * 0.35)] ?? -52);
+            const rawFloor = rmsArr[Math.floor(rmsArr.length * 0.3)] ?? -54;
+            // Clamp so speaking/tapping during the first 0.5s never locks out VAD onset.
+            vadRef.current.setNoiseFloorDb(Math.min(-34, rawFloor));
             vadRef.current.reset();
             setStateSafe('PREPARING', 'calibration_complete');
             setStateSafe('LISTENING', 'ready_to_listen');
@@ -442,14 +486,76 @@ export function LivePronunciationStudio({
           if (tick.state === 'utterance_complete' && tick.utteranceSamples) {
             void handleUtteranceComplete(tick.utteranceSamples);
           } else if (tick.state === 'timeout_no_speech') {
-            setErrorMsg('Belum terdengar suara — bacakan kalimat di atas ya.');
+            setErrorMsg('Belum terdengar suara — bacakan kalimat di atas atau naikkan volume mikrofon.');
             vadRef.current.reset();
           }
         }
       };
 
-      source.connect(worklet);
+      let attachedWorklet = false;
+      if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+        try {
+          await ctx.audioWorklet.addModule('/worklets/pcm-capture-processor.js');
+          if (startId !== micStartIdRef.current) {
+            return;
+          }
+          const worklet = new AudioWorkletNode(ctx, 'nola-pcm-capture', {
+            processorOptions: { targetSampleRate: 16000, frameSize: 512 },
+          });
+          worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+            handlePcmFrame(new Float32Array(event.data));
+          };
+          source.connect(worklet);
+          worklet.connect(zeroGain);
+          workletNodeRef.current = worklet;
+          attachedWorklet = true;
+        } catch {
+          attachedWorklet = false;
+        }
+      }
+
+      if (!attachedWorklet) {
+        // Fallback for older mobile WebViews / restricted contexts lacking AudioWorklet.
+        const scriptNode = ctx.createScriptProcessor(4096, 1, 1);
+        const ratio = Math.max(1, ctx.sampleRate / 16000);
+        const accum = new Float32Array(512);
+        let accumIndex = 0;
+        let phase = 0;
+
+        scriptNode.onaudioprocess = (ev) => {
+          const ch = ev.inputBuffer.getChannelData(0);
+          while (phase < ch.length) {
+            const idx = Math.floor(phase);
+            const frac = phase - idx;
+            const r0 = ch[idx];
+            const r1 = ch[Math.min(idx + 1, ch.length - 1)];
+            const s0 = Number.isFinite(r0) ? r0 : 0;
+            const s1 = Number.isFinite(r1) ? r1 : s0;
+            accum[accumIndex++] = s0 + (s1 - s0) * frac;
+            if (accumIndex >= 512) {
+              handlePcmFrame(accum.slice());
+              accumIndex = 0;
+            }
+            phase += ratio;
+          }
+          phase -= ch.length;
+        };
+        source.connect(scriptNode);
+        scriptNode.connect(zeroGain);
+        scriptNodeRef.current = scriptNode;
+      }
+
+      if (ctx.state !== 'running') {
+        setErrorMsg(
+          'Audio perangkat masih tertahan. Ketuk Mulai Bicara sekali lagi atau cek mode silent/hemat daya.'
+        );
+      }
+
+      // Lightweight mobile-first default: do NOT auto-download the 188-303 MB phoneme model!
+      // Users can opt in explicitly to encrypted Prana Cloud or local offline model download.
+      setStateSafe('CALIBRATING', 'mic_ready');
     } catch (err) {
+      if (startId !== micStartIdRef.current) return;
       stopSessionResources();
       setErrorMsg(
         err instanceof Error
@@ -523,7 +629,9 @@ export function LivePronunciationStudio({
 
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B]">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            Privat · tidak direkam
+            {inferenceMode === 'prana_e2ee'
+              ? 'Terenkripsi E2EE · tidak disimpan'
+              : 'Privat · tidak direkam'}
           </span>
         </div>
 
@@ -556,6 +664,9 @@ export function LivePronunciationStudio({
                 style={{ width: `${micMeterPct}%` }}
               />
             </div>
+            <span className="w-14 shrink-0 text-right font-mono text-[10px] font-bold tabular-nums text-[#64748B]">
+              {Math.round(micLevelDb)} dB
+            </span>
           </div>
         )}
 
@@ -709,6 +820,37 @@ export function LivePronunciationStudio({
                 </span>
               )}
             </div>
+
+            {lastResult.summaryKey === 'model_not_loaded' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs text-[#334155]">
+                <span>
+                  Terukur: <strong>{lastResult.fluency.wordsPerMinute} kata/mnt</strong> · SNR{' '}
+                  <strong>{lastResult.audioQuality.snrDb} dB</strong> (kualitas bagus)
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInferenceMode('prana_e2ee');
+                      acousticEngine.setInferenceMode('prana_e2ee');
+                    }}
+                    className="rounded-full bg-[#165DFC] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1249CA]"
+                  >
+                    Aktifkan Prana E2EE (Ringan)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInferenceMode('local_worker');
+                      void acousticEngine.loadModel(true);
+                    }}
+                    className="rounded-full bg-[#0B1A33] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1E293B]"
+                  >
+                    Unduh Model Lokal (~188 MB)
+                  </button>
+                </div>
+              </div>
+            )}
 
             {autoNextNotice && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#334155]">
@@ -873,29 +1015,74 @@ export function LivePronunciationStudio({
           <p>
             <strong>Mesin DSP:</strong> {dspKind === 'rust_wasm' ? 'Rust/WebAssembly (lokal)' : 'TypeScript fallback'}
           </p>
-          <p className="flex flex-wrap items-center gap-2">
+          <p className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <span>
-              <strong>Model Fonem Akurat:</strong>{' '}
-              {modelStatus.phase === 'ready'
-                ? `Siap (${modelStatus.backend?.toUpperCase()} · wav2vec2-espeak)`
-                : modelStatus.phase === 'loading_model' || modelStatus.phase === 'loading_runtime'
-                  ? `Memuat ${modelStatus.progress}%...`
-                  : 'Mode ringan aktif (opsional ~188–303 MB)'}
+              <strong>Mode Analisis Fonem:</strong>{' '}
+              {inferenceMode === 'prana_e2ee'
+                ? modelStatus.phase === 'ready'
+                  ? 'Prana Cloud E2EE aktif (ECDH P-256 + HKDF-SHA256 + AES-256-GCM)'
+                  : modelStatus.message
+                : modelStatus.phase === 'ready'
+                  ? `Model Lokal siap (${modelStatus.backend?.toUpperCase()} · wav2vec2-espeak)`
+                  : modelStatus.phase === 'loading_model' || modelStatus.phase === 'loading_runtime'
+                    ? `Memuat ${modelStatus.progress}%...`
+                    : 'Mode Ringan aktif (tanpa unduh 188 MB)'}
             </span>
-            {modelStatus.phase !== 'ready' &&
-              modelStatus.phase !== 'loading_model' &&
-              modelStatus.phase !== 'loading_runtime' && (
-                <button
-                  type="button"
-                  onClick={() => void acousticEngine.loadModel(true)}
-                  className="rounded-full border border-[#0B1A33] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0B1A33] hover:bg-[#0B1A33] hover:text-white"
-                >
-                  Unduh Model Lengkap
-                </button>
-              )}
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setInferenceMode('lightweight');
+                  acousticEngine.setInferenceMode('lightweight');
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  inferenceMode === 'lightweight'
+                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
+                    : 'border-[#CBD5E1] bg-white text-[#0B1A33]'
+                }`}
+              >
+                Mode Ringan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInferenceMode('prana_e2ee');
+                  acousticEngine.setInferenceMode('prana_e2ee');
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  inferenceMode === 'prana_e2ee'
+                    ? 'border-[#165DFC] bg-[#165DFC] text-white'
+                    : 'border-[#165DFC] bg-white text-[#165DFC]'
+                }`}
+              >
+                Prana E2EE (HF Space)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInferenceMode('local_worker');
+                  void acousticEngine.loadModel(true);
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  inferenceMode === 'local_worker'
+                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
+                    : 'border-[#CBD5E1] bg-white text-[#0B1A33]'
+                }`}
+              >
+                Unduh Lokal (~188 MB)
+              </button>
+            </span>
           </p>
+          {inferenceMode === 'prana_e2ee' && modelStatus.fingerprint && (
+            <p className="sm:col-span-2 break-all font-mono text-[10px] text-emerald-800">
+              Key Fingerprint (SHA-256): {modelStatus.fingerprint}
+            </p>
+          )}
           <p>
-            <strong>Privasi Audio/Video:</strong> Seluruh pemrosesan berjalan 100% di browser. Tidak ada audio atau video yang diunggah ke server.
+            <strong>Privasi Audio/Video:</strong>{' '}
+            {inferenceMode === 'prana_e2ee'
+              ? 'Audio dienkripsi end-to-end (ECDH P-256 + AES-256-GCM + padding 16 KB) tanpa identitas siswa, lalu didekripsi sementara hanya di RAM Space Prana (tanpa penyimpanan disk/log). Kamera tetap 100% lokal.'
+              : 'Seluruh pemrosesan berjalan 100% di browser. Tidak ada audio atau video yang diunggah ke server.'}
           </p>
           <p>
             <strong>Sinkronisasi Kelas:</strong>{' '}
