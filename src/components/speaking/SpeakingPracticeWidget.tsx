@@ -12,29 +12,30 @@ import {
   CheckCircle2,
   HelpCircle,
   Keyboard,
+  Loader2,
   Mic,
   MicOff,
+  Play,
   RotateCcw,
   ShieldCheck,
   Square,
   Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { getSpeechLocale } from '@/lib/i18n';
 import { compareSpokenSentence } from '@/lib/logic/speaking';
 import { useI18n } from '@/components/I18nProvider';
 import type { LanguageCode, SpeakingEvaluation } from '@/types';
 
+type VoiceGender = 'female' | 'male';
+
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
 }
-
 interface SpeechRecognitionResultLike {
   isFinal: boolean;
   length: number;
   [index: number]: SpeechRecognitionAlternativeLike;
 }
-
 interface SpeechRecognitionEventLike {
   resultIndex: number;
   results: {
@@ -42,11 +43,9 @@ interface SpeechRecognitionEventLike {
     [index: number]: SpeechRecognitionResultLike;
   };
 }
-
 interface SpeechRecognitionErrorEventLike {
   error: string;
 }
-
 interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
@@ -60,10 +59,11 @@ interface SpeechRecognitionLike {
   stop: () => void;
   abort: () => void;
 }
-
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 export interface SpeakingPracticeWidgetProps {
+  /** Optional ID of a built-in sentence (e.g. `spk-id-01`) to lazy-load Supertonic 3 INT8 MP3 audio. */
+  sentenceId?: string;
   sentence: string;
   language: LanguageCode;
   translationHint?: string;
@@ -73,16 +73,16 @@ export interface SpeakingPracticeWidgetProps {
   onEvaluated?: (evaluation: SpeakingEvaluation) => void;
 }
 
-const LANG_BADGE_STYLES: Record<LanguageCode, string> = {
-  id: 'bg-blue-100 text-blue-900 border-blue-300',
-  en: 'bg-sky-100 text-sky-900 border-sky-300',
-  de: 'bg-orange-100 text-orange-900 border-orange-300',
+const LANG_LABEL: Record<LanguageCode, string> = {
+  id: 'Indonesia',
+  en: 'English',
+  de: 'Deutsch',
 };
 
-const LANG_LABEL: Record<LanguageCode, string> = {
-  id: 'ID · Indonesia',
-  en: 'EN · English',
-  de: 'DE · Deutsch',
+const LANG_BADGE_STYLE: Record<LanguageCode, string> = {
+  id: 'bg-blue-50 text-blue-800 border-blue-200',
+  en: 'bg-sky-50 text-sky-800 border-sky-200',
+  de: 'bg-orange-50 text-orange-800 border-orange-200',
 };
 
 function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
@@ -94,7 +94,12 @@ function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
+function hasPreGeneratedAudio(sentenceId?: string): boolean {
+  return Boolean(sentenceId && /^spk-(id|en|de)-\d{2}$/.test(sentenceId));
+}
+
 export function SpeakingPracticeWidget({
+  sentenceId,
   sentence,
   language,
   translationHint,
@@ -105,73 +110,96 @@ export function SpeakingPracticeWidget({
 }: SpeakingPracticeWidgetProps) {
   const { lang: uiLang, t, isOnline } = useI18n();
   const fallbackInputId = useId();
-  const mobileListenLabel =
-    uiLang === 'de' ? 'Anhören' : uiLang === 'en' ? 'Listen' : 'Dengarkan';
-  const mobileTypeLabel =
-    uiLang === 'de' ? 'Tippen' : uiLang === 'en' ? 'Type Text' : 'Ketik Teks';
 
-  const [speechSupported, setSpeechSupported] = useState<boolean>(true);
-  const [ttsSupported, setTtsSupported] = useState<boolean>(false);
-  const [isRecording, setIsRecording] = useState<boolean>(false);
-  const [isListeningTts, setIsListeningTts] = useState<boolean>(false);
-  const [interimTranscript, setInterimTranscript] = useState<string>('');
+  const [speechSupported, setSpeechSupported] = useState(true);
+  const [ttsSupported, setTtsSupported] = useState(false);
+
+  // Audio playback state (Supertonic 3 INT8 lazy MP3 OR browser SpeechSynthesis fallback)
+  const [voiceGender, setVoiceGender] = useState<VoiceGender>('female');
+  const [playbackRate, setPlaybackRate] = useState<0.75 | 1>(1);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [usingBrowserFallback, setUsingBrowserFallback] = useState(false);
+
+  // Recording & evaluation state
+  const [isRecording, setIsRecording] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
-  const [showTextFallback, setShowTextFallback] = useState<boolean>(false);
-  const [manualText, setManualText] = useState<string>('');
+  const [showTextFallback, setShowTextFallback] = useState(false);
+  const [manualText, setManualText] = useState('');
   const [evaluation, setEvaluation] = useState<SpeakingEvaluation | null>(null);
   const [saveNotice, setSaveNotice] = useState<'idle' | 'saved' | 'offline'>('idle');
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const finalTranscriptRef = useRef<string>('');
-  const hadRecognitionResultRef = useRef<boolean>(false);
+  const finalTranscriptRef = useRef('');
+  const hadRecognitionResultRef = useRef(false);
 
-  // Detect browser Speech APIs on mount
+  const canUseSupertonic = hasPreGeneratedAudio(sentenceId);
+
   useEffect(() => {
     const supported = Boolean(getSpeechRecognitionCtor());
     setSpeechSupported(supported);
-    if (!supported) {
-      setShowTextFallback(true);
-    }
-    setTtsSupported(
-      typeof window !== 'undefined' && 'speechSynthesis' in window
-    );
+    if (!supported) setShowTextFallback(true);
+    setTtsSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
   }, []);
 
-  // Cleanup recognition & TTS on unmount
+  const stopAllAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    setAudioLoading(false);
+    setIsPlaying(false);
+    setAudioProgress(0);
+  }, []);
+
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       try {
         recognitionRef.current?.abort();
       } catch {
-        // Ignore cleanup error
+        // ignore
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // Ignore cleanup error
-        }
-      }
+      stopAllAudio();
     };
-  }, []);
+  }, [stopAllAudio]);
 
-  // Reset state whenever the target sentence or language changes
+  // Reset state cleanly when target sentence, language, or voice changes
   useEffect(() => {
     try {
       recognitionRef.current?.abort();
     } catch {
-      // Ignore abort error
+      // ignore
     }
     recognitionRef.current = null;
     finalTranscriptRef.current = '';
     hadRecognitionResultRef.current = false;
+    stopAllAudio();
+    setUsingBrowserFallback(false);
     setIsRecording(false);
     setInterimTranscript('');
     setMicError(null);
     setManualText('');
     setEvaluation(null);
     setSaveNotice('idle');
-  }, [sentence, language]);
+  }, [sentenceId, sentence, language, stopAllAudio]);
+
+  // Keep live audio speed synchronized when user toggles 0.75x / 1x
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
 
   const evaluateTranscript = useCallback(
     (spokenText: string) => {
@@ -196,51 +224,122 @@ export function SpeakingPracticeWidget({
           }),
         })
           .then((res) => {
-            if (res.ok) {
-              setSaveNotice('saved');
-            }
+            if (res.ok) setSaveNotice('saved');
           })
-          .catch(() => {
-            // Best-effort offline/unauthenticated graceful ignore
-          });
+          .catch(() => {});
       }
     },
     [sentence, language, onEvaluated, autoSaveAttempt, isOnline, classId]
   );
 
-  const handleListenExample = useCallback(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const synth = window.speechSynthesis;
-
-    if (isListeningTts) {
-      synth.cancel();
-      setIsListeningTts(false);
+  const playBrowserSpeech = useCallback(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setAudioLoading(false);
+      setIsPlaying(false);
       return;
     }
-
+    const synth = window.speechSynthesis;
     synth.cancel();
     const locale = getSpeechLocale(language);
     const utterance = new SpeechSynthesisUtterance(sentence);
     utterance.lang = locale;
-    utterance.rate = 0.92;
+    utterance.rate = playbackRate === 0.75 ? 0.78 : 0.96;
 
     const voices = synth.getVoices();
-    const matchingVoice =
+    const matched =
       voices.find((v) => v.lang.toLowerCase() === locale.toLowerCase()) ??
-      voices.find((v) =>
-        v.lang.toLowerCase().startsWith(language.toLowerCase())
-      );
-    if (matchingVoice) {
-      utterance.voice = matchingVoice;
+      voices.find((v) => v.lang.toLowerCase().startsWith(language.toLowerCase()));
+    if (matched) utterance.voice = matched;
+
+    utterance.onstart = () => {
+      setAudioLoading(false);
+      setIsPlaying(true);
+      setAudioProgress(35);
+    };
+    utterance.onend = () => {
+      setIsPlaying(false);
+      setAudioProgress(0);
+    };
+    utterance.onerror = () => {
+      setAudioLoading(false);
+      setIsPlaying(false);
+      setAudioProgress(0);
+    };
+    setUsingBrowserFallback(true);
+    synth.speak(utterance);
+  }, [language, playbackRate, sentence]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (isPlaying || audioLoading) {
+      stopAllAudio();
+      return;
     }
 
-    utterance.onstart = () => setIsListeningTts(true);
-    utterance.onend = () => setIsListeningTts(false);
-    utterance.onerror = () => setIsListeningTts(false);
+    // Lazy-load ONLY the selected sentence + voice MP3 from Supertonic 3 INT8
+    if (canUseSupertonic && sentenceId) {
+      const src = `/audio/speaking/${voiceGender}/${encodeURIComponent(sentenceId)}.mp3`;
+      setAudioLoading(true);
+      setUsingBrowserFallback(false);
+      setAudioProgress(0);
 
-    setIsListeningTts(true);
-    synth.speak(utterance);
-  }, [isListeningTts, language, sentence]);
+      let audio = audioRef.current;
+      if (!audio) {
+        audio = new Audio();
+        audio.preload = 'none';
+        audioRef.current = audio;
+      }
+
+      audio.oncanplay = () => {
+        setAudioLoading(false);
+      };
+      audio.onplay = () => {
+        setAudioLoading(false);
+        setIsPlaying(true);
+      };
+      audio.ontimeupdate = () => {
+        if (audio && audio.duration > 0) {
+          setAudioProgress(Math.min(100, (audio.currentTime / audio.duration) * 100));
+        }
+      };
+      audio.onended = () => {
+        setIsPlaying(false);
+        setAudioProgress(0);
+      };
+      audio.onerror = () => {
+        // Graceful fallback to browser TTS if static MP3 is unreachable
+        setAudioLoading(false);
+        playBrowserSpeech();
+      };
+
+      audio.src = src;
+      audio.playbackRate = playbackRate;
+      void audio.play().catch(() => {
+        setAudioLoading(false);
+        playBrowserSpeech();
+      });
+      return;
+    }
+
+    playBrowserSpeech();
+  }, [
+    isPlaying,
+    audioLoading,
+    stopAllAudio,
+    canUseSupertonic,
+    sentenceId,
+    voiceGender,
+    playbackRate,
+    playBrowserSpeech,
+  ]);
+
+  const handleSwitchVoice = useCallback(
+    (nextVoice: VoiceGender) => {
+      if (nextVoice === voiceGender) return;
+      stopAllAudio();
+      setVoiceGender(nextVoice);
+    },
+    [voiceGender, stopAllAudio]
+  );
 
   const handleStopRecording = useCallback(() => {
     try {
@@ -259,20 +358,13 @@ export function SpeakingPracticeWidget({
       return;
     }
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        setIsListeningTts(false);
-      } catch {
-        // Ignore TTS cancel error
-      }
-    }
+    stopAllAudio();
 
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
       } catch {
-        // Ignore abort errors
+        // ignore
       }
       recognitionRef.current = null;
     }
@@ -290,23 +382,16 @@ export function SpeakingPracticeWidget({
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
-    recognition.onstart = () => {
-      setIsRecording(true);
-    };
-
+    recognition.onstart = () => setIsRecording(true);
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let finalChunk = '';
       let interimChunk = '';
-      for (let i = 0; i < event.results.length; i++) {
+      for (let i = 0; i < event.results.length; i += 1) {
         const res = event.results[i];
         const transcript = res[0]?.transcript ?? '';
-        if (res.isFinal) {
-          finalChunk += `${transcript} `;
-        } else {
-          interimChunk += `${transcript} `;
-        }
+        if (res.isFinal) finalChunk += `${transcript} `;
+        else interimChunk += `${transcript} `;
       }
-
       const combinedFinal = finalChunk.trim();
       const combinedInterim = `${combinedFinal} ${interimChunk}`.trim();
       if (combinedFinal) {
@@ -318,27 +403,19 @@ export function SpeakingPracticeWidget({
       }
       setInterimTranscript(combinedInterim);
     };
-
     recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
       setIsRecording(false);
-      if (
-        event.error === 'not-allowed' ||
-        event.error === 'service-not-allowed'
-      ) {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setMicError(t('speaking.micPermissionDenied'));
         setShowTextFallback(true);
       } else if (event.error === 'no-speech') {
         setMicError(t('speaking.feedbackNoSpeech'));
         evaluateTranscript('');
-      } else if (event.error === 'audio-capture') {
-        setMicError(t('speaking.micUnavailable'));
-        setShowTextFallback(true);
       } else if (event.error !== 'aborted') {
         setMicError(t('speaking.micUnavailable'));
         setShowTextFallback(true);
       }
     };
-
     recognition.onend = () => {
       setIsRecording(false);
       recognitionRef.current = null;
@@ -356,9 +433,10 @@ export function SpeakingPracticeWidget({
       setMicError(t('speaking.micUnavailable'));
       setShowTextFallback(true);
     }
-  }, [evaluateTranscript, language, t]);
+  }, [evaluateTranscript, language, stopAllAudio, t]);
 
   const handleManualSubmit = () => {
+    if (!manualText.trim()) return;
     setMicError(null);
     evaluateTranscript(manualText);
   };
@@ -371,11 +449,9 @@ export function SpeakingPracticeWidget({
     setSaveNotice('idle');
   };
 
-  const accuracyPercent = evaluation
-    ? Math.round(evaluation.accuracy * 100)
-    : null;
+  const accuracyPercent = evaluation ? Math.round(evaluation.accuracy * 100) : null;
 
-  const feedbackBannerText = evaluation
+  const feedbackText = evaluation
     ? evaluation.feedbackKey === 'perfect'
       ? t('speaking.feedbackPerfect')
       : evaluation.feedbackKey === 'almost'
@@ -385,66 +461,193 @@ export function SpeakingPracticeWidget({
           : t('speaking.feedbackNeedsPractice')
     : null;
 
-  const feedbackBannerClass = evaluation
+  const feedbackTone = evaluation
     ? evaluation.feedbackKey === 'perfect'
-      ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
       : evaluation.feedbackKey === 'almost'
-        ? 'bg-blue-50 border-blue-300 text-blue-950'
-        : 'bg-orange-50 border-orange-300 text-orange-950'
+        ? 'border-blue-200 bg-blue-50 text-blue-950'
+        : 'border-amber-200 bg-amber-50 text-amber-950'
     : '';
+
+  const showAudioBar = canUseSupertonic || ttsSupported;
 
   return (
     <div
-      className={`nola-card ${
-        compact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-6'
+      className={`rounded-3xl border border-[#E7DFD3] bg-white shadow-[0_10px_30px_rgba(11,26,51,0.06)] ${
+        compact ? 'p-4' : 'p-5 sm:p-7'
       }`}
     >
-      {/* Header strip: target language badge + zero-audio privacy reminder (compact on mobile) */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${LANG_BADGE_STYLES[language]}`}
-          >
-            {LANG_LABEL[language]}
+      {/* Top Meta Strip */}
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${LANG_BADGE_STYLE[language]}`}
+        >
+          <span className="uppercase">{language}</span>
+          <span>·</span>
+          <span>{LANG_LABEL[language]}</span>
+        </span>
+
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+          <span className="hidden sm:inline">
+            {uiLang === 'en'
+              ? 'Audio never stored'
+              : uiLang === 'de'
+                ? 'Kein Audio gespeichert'
+                : 'Audio tidak disimpan'}
           </span>
-          <span className="text-xs font-medium text-[var(--nola-ink-muted)]">
-            {t('speaking.targetSentenceLabel')}
-          </span>
-        </div>
-        <span className="hidden items-center gap-1.5 rounded-full bg-[var(--nola-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--nola-ink-secondary)] sm:inline-flex">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)]" aria-hidden="true" />
-          <span>{t('speaking.privacyReminder')}</span>
         </span>
       </div>
 
-      {/* Target Sentence Card */}
-      <div
-        className={`rounded-2xl border border-[var(--nola-border)] bg-[var(--nola-bg)] sm:rounded-xl ${
-          compact ? 'p-3.5' : 'p-4 sm:p-5'
-        }`}
-      >
+      {/* Target Sentence Stage */}
+      <div className="rounded-2xl bg-[#FBF6EE] px-4 py-5 sm:px-6 sm:py-7">
         <p
           lang={language}
-          className={`font-bold leading-snug text-[var(--nola-ink)] sm:font-semibold sm:leading-relaxed ${
-            compact ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'
+          className={`font-extrabold leading-snug tracking-tight text-[#0B1A33] ${
+            compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-[1.7rem]'
           }`}
         >
           {sentence}
         </p>
         {translationHint && (
-          <p className="mt-2 text-sm text-[var(--nola-ink-muted)]">
+          <p className="mt-2.5 text-sm leading-relaxed text-[#64748B]">
             {translationHint}
           </p>
         )}
       </div>
 
-      {/* Primary Action Controls (Mobile: prominent thumb-zone primary CTA + 2-col secondary; Desktop: inline row) */}
-      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+      {/* Clean Lazy Audio Studio Bar (Supertonic 3 INT8 for built-in sentences) */}
+      {showAudioBar && (
+        <div className="mt-4 overflow-hidden rounded-2xl border border-[#EBE3D9] bg-[#FFFCF7]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleTogglePlay}
+                className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-extrabold transition active:scale-[0.97] ${
+                  isPlaying
+                    ? 'bg-[#FF6B1A] text-white shadow-sm'
+                    : 'bg-[#0B1A33] text-white hover:bg-[#162D54]'
+                }`}
+              >
+                {audioLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : isPlaying ? (
+                  <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                )}
+                <span>
+                  {audioLoading
+                    ? uiLang === 'en'
+                      ? 'Loading...'
+                      : 'Memuat...'
+                    : isPlaying
+                      ? uiLang === 'en'
+                        ? 'Stop'
+                        : 'Berhenti'
+                      : uiLang === 'en'
+                        ? 'Listen'
+                        : uiLang === 'de'
+                          ? 'Anhören'
+                          : 'Dengarkan'}
+                </span>
+              </button>
+
+              {canUseSupertonic && !usingBrowserFallback ? (
+                <span className="hidden items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 sm:inline-flex">
+                  <Volume2 className="h-3 w-3" aria-hidden="true" />
+                  Supertonic 3
+                </span>
+              ) : (
+                <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 sm:inline-flex">
+                  {uiLang === 'en' ? 'Browser Voice' : 'Suara Browser'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {/* Cewek / Cowok Voice Selector (Supertonic 3 INT8) */}
+              {canUseSupertonic && (
+                <div
+                  role="group"
+                  aria-label="Pilih suara"
+                  className="inline-flex rounded-full border border-[#E7DFD3] bg-white p-0.5 text-[11px] font-bold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchVoice('female')}
+                    className={`rounded-full px-2.5 py-1 transition ${
+                      voiceGender === 'female'
+                        ? 'bg-[#165DFC] text-white shadow-2xs'
+                        : 'text-[#64748B] hover:text-[#0B1A33]'
+                    }`}
+                  >
+                    {uiLang === 'en' ? 'Female' : uiLang === 'de' ? 'Frau' : 'Cewek'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchVoice('male')}
+                    className={`rounded-full px-2.5 py-1 transition ${
+                      voiceGender === 'male'
+                        ? 'bg-[#165DFC] text-white shadow-2xs'
+                        : 'text-[#64748B] hover:text-[#0B1A33]'
+                    }`}
+                  >
+                    {uiLang === 'en' ? 'Male' : uiLang === 'de' ? 'Mann' : 'Cowok'}
+                  </button>
+                </div>
+              )}
+
+              {/* Playback Speed Toggle */}
+              <div
+                role="group"
+                aria-label="Kecepatan suara"
+                className="inline-flex rounded-full border border-[#E7DFD3] bg-white p-0.5 text-[11px] font-bold"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPlaybackRate(0.75)}
+                  className={`rounded-full px-2 py-1 tabular-nums transition ${
+                    playbackRate === 0.75
+                      ? 'bg-[#0B1A33] text-white'
+                      : 'text-[#64748B] hover:text-[#0B1A33]'
+                  }`}
+                >
+                  0.75×
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlaybackRate(1)}
+                  className={`rounded-full px-2 py-1 tabular-nums transition ${
+                    playbackRate === 1
+                      ? 'bg-[#0B1A33] text-white'
+                      : 'text-[#64748B] hover:text-[#0B1A33]'
+                  }`}
+                >
+                  1×
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Slim Playback Progress Line */}
+          <div className="h-1 w-full bg-[#EFE7DA]">
+            <div
+              className="h-full bg-[#FF6B1A] transition-[width] duration-150"
+              style={{ width: `${audioProgress}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Primary Practice Controls */}
+      <div className="mt-4 flex flex-wrap items-center gap-2.5">
         {isRecording ? (
           <button
             type="button"
             onClick={handleStopRecording}
-            className="order-first inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#0B1A33] bg-red-600 px-5 py-2.5 text-base font-extrabold text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_4px_0_#0B1A33] hover:bg-red-700 active:scale-[0.98] sm:order-2 sm:min-h-[2.75rem] sm:w-auto sm:text-sm"
+            className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#0B1A33] bg-red-600 px-5 text-sm font-extrabold text-white shadow-[0_4px_0_#0B1A33] transition active:translate-y-0.5 sm:flex-none"
           >
             <Square className="h-4 w-4 fill-current" aria-hidden="true" />
             <span>{t('speaking.recordStop')}</span>
@@ -454,7 +657,7 @@ export function SpeakingPracticeWidget({
             type="button"
             onClick={handleStartRecording}
             disabled={!speechSupported}
-            className="nola-btn-primary order-first !min-h-[52px] w-full !text-base sm:order-2 sm:!min-h-[2.75rem] sm:w-auto sm:!text-[0.9375rem]"
+            className="nola-btn-primary !min-h-[48px] flex-1 sm:flex-none"
           >
             {speechSupported ? (
               <Mic className="h-4 w-4" aria-hidden="true" />
@@ -462,95 +665,53 @@ export function SpeakingPracticeWidget({
               <MicOff className="h-4 w-4" aria-hidden="true" />
             )}
             <span>
-              {evaluation
-                ? t('speaking.reRecord')
-                : t('speaking.recordStart')}
+              {evaluation ? t('speaking.reRecord') : t('speaking.recordStart')}
             </span>
           </button>
         )}
 
-        <div className={`grid w-full gap-2 sm:contents ${ttsSupported ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {ttsSupported && (
-            <button
-              type="button"
-              onClick={handleListenExample}
-              className={`${isListeningTts ? 'nola-btn-accent' : 'nola-btn-secondary'} w-full !px-3 !text-xs sm:order-1 sm:w-auto sm:!px-[1.45rem] sm:!text-[0.9375rem]`}
-            >
-              {isListeningTts ? (
-                <>
-                  <VolumeX className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
-                  <span className="truncate">{t('speaking.listening')}</span>
-                  <span className="ml-0.5 inline-flex h-3.5 items-end gap-0.5" aria-hidden="true">
-                    {[0, 120, 240].map((d) => (
-                      <span
-                        key={d}
-                        style={{ animationDelay: `${d}ms` }}
-                        className="nola-eq-bar h-3.5 w-0.5 rounded-full bg-[#FF6B1A]"
-                      />
-                    ))}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-4 w-4 shrink-0 text-[#165DFC]" aria-hidden="true" />
-                  <span className="sm:hidden">{mobileListenLabel}</span>
-                  <span className="hidden sm:inline">{t('speaking.listenExample')}</span>
-                </>
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowTextFallback((prev) => !prev)}
-            className={`inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-full border-2 px-3 py-2.5 text-xs font-bold transition sm:order-3 sm:w-auto sm:px-4 sm:text-sm ${
-              showTextFallback
-                ? 'border-[#165DFC] bg-[#EEF4FF] text-[#165DFC] shadow-[0_3px_0_rgba(22,93,252,0.18)]'
-                : 'border-[#E7DFD3] bg-[#F7F1E6] text-[#0B1A33] hover:border-[#165DFC]/50 hover:bg-[#EEF4FF] hover:text-[#165DFC]'
-            }`}
-          >
-            <Keyboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="sm:hidden">{mobileTypeLabel}</span>
-            <span className="hidden sm:inline">{t('speaking.fallbackTextLabel')}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowTextFallback((prev) => !prev)}
+          className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-bold transition ${
+            showTextFallback
+              ? 'border-[#165DFC] bg-[#EEF4FF] text-[#165DFC]'
+              : 'border-[#E7DFD3] bg-[#FBF6EE] text-[#0B1A33] hover:border-[#0B1A33]/30'
+          }`}
+        >
+          <Keyboard className="h-4 w-4" aria-hidden="true" />
+          <span>{uiLang === 'en' ? 'Type' : uiLang === 'de' ? 'Tippen' : 'Ketik'}</span>
+        </button>
 
         {evaluation && (
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#E7DFD3] bg-white px-4 py-2.5 text-sm font-bold text-[#4A5568] hover:border-[#0B1A33] hover:text-[#0B1A33] sm:order-4 sm:w-auto"
+            className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-4 text-xs font-bold text-[#64748B] hover:text-[#0B1A33]"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>{t('speaking.practiceAgain')}</span>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{uiLang === 'en' ? 'Reset' : 'Ulangi'}</span>
           </button>
         )}
       </div>
 
-      {/* Active Recording Live Transcript */}
+      {/* Live Recording Banner */}
       {isRecording && (
         <div
           role="status"
           aria-live="polite"
-          className="nola-dropdown-in mt-3 flex items-center gap-3 rounded-2xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950"
+          className="mt-3 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950"
         >
-          <span className="relative flex h-3 w-3 shrink-0">
+          <span className="relative flex h-2.5 w-2.5 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
           </span>
-          <div className="flex h-5 shrink-0 items-end gap-0.5" aria-hidden="true">
-            {[0, 110, 220, 70, 180].map((d, i) => (
-              <span
-                key={i}
-                style={{ animationDelay: `${d}ms` }}
-                className="nola-eq-bar h-5 w-1 rounded-full bg-red-600/80"
-              />
-            ))}
-          </div>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">{t('speaking.recordingNow')}</p>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-red-700">
+              {t('speaking.recordingNow')}
+            </p>
             {interimTranscript && (
-              <p className="mt-0.5 truncate text-red-900">
+              <p className="mt-0.5 truncate text-sm font-medium text-red-950">
                 &ldquo;{interimTranscript}&rdquo;
               </p>
             )}
@@ -558,95 +719,83 @@ export function SpeakingPracticeWidget({
         </div>
       )}
 
-      {/* Mic Permission / Unsupported / No-Speech Alert */}
+      {/* Mic Error */}
       {micError && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2.5 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-950"
+          className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-950"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
           <p>{micError}</p>
         </div>
       )}
 
-      {/* Text-Input Fallback Form */}
+      {/* Optional Text Input Fallback */}
       {showTextFallback && (
-        <div
-          className="mt-3 rounded-xl border border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] p-3.5"
-        >
-          <label
-            htmlFor={fallbackInputId}
-            className="block text-xs font-semibold text-[var(--nola-ink-secondary)]"
-          >
+        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[#EBE3D9] bg-[#FBF6EE]/70 p-3 sm:flex-row sm:items-center">
+          <label htmlFor={fallbackInputId} className="sr-only">
             {t('speaking.fallbackTextLabel')}
           </label>
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
-            <textarea
-              id={fallbackInputId}
-              rows={2}
-              value={manualText}
-              onChange={(e) => setManualText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleManualSubmit();
-                }
-              }}
-              placeholder={t('speaking.fallbackTextPlaceholder')}
-              lang={language}
-              className="flex-1 resize-none rounded-2xl border-2 border-[var(--nola-border-strong)] bg-[var(--nola-surface)] px-3.5 py-2 text-sm leading-snug text-[var(--nola-ink)] focus:border-[#165DFC] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleManualSubmit}
-              className="nola-btn-primary shrink-0"
-            >
-              {t('speaking.fallbackTextSubmit')}
-            </button>
-          </div>
+          <input
+            id={fallbackInputId}
+            type="text"
+            value={manualText}
+            onChange={(e) => setManualText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleManualSubmit();
+              }
+            }}
+            placeholder={t('speaking.fallbackTextPlaceholder')}
+            lang={language}
+            className="min-h-[42px] flex-1 rounded-xl border border-[#D5CBBF] bg-white px-3.5 text-sm text-[#0B1A33] outline-none focus:border-[#165DFC]"
+          />
+          <button
+            type="button"
+            onClick={handleManualSubmit}
+            disabled={!manualText.trim()}
+            className="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-xl bg-[#0B1A33] px-4 text-xs font-extrabold text-white hover:bg-[#162D54] disabled:opacity-40"
+          >
+            {t('speaking.fallbackTextSubmit')}
+          </button>
         </div>
       )}
 
-      {/* Word-by-Word Honest Evaluation Results (ZERO accent score) */}
+      {/* Word-by-Word Evaluation Result */}
       {evaluation && (
-        <div className="mt-4 space-y-3" aria-live="polite">
-          {/* Overall Feedback Banner */}
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 ${feedbackBannerClass}`}
-          >
-            <div className="flex items-center gap-2">
+        <div className="mt-5 space-y-3 border-t border-[#EFE7DA] pt-4" aria-live="polite">
+          <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 ${feedbackTone}`}>
+            <span className="inline-flex items-center gap-2 text-sm font-bold">
               {evaluation.feedbackKey === 'perfect' ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
               ) : (
-                <AlertCircle className="h-5 w-5 shrink-0 text-orange-700" aria-hidden="true" />
+                <AlertCircle className="h-4 w-4 text-amber-700" aria-hidden="true" />
               )}
-              <span className="text-sm font-semibold">{feedbackBannerText}</span>
-            </div>
-            <span className="rounded-full bg-white/80 px-3 py-0.5 text-sm font-bold text-[var(--nola-ink)]">
-              {t('speaking.accuracyLabel', { percent: accuracyPercent ?? 0 })}
+              {feedbackText}
+            </span>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#0B1A33] shadow-2xs">
+              {accuracyPercent}%
             </span>
           </div>
 
-          {/* Spoken Transcript Echo */}
           {evaluation.spokenText.trim() && (
-            <div className="rounded-lg bg-[var(--nola-surface-subtle)] px-3.5 py-2 text-sm text-[var(--nola-ink-secondary)]">
-              <span className="font-semibold">{t('speaking.spokenResultLabel')}: </span>
+            <p className="text-xs text-[#64748B]">
+              <span className="font-bold text-[#0B1A33]">{t('speaking.spokenResultLabel')}: </span>
               <span lang={language}>&ldquo;{evaluation.spokenText}&rdquo;</span>
-            </div>
+            </p>
           )}
 
-          {/* Word-by-word badges */}
-          <div className="flex flex-wrap gap-2" role="list" aria-label={t('speaking.spokenResultLabel')}>
+          <div className="flex flex-wrap gap-1.5" role="list">
             {evaluation.words.map((word, idx) => {
               if (word.status === 'correct') {
                 return (
                   <span
                     key={`${word.targetWord}-${idx}`}
                     role="listitem"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-950"
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm font-semibold text-emerald-900"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                     <span lang={language}>{word.targetWord}</span>
                   </span>
                 );
@@ -656,17 +805,16 @@ export function SpeakingPracticeWidget({
                   <span
                     key={`${word.targetWord}-${idx}`}
                     role="listitem"
-                    title={t('speaking.feedbackWrongWord')}
-                    className="inline-flex flex-col rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-sm text-red-950"
+                    className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1 text-sm font-semibold text-red-900"
                   >
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <AlertCircle className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
-                      <span lang={language}>{word.targetWord}</span>
+                    <span lang={language} className="line-through decoration-red-400">
+                      {word.targetWord}
                     </span>
-                    <span className="text-xs text-red-800">
-                      {word.spokenWord ? `(${word.spokenWord}) · ` : ''}
-                      {t('speaking.feedbackWrongWord')}
-                    </span>
+                    {word.spokenWord && (
+                      <span className="text-[11px] font-medium text-red-700">
+                        ({word.spokenWord})
+                      </span>
+                    )}
                   </span>
                 );
               }
@@ -674,50 +822,21 @@ export function SpeakingPracticeWidget({
                 <span
                   key={`${word.targetWord}-${idx}`}
                   role="listitem"
-                  title={t('speaking.feedbackMissedWord')}
-                  className="inline-flex flex-col rounded-lg border border-dashed border-orange-400 bg-orange-50 px-3 py-1.5 text-sm text-orange-950"
+                  className="inline-flex items-center gap-1 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-semibold text-amber-900"
                 >
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <HelpCircle className="h-3.5 w-3.5 text-orange-700" aria-hidden="true" />
-                    <span lang={language}>{word.targetWord}</span>
-                  </span>
-                  <span className="text-xs text-orange-900">
-                    {t('speaking.feedbackMissedWord')}
-                  </span>
+                  <HelpCircle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                  <span lang={language}>{word.targetWord}</span>
                 </span>
               );
             })}
           </div>
 
-          {/* Legend & Honest No-Accent-Score Notice */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--nola-border)] pt-2.5 text-xs text-[var(--nola-ink-muted)]">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-                {t('speaking.wordStatusCorrect')}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
-                {t('speaking.wordStatusWrong')}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
-                {t('speaking.wordStatusMissed')}
-              </span>
-            </div>
-            <p className="italic">
-              {t('speaking.noAccentScoreNotice')}
-              {saveNotice === 'offline' ? ` · ${t('common.offline')}` : ''}
-            </p>
-          </div>
+          <p className="text-[11px] text-slate-400">
+            {t('speaking.noAccentScoreNotice')}
+            {saveNotice === 'saved' ? ' · Progres tersimpan' : saveNotice === 'offline' ? ` · ${t('common.offline')}` : ''}
+          </p>
         </div>
       )}
-
-      {/* Compact mobile zero-audio privacy caption at bottom (keeps sentence front-and-center above) */}
-      <p className="mt-3.5 flex items-start gap-1.5 border-t border-[var(--nola-border)]/70 pt-2.5 text-[11px] leading-snug text-[var(--nola-ink-muted)] sm:hidden">
-        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--nola-primary)]" aria-hidden="true" />
-        <span>{t('speaking.privacyReminder')}</span>
-      </p>
     </div>
   );
 }

@@ -11,7 +11,7 @@
  * - Auth, classes, sessions, quizzes, attendance, AI APIs, Socket.IO
  */
 
-const CACHE_NAME = 'nola-offline-v17';
+const CACHE_NAME = 'nola-offline-v18';
 
 const PRECACHE_PAGES = [
   '/',
@@ -178,6 +178,25 @@ self.addEventListener('fetch', (event) => {
               return response;
             })
             .catch(() => caches.match(url.pathname).then((c) => c || Response.error()))
+      )
+    );
+    return;
+  }
+
+  // 1b. Speaking MP3s (Supertonic 3 INT8): strictly LAZY — NEVER precached on install,
+  // cached individually only after the user plays that exact sentence & voice.
+  if (url.pathname.startsWith('/audio/speaking/')) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
       )
     );
     return;
