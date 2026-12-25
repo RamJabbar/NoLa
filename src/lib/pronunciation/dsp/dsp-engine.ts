@@ -170,7 +170,7 @@ export function computeLpcFormantsTs(
   const work = new Float32Array(n);
   const nm1 = n - 1;
   for (let i = 0; i < n; i++) {
-    const pre = i === 0 ? samples[0] : samples[i] - 0.97 * samples[i - 1];
+    const pre = i === 0 ? samples[0] : samples[i] - 0.5 * samples[i - 1];
     const w = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / nm1);
     work[i] = pre * w;
   }
@@ -229,32 +229,66 @@ export function computeLpcFormantsTs(
   }
   if (peakList.length < 2) return { f1Hz: null, f2Hz: null, f3Hz: null, confidence: 0 };
 
-  let f1 = 0;
-  let f1Amp = -1;
+  let maxAmp = 0;
   for (const pk of peakList) {
-    if (pk.freq >= 200 && pk.freq <= 1050 && pk.amp > f1Amp) {
+    if (pk.amp > maxAmp) maxAmp = pk.amp;
+  }
+  const thresh = maxAmp * 0.08;
+  const f3Thresh = maxAmp * 0.06;
+
+  // Select LOWEST prominent peak in each formant band so pre-emphasis doesn't mistake F2 for F1 on /uː/ /o/!
+  let f1 = 0;
+  for (const pk of peakList) {
+    if (pk.freq >= 200 && pk.freq <= 950 && pk.amp >= thresh) {
       f1 = pk.freq;
-      f1Amp = pk.amp;
+      break;
+    }
+  }
+  if (f1 <= 0) {
+    let f1Amp = -1;
+    for (const pk of peakList) {
+      if (pk.freq >= 200 && pk.freq <= 1050 && pk.amp > f1Amp) {
+        f1 = pk.freq;
+        f1Amp = pk.amp;
+      }
     }
   }
   if (f1 <= 0) return { f1Hz: null, f2Hz: null, f3Hz: null, confidence: 0 };
 
+  const f2Min = Math.max(f1 + 250, 620);
   let f2 = 0;
-  let f2Amp = -1;
   for (const pk of peakList) {
-    if (pk.freq >= f1 + 260 && pk.freq <= 2900 && pk.amp > f2Amp) {
+    if (pk.freq >= f2Min && pk.freq <= 2850 && pk.amp >= thresh) {
       f2 = pk.freq;
-      f2Amp = pk.amp;
+      break;
+    }
+  }
+  if (f2 <= 0) {
+    let f2Amp = -1;
+    for (const pk of peakList) {
+      if (pk.freq >= f2Min && pk.freq <= 2900 && pk.amp > f2Amp) {
+        f2 = pk.freq;
+        f2Amp = pk.amp;
+      }
     }
   }
   if (f2 <= 0) return { f1Hz: null, f2Hz: null, f3Hz: null, confidence: 0 };
 
+  const f3Min = Math.max(f2 + 300, 1900);
   let f3 = 0;
-  let f3Amp = -1;
   for (const pk of peakList) {
-    if (pk.freq >= f2 + 300 && pk.freq <= 3700 && pk.amp > f3Amp) {
+    if (pk.freq >= f3Min && pk.freq <= 3700 && pk.amp >= f3Thresh) {
       f3 = pk.freq;
-      f3Amp = pk.amp;
+      break;
+    }
+  }
+  if (f3 <= 0) {
+    let f3Amp = -1;
+    for (const pk of peakList) {
+      if (pk.freq >= f3Min && pk.freq <= 3700 && pk.amp > f3Amp) {
+        f3 = pk.freq;
+        f3Amp = pk.amp;
+      }
     }
   }
 

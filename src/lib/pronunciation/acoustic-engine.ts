@@ -58,7 +58,8 @@ class AcousticEngineManager {
   private worker: Worker | null = null;
   private ready = false;
   private backend: 'webgpu' | 'wasm' | 'prana_e2ee_cpu_int8' | null = null;
-  private mode: InferenceMode = 'lightweight';
+  // HF Space Prana E2EE is the seamless default across desktop & mobile — zero model picking needed!
+  private mode: InferenceMode = 'prana_e2ee';
   private modelId = 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX';
   private reqSeq = 1;
   private pending = new Map<
@@ -69,8 +70,59 @@ class AcousticEngineManager {
   private status: ModelLoadProgress = {
     phase: 'idle',
     progress: 0,
-    message: 'Model fonem lokal belum dimuat.',
+    backend: 'prana_e2ee_cpu_int8',
+    message: 'Menyiapkan layanan penilaian suara terenkripsi (Prana)...',
   };
+
+  /** Silently warms up HF Space Prana public key when the Speaking page mounts. */
+  warmupPrana(): void {
+    if (this.mode !== 'prana_e2ee') return;
+    const cached = getCachedPranaKeyInfo();
+    if (cached) {
+      this.emitStatus({
+        phase: 'ready',
+        progress: 100,
+        backend: 'prana_e2ee_cpu_int8',
+        modelId: cached.modelId,
+        fingerprint: cached.fingerprint,
+        message: 'Siap menilai pelafalan (Prana E2EE).',
+      });
+      return;
+    }
+    this.emitStatus({
+      phase: 'loading_runtime',
+      progress: 40,
+      backend: 'prana_e2ee_cpu_int8',
+      modelId: this.modelId,
+      message: 'Menyambungkan ke server penilaian suara (Prana)...',
+    });
+    void fetchPranaPublicKey()
+      .then((info) => {
+        if (this.mode !== 'prana_e2ee') return;
+        this.emitStatus({
+          phase: 'ready',
+          progress: 100,
+          backend: 'prana_e2ee_cpu_int8',
+          modelId: info.modelId,
+          fingerprint: info.fingerprint,
+          message: info.modelReady
+            ? 'Siap menilai pelafalan (Prana E2EE).'
+            : 'Tersambung · model Prana sedang pemanasan...',
+        });
+      })
+      .catch((err) => {
+        if (this.mode !== 'prana_e2ee') return;
+        this.emitStatus({
+          phase: 'error',
+          progress: 0,
+          backend: 'prana_e2ee_cpu_int8',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Server Prana sedang bangun. Coba mulai bicara sebentar lagi.',
+        });
+      });
+  }
 
   subscribe(listener: ProgressListener): () => void {
     this.listeners.add(listener);
@@ -378,19 +430,66 @@ class AcousticEngineManager {
     let method: LivePronunciationResult['method'];
 
     if (this.mode === 'prana_e2ee') {
-      const pranaRes = await assessViaPranaE2ee({
-        samples,
-        sampleRate,
-        language,
-        targetTokens: uniqueTargetTokens,
-        timeoutMs: Math.max(timeoutMs, 25000),
-      });
-      spansRaw = pranaRes.spans;
-      frameDurationSec = pranaRes.frameDurationSec;
-      inferenceMs = pranaRes.inferenceMs;
-      actualModelId = pranaRes.modelId;
-      actualBackend = pranaRes.backend;
-      method = 'ctc_phoneme_prana_e2ee';
+      try {
+        const pranaRes = await assessViaPranaE2ee({
+          samples,
+          sampleRate,
+          language,
+          targetTokens: uniqueTargetTokens,
+          timeoutMs: Math.max(timeoutMs, 35000),
+        });
+        spansRaw = pranaRes.spans;
+        frameDurationSec = pranaRes.frameDurationSec;
+        inferenceMs = pranaRes.inferenceMs;
+        actualModelId = pranaRes.modelId;
+        actualBackend = pranaRes.backend;
+        method = 'ctc_phoneme_prana_e2ee';
+      } catch (err) {
+        // Never crash the speaking loop with raw AbortError; surface honest DSP fallback.
+        const msg = err instanceof Error ? err.message : 'Layanan Prana sementara sibuk.';
+        this.emitStatus({
+          phase: 'error',
+          progress: 0,
+          backend: 'prana_e2ee_cpu_int8',
+          message: msg,
+        });
+        return {
+          id: baseId,
+          exerciseId,
+          language,
+          targetText,
+          method: 'dsp_vowel_local',
+          isPhonemeLevel: false,
+          sentenceScore: null,
+          confidence: vowelSample?.confidence ?? 0,
+          status: 'uncertain',
+          audioQuality: quality,
+          words: targetWords.map((tw) => ({
+            word: tw.word,
+            targetPhonemes: tw.phonemes,
+            phonemes: [],
+            score: null,
+            status: 'uncertain',
+          })),
+          phonemes: [],
+          weakPhonemes: [],
+          insertions: [],
+          omissions: [],
+          fluency: {
+            speechRatePhonemesPerSec: 0,
+            wordsPerMinute: Math.round((targetWords.length / Math.max(0.5, quality.durationSec)) * 60),
+            pauseCount: 0,
+            longestPauseSec: 0,
+            totalDurationSec: quality.durationSec,
+            voicedDurationSec: Number((quality.durationSec * quality.speechRatio).toFixed(2)),
+          },
+          vowelSample,
+          inferenceMs: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart),
+          backend: isWasmDspLoaded() ? 'wasm' : 'js_fallback',
+          createdAt: new Date().toISOString(),
+          summaryKey: 'prana_unavailable',
+        };
+      }
     } else if (!this.ready || !this.worker) {
       return {
         id: baseId,

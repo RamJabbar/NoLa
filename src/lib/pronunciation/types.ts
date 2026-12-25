@@ -111,6 +111,7 @@ export interface LivePronunciationResult {
     | 'uncertain_noise'
     | 'uncertain_low_conf'
     | 'model_not_loaded'
+    | 'prana_unavailable'
     | 'retry_quiet'
     | 'retry_clipped'
     | 'retry_short'

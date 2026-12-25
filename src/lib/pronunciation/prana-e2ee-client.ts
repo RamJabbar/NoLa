@@ -134,10 +134,34 @@ export function getCachedPranaKeyInfo(): PranaPublicKeyInfo | null {
   return cachedKeyInfo?.info ?? null;
 }
 
+function isAbortLikeError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; message?: string };
+  return (
+    e.name === 'AbortError' ||
+    e.name === 'TimeoutError' ||
+    /aborted|timeout/i.test(String(e.message ?? ''))
+  );
+}
+
+function toFriendlyPranaError(err: unknown, context: 'key' | 'infer'): Error {
+  if (isAbortLikeError(err)) {
+    return new Error(
+      context === 'key'
+        ? 'Server penilaian suara (Prana) sedang bangun atau koneksi lambat. Tunggu sebentar lalu coba lagi.'
+        : 'Analisis suara memakan waktu terlalu lama (koneksi lambat atau server sedang sibuk). Silakan ulangi.'
+    );
+  }
+  if (err instanceof TypeError && /fetch|network/i.test(err.message)) {
+    return new Error('Tidak dapat terhubung ke server Prana. Periksa koneksi internetmu.');
+  }
+  return err instanceof Error ? err : new Error('Gagal menghubungi server Prana.');
+}
+
 export async function fetchPranaPublicKey(
   baseUrl = DEFAULT_PRANA_BASE_URL,
   forceRefresh = false,
-  timeoutMs = 20000
+  timeoutMs = 45000
 ): Promise<PranaPublicKeyInfo> {
   assertSecureOrigin(baseUrl);
   if (
@@ -150,43 +174,58 @@ export async function fetchPranaPublicKey(
     return cachedKeyInfo.info;
   }
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(`${baseUrl}/v1/crypto/public-key`, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`Layanan Prana sedang tidur/menyiapkan server (HTTP ${res.status}).`);
-    }
-    const info = (await res.json()) as PranaPublicKeyInfo;
-    if (
-      info.protocol !== PROTOCOL ||
-      info.curve !== 'P-256' ||
-      info.kdf !== 'HKDF-SHA256' ||
-      info.cipher !== 'AES-256-GCM' ||
-      !info.publicKeySpkiB64 ||
-      !info.keyId
-    ) {
-      throw new Error('Metadata kriptografi Prana tidak sesuai protokol nola-e2ee-v1.');
-    }
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error('timeout')), timeoutMs);
+    try {
+      const res = await fetch(`${baseUrl}/v1/crypto/public-key`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        if (attempt === 0 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        throw new Error(`Layanan Prana sedang bangun/menyiapkan model (HTTP ${res.status}).`);
+      }
+      const info = (await res.json()) as PranaPublicKeyInfo;
+      if (
+        info.protocol !== PROTOCOL ||
+        info.curve !== 'P-256' ||
+        info.kdf !== 'HKDF-SHA256' ||
+        info.cipher !== 'AES-256-GCM' ||
+        !info.publicKeySpkiB64 ||
+        !info.keyId
+      ) {
+        throw new Error('Metadata kriptografi Prana tidak sesuai protokol nola-e2ee-v1.');
+      }
 
-    // Independently verify keyId and fingerprint locally from SPKI DER bytes.
-    const spkiBytes = base64ToBytes(info.publicKeySpkiB64);
-    const localHash = (await sha256Hex(spkiBytes)).toUpperCase();
-    const localKeyId = localHash.slice(0, 16).toLowerCase();
-    const localFp = localHash.match(/.{1,4}/g)?.join(':') ?? localHash;
-    if (info.keyId !== localKeyId || info.fingerprint !== localFp) {
-      throw new Error('Verifikasi fingerprint kunci publik Prana gagal.');
-    }
+      // Independently verify keyId and fingerprint locally from SPKI DER bytes.
+      const spkiBytes = base64ToBytes(info.publicKeySpkiB64);
+      const localHash = (await sha256Hex(spkiBytes)).toUpperCase();
+      const localKeyId = localHash.slice(0, 16).toLowerCase();
+      const localFp = localHash.match(/.{1,4}/g)?.join(':') ?? localHash;
+      if (info.keyId !== localKeyId || info.fingerprint !== localFp) {
+        throw new Error('Verifikasi fingerprint kunci publik Prana gagal.');
+      }
 
-    cachedKeyInfo = { info, fetchedAt: Date.now(), url: baseUrl };
-    return info;
-  } finally {
-    clearTimeout(timer);
+      cachedKeyInfo = { info, fetchedAt: Date.now(), url: baseUrl };
+      return info;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0 && isAbortLikeError(err)) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      throw toFriendlyPranaError(err, 'key');
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw toFriendlyPranaError(lastErr, 'key');
 }
 
 export async function assessViaPranaE2ee(params: {
@@ -203,9 +242,9 @@ export async function assessViaPranaE2ee(params: {
 
   const baseUrl = (params.baseUrl || DEFAULT_PRANA_BASE_URL).replace(/\/+$/, '');
   assertSecureOrigin(baseUrl);
-  const timeoutMs = params.timeoutMs ?? 25000;
+  const timeoutMs = params.timeoutMs ?? 35000;
 
-  const executeAttempt = async (forceRefreshKey: boolean): Promise<PranaInferResponse> => {
+  const executeAttempt = async (forceRefreshKey: boolean, retryOnTimeout: boolean): Promise<PranaInferResponse> => {
     const pubInfo = await fetchPranaPublicKey(baseUrl, forceRefreshKey, timeoutMs);
     const serverSpki = base64ToBytes(pubInfo.publicKeySpkiB64);
     const serverPubKey = await crypto.subtle.importKey(
@@ -300,7 +339,7 @@ export async function assessViaPranaE2ee(params: {
     pcmBytes.fill(0);
 
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(new Error('timeout')), timeoutMs);
     let res: Response;
     try {
       res = await fetch(`${baseUrl}/v1/pronunciation/assess-encrypted`, {
@@ -319,16 +358,22 @@ export async function assessViaPranaE2ee(params: {
           ciphertextB64: bytesToBase64(new Uint8Array(ciphertextBuf)),
         }),
       });
+    } catch (err) {
+      throw toFriendlyPranaError(err, 'infer');
     } finally {
       clearTimeout(timer);
     }
 
     if (res.status === 409 && !forceRefreshKey) {
-      return executeAttempt(true);
+      return executeAttempt(true, retryOnTimeout);
     }
     if (!res.ok) {
+      if (retryOnTimeout && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        await new Promise((r) => setTimeout(r, 1200));
+        return executeAttempt(false, false);
+      }
       const errBody = (await res.json().catch(() => ({}))) as { detail?: string };
-      throw new Error(errBody.detail || `Prana mengembalikan HTTP ${res.status}.`);
+      throw new Error(errBody.detail || `Layanan Prana sementara sibuk (HTTP ${res.status}).`);
     }
 
     const body = (await res.json()) as {
@@ -371,5 +416,12 @@ export async function assessViaPranaE2ee(params: {
     };
   };
 
-  return executeAttempt(false);
+  try {
+    return await executeAttempt(false, true);
+  } catch (err) {
+    if (isAbortLikeError(err)) {
+      return executeAttempt(false, false);
+    }
+    throw toFriendlyPranaError(err, 'infer');
+  }
 }

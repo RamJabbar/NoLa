@@ -278,7 +278,9 @@ fn compute_lpc_formants_with_work(
         let pre = if i == 0 {
             samples[0]
         } else {
-            samples[i] - 0.97 * samples[i - 1]
+            // Moderate 0.50 pre-emphasis preserves low F1 (~300 Hz) on back vowels (/uː/, /o/)
+            // while keeping F2/F3 crisp for Levinson-Durbin LPC peak picking.
+            samples[i] - 0.50 * samples[i - 1]
         };
         let w = 0.54 - 0.46 * fast_cos(2.0 * PI * (i as f32) / nm1);
         work[i] = pre * w;
@@ -369,39 +371,80 @@ fn compute_lpc_formants_with_work(
         return (0.0, 0.0, 0.0, 0.0);
     }
 
-    // Band-aware selection prevents F3/F4 from shadowing F2 on high-front vowels (/i/, /e/)
-    let mut f1 = 0.0f32;
-    let mut f1_amp = -1.0f32;
+    // Band-aware lowest-prominent-peak formant selection:
+    // Pre-emphasis boosts F2/F3 by ~8-12 dB over F1, so picking the TALLEST peak in [200..1050 Hz]
+    // misclassifies back vowels (/uː/, /ʊ/, /o/) by mistaking F2 (~820 Hz) for F1!
+    // Instead, find the global spectral peak amplitude and select the LOWEST prominent peak
+    // in each acoustic band (falling back to tallest only if no prominent peak passes threshold).
+    let mut max_amp = 0.0f32;
     for i in 0..peak_n {
-        if (200.0..=1050.0).contains(&peak_f[i]) && peak_a[i] > f1_amp {
+        if peak_a[i] > max_amp {
+            max_amp = peak_a[i];
+        }
+    }
+    let thresh = max_amp * 0.08;
+    let f3_thresh = max_amp * 0.06;
+
+    let mut f1 = 0.0f32;
+    for i in 0..peak_n {
+        if (200.0..=950.0).contains(&peak_f[i]) && peak_a[i] >= thresh {
             f1 = peak_f[i];
-            f1_amp = peak_a[i];
+            break;
+        }
+    }
+    if f1 <= 0.0 {
+        let mut f1_amp = -1.0f32;
+        for i in 0..peak_n {
+            if (200.0..=1050.0).contains(&peak_f[i]) && peak_a[i] > f1_amp {
+                f1 = peak_f[i];
+                f1_amp = peak_a[i];
+            }
         }
     }
     if f1 <= 0.0 {
         return (0.0, 0.0, 0.0, 0.0);
     }
 
+    let f2_min = (f1 + 250.0).max(620.0);
     let mut f2 = 0.0f32;
-    let mut f2_amp = -1.0f32;
     for i in 0..peak_n {
         let f = peak_f[i];
-        if f >= f1 + 260.0 && f <= 2900.0 && peak_a[i] > f2_amp {
+        if f >= f2_min && f <= 2850.0 && peak_a[i] >= thresh {
             f2 = f;
-            f2_amp = peak_a[i];
+            break;
+        }
+    }
+    if f2 <= 0.0 {
+        let mut f2_amp = -1.0f32;
+        for i in 0..peak_n {
+            let f = peak_f[i];
+            if f >= f2_min && f <= 2900.0 && peak_a[i] > f2_amp {
+                f2 = f;
+                f2_amp = peak_a[i];
+            }
         }
     }
     if f2 <= 0.0 {
         return (0.0, 0.0, 0.0, 0.0);
     }
 
+    let f3_min = (f2 + 300.0).max(1900.0);
     let mut f3 = 0.0f32;
-    let mut f3_amp = -1.0f32;
     for i in 0..peak_n {
         let f = peak_f[i];
-        if f >= f2 + 300.0 && f <= 3700.0 && peak_a[i] > f3_amp {
+        if f >= f3_min && f <= 3700.0 && peak_a[i] >= f3_thresh {
             f3 = f;
-            f3_amp = peak_a[i];
+            break;
+        }
+    }
+    if f3 <= 0.0 {
+        let mut f3_amp = -1.0f32;
+        for i in 0..peak_n {
+            let f = peak_f[i];
+            if f >= f3_min && f <= 3700.0 && peak_a[i] > f3_amp {
+                f3 = f;
+                f3_amp = peak_a[i];
+            }
         }
     }
 
@@ -669,36 +712,32 @@ mod tests {
     }
 
     #[test]
-    fn estimates_distinct_formants_for_i_and_a_vowels() {
-        let synth = |f0: f32, f1: f32, f2: f32| -> Vec<f32> {
+    fn estimates_distinct_formants_for_i_a_and_back_vowel_u() {
+        let synth = |f0: f32, f1: f32, f2: f32, f3: f32| -> Vec<f32> {
             (0..2048)
                 .map(|n| {
                     let t = (n as f32) / 16000.0;
                     let mut v = 0.0f32;
-                    for h in 1..=24 {
+                    for h in 1..=30 {
                         let fh = (h as f32) * f0;
-                        let g1 = (-((fh - f1).powi(2)) / (2.0 * 95.0f32.powi(2))).exp();
-                        let g2 = (-((fh - f2).powi(2)) / (2.0 * 130.0f32.powi(2))).exp();
-                        v += (0.04 + g1 + 0.7 * g2) * (2.0 * PI * fh * t).sin();
+                        if fh > 7360.0 {
+                            break;
+                        }
+                        let g1 = (-((fh - f1).powi(2)) / (2.0 * 65.0f32.powi(2))).exp();
+                        let g2 = (-((fh - f2).powi(2)) / (2.0 * 95.0f32.powi(2))).exp();
+                        let g3 = (-((fh - f3).powi(2)) / (2.0 * 130.0f32.powi(2))).exp();
+                        v += (0.01 + g1 + 0.85 * g2 + 0.5 * g3) * (2.0 * PI * fh * t).sin();
                     }
                     v * 0.14
                 })
                 .collect()
         };
-        let (_, oi, _) = run_frame(&synth(140.0, 300.0, 2250.0), 16000.0);
-        let (_, oa, _) = run_frame(&synth(140.0, 750.0, 1250.0), 16000.0);
-        assert!(
-            oi[4] > 200.0 && oi[5] > 1800.0,
-            "/i/ got F1={} F2={}",
-            oi[4],
-            oi[5]
-        );
-        assert!(
-            oa[4] > 600.0 && oa[5] < 1600.0,
-            "/a/ got F1={} F2={}",
-            oa[4],
-            oa[5]
-        );
+        let (_, oi, _) = run_frame(&synth(140.0, 300.0, 2280.0, 3000.0), 16000.0);
+        let (_, oa, _) = run_frame(&synth(140.0, 740.0, 1280.0, 2500.0), 16000.0);
+        let (_, ou, _) = run_frame(&synth(140.0, 320.0, 820.0, 2240.0), 16000.0);
+        assert!(oi[4] > 200.0 && oi[4] < 420.0 && oi[5] > 1900.0, "/i/ got F1={} F2={}", oi[4], oi[5]);
+        assert!(oa[4] > 600.0 && oa[5] < 1600.0, "/a/ got F1={} F2={}", oa[4], oa[5]);
+        assert!(ou[4] > 200.0 && ou[4] < 450.0 && ou[5] > 650.0 && ou[5] < 1050.0, "/u/ got F1={} F2={} F3={}", ou[4], ou[5], ou[6]);
         assert!(oa[4] - oi[4] > 300.0);
         assert!(oi[5] - oa[5] > 600.0);
     }

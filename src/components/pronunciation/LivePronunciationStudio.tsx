@@ -91,7 +91,8 @@ const SUMMARY_COPY: Record<LivePronunciationResult['summaryKey'], { text: string
   needs_practice: { text: 'Yuk ulangi lagi — fokus ke bunyi berwarna oranye di bawah.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   uncertain_noise: { text: 'Suara sekitar agak ramai — coba ulangi di tempat lebih tenang.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
   uncertain_low_conf: { text: 'Belum terdengar cukup jelas — coba ucapkan perlahan ya.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
-  model_not_loaded: { text: 'Suaramu terdengar jelas! Mode ringan aktif — unduh Model Fonem untuk skor per bunyi otomatis.', tone: 'bg-blue-50 text-blue-900 border-blue-200' },
+  model_not_loaded: { text: 'Suaramu terdengar jelas! Skor fonem sedang disiapkan.', tone: 'bg-blue-50 text-blue-900 border-blue-200' },
+  prana_unavailable: { text: 'Suaramu terdengar jelas, tetapi server penilaian suara sedang bangun/sibuk. Coba ulangi beberapa detik lagi.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   retry_quiet: { text: 'Suaramu terlalu pelan. Dekatkan sedikit ke mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   retry_clipped: { text: 'Suaramu terlalu keras. Jauhkan sedikit dari mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   retry_short: { text: 'Ucapan terlalu singkat. Bacakan seluruh kalimat dengan tenang.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
@@ -118,6 +119,7 @@ export function LivePronunciationStudio({
   const prefetchedRef = useRef<PracticeExercise | null>(null);
   const profileRef = useRef<LearnerProfile>(loadLearnerProfile(language));
   const calibFramesRef = useRef<Float32Array[]>([]);
+  const dspRingRef = useRef<Float32Array>(new Float32Array(2048));
   const frameCounterRef = useRef(0);
   const analyzingLockRef = useRef(false);
 
@@ -143,6 +145,7 @@ export function LivePronunciationStudio({
   const [voiceGender, setVoiceGender] = useState<'female' | 'male'>('female');
   const [playingSample, setPlayingSample] = useState(false);
   const [autoNextNotice, setAutoNextNotice] = useState<'next' | 'retry' | null>(null);
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
 
   activeExerciseRef.current = exercise;
   profileRef.current = profile;
@@ -156,7 +159,12 @@ export function LivePronunciationStudio({
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      setIsMobileDevice(mobileUa || window.innerWidth < 768);
+    }
     void initWasmDsp().then(() => setDspKind(getDspEngineKind()));
+    acousticEngine.warmupPrana();
     return acousticEngine.subscribe(setModelStatus);
   }, []);
 
@@ -446,10 +454,24 @@ export function LivePronunciationStudio({
 
         frameCounterRef.current += 1;
 
+        // Slide 2048-sample (128 ms) ring buffer so WASM YIN F0 & LPC formants are accurate for male & female voices.
+        const ring = dspRingRef.current;
+        if (frame.length >= ring.length) {
+          ring.set(frame.subarray(frame.length - ring.length));
+        } else {
+          ring.copyWithin(0, frame.length);
+          ring.set(frame, ring.length - frame.length);
+        }
+
         if (frameCounterRef.current % 3 === 0) {
-          const dsp = analyzeAcousticFrame(frame, 16000);
-          setMicLevelDb(dsp.rmsDb);
-          if (dsp.f1Hz && dsp.f2Hz && dsp.formantConfidence >= 0.45 && dsp.rmsDb > -48) {
+          // Fast RMS meter from newest 512-sample frame; stable pitch & formants from full 2048-sample window.
+          let sq = 0;
+          for (let k = 0; k < frame.length; k++) sq += frame[k] * frame[k];
+          const instantDb = 20 * Math.log10(Math.max(Math.sqrt(sq / Math.max(1, frame.length)), 1e-6));
+          setMicLevelDb(instantDb);
+
+          const dsp = analyzeAcousticFrame(ring, 16000);
+          if (dsp.f1Hz && dsp.f2Hz && dsp.formantConfidence >= 0.5 && instantDb > -48) {
             const pt: LiveVowelPoint = {
               f1Hz: dsp.f1Hz,
               f2Hz: dsp.f2Hz,
@@ -821,34 +843,26 @@ export function LivePronunciationStudio({
               )}
             </div>
 
-            {lastResult.summaryKey === 'model_not_loaded' && (
+            {(lastResult.summaryKey === 'prana_unavailable' ||
+              lastResult.summaryKey === 'model_not_loaded') && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs text-[#334155]">
                 <span>
-                  Terukur: <strong>{lastResult.fluency.wordsPerMinute} kata/mnt</strong> · SNR{' '}
-                  <strong>{lastResult.audioQuality.snrDb} dB</strong> (kualitas bagus)
+                  Terukur lokal: <strong>{lastResult.fluency.wordsPerMinute} kata/mnt</strong> · SNR{' '}
+                  <strong>{lastResult.audioQuality.snrDb} dB</strong>
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInferenceMode('prana_e2ee');
-                      acousticEngine.setInferenceMode('prana_e2ee');
-                    }}
-                    className="rounded-full bg-[#165DFC] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1249CA]"
-                  >
-                    Aktifkan Prana E2EE (Ringan)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInferenceMode('local_worker');
-                      void acousticEngine.loadModel(true);
-                    }}
-                    className="rounded-full bg-[#0B1A33] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1E293B]"
-                  >
-                    Unduh Model Lokal (~188 MB)
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInferenceMode('prana_e2ee');
+                    acousticEngine.setInferenceMode('prana_e2ee');
+                    vadRef.current.reset();
+                    setLastResult(null);
+                    setStateSafe('LISTENING', 'retry_prana');
+                  }}
+                  className="rounded-full bg-[#165DFC] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1249CA]"
+                >
+                  Coba Lagi
+                </button>
               </div>
             )}
 
@@ -1017,62 +1031,61 @@ export function LivePronunciationStudio({
           </p>
           <p className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <span>
-              <strong>Mode Analisis Fonem:</strong>{' '}
-              {inferenceMode === 'prana_e2ee'
-                ? modelStatus.phase === 'ready'
-                  ? 'Prana Cloud E2EE aktif (ECDH P-256 + HKDF-SHA256 + AES-256-GCM)'
-                  : modelStatus.message
-                : modelStatus.phase === 'ready'
-                  ? `Model Lokal siap (${modelStatus.backend?.toUpperCase()} · wav2vec2-espeak)`
-                  : modelStatus.phase === 'loading_model' || modelStatus.phase === 'loading_runtime'
-                    ? `Memuat ${modelStatus.progress}%...`
-                    : 'Mode Ringan aktif (tanpa unduh 188 MB)'}
-            </span>
-            <span className="inline-flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setInferenceMode('lightweight');
-                  acousticEngine.setInferenceMode('lightweight');
-                }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                  inferenceMode === 'lightweight'
-                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
-                    : 'border-[#CBD5E1] bg-white text-[#0B1A33]'
-                }`}
-              >
-                Mode Ringan
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInferenceMode('prana_e2ee');
-                  acousticEngine.setInferenceMode('prana_e2ee');
-                }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                  inferenceMode === 'prana_e2ee'
-                    ? 'border-[#165DFC] bg-[#165DFC] text-white'
-                    : 'border-[#165DFC] bg-white text-[#165DFC]'
-                }`}
-              >
-                Prana E2EE (HF Space)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInferenceMode('local_worker');
-                  void acousticEngine.loadModel(true);
-                }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                  inferenceMode === 'local_worker'
-                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
-                    : 'border-[#CBD5E1] bg-white text-[#0B1A33]'
-                }`}
-              >
-                Unduh Lokal (~188 MB)
-              </button>
+              <strong>Penilai Fonem (Otomatis):</strong>{' '}
+              {inferenceMode === 'local_worker' && modelStatus.phase === 'ready'
+                ? `Mode Offline Laptop aktif (${modelStatus.backend?.toUpperCase()} · 100% lokal)`
+                : modelStatus.phase === 'loading_model' || modelStatus.phase === 'loading_runtime'
+                  ? modelStatus.message
+                  : modelStatus.phase === 'ready'
+                    ? 'Prana E2EE aktif (ECDH P-256 + HKDF-SHA256 + AES-256-GCM)'
+                    : modelStatus.message}
             </span>
           </p>
+          <div className="sm:col-span-2 rounded-xl border border-[#E7DFD3] bg-white px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-bold text-[#0B1A33]">
+                  Mode Offline · Unduh Model Fonem (Khusus Laptop/PC)
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#64748B]">
+                  {isMobileDevice
+                    ? 'Direkomendasikan untuk Laptop/PC (~188–303 MB). Di HP, sistem otomatis memakai Prana E2EE agar tetap ringan dan hemat kuota.'
+                    : 'Opsional: simpan model wav2vec2 di browser agar penilaian fonem bisa berjalan 100% offline tanpa internet (~188–303 MB).'}
+                </p>
+              </div>
+              {inferenceMode === 'local_worker' && modelStatus.phase === 'ready' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInferenceMode('prana_e2ee');
+                    acousticEngine.setInferenceMode('prana_e2ee');
+                  }}
+                  className="shrink-0 rounded-full border border-[#165DFC] bg-white px-3 py-1 text-[11px] font-bold text-[#165DFC] hover:bg-[#EEF4FF]"
+                >
+                  Kembali ke Prana E2EE
+                </button>
+              ) : isMobileDevice ? (
+                <span className="shrink-0 rounded-full bg-[#F7F1E6] px-2.5 py-1 text-[10px] font-bold text-[#64748B]">
+                  Utama di Laptop/PC
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={
+                    modelStatus.phase === 'loading_model' ||
+                    (inferenceMode === 'local_worker' && modelStatus.phase === 'loading_runtime')
+                  }
+                  onClick={() => {
+                    setInferenceMode('local_worker');
+                    void acousticEngine.loadModel(true);
+                  }}
+                  className="shrink-0 rounded-full bg-[#0B1A33] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1E293B] disabled:opacity-50"
+                >
+                  Unduh untuk Laptop (~188 MB)
+                </button>
+              )}
+            </div>
+          </div>
           {inferenceMode === 'prana_e2ee' && modelStatus.fingerprint && (
             <p className="sm:col-span-2 break-all font-mono text-[10px] text-emerald-800">
               Key Fingerprint (SHA-256): {modelStatus.fingerprint}
