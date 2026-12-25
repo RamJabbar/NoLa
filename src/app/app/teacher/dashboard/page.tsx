@@ -35,6 +35,13 @@ interface MissedWordItem {
 interface DashboardStudentRow {
   studentId: string;
   nickname: string;
+  account?: {
+    linked: boolean;
+    fullName: string;
+    nis: string;
+    kelas: string;
+    email: string | null;
+  };
   level: number;
   totalPoints: number;
   challengesCompleted: number;
@@ -587,6 +594,7 @@ function TeacherDashboardContent() {
                   <thead>
                     <tr className="border-b border-[var(--nola-border)] bg-[var(--nola-surface)] text-xs font-bold text-[var(--nola-ink-muted)] uppercase">
                       <th className="px-4 py-3">{messages.dashboard.colStudent}</th>
+                      <th className="px-4 py-3">Akun</th>
                       <th className="px-4 py-3">
                         {messages.dashboard.colLevel} &amp; {messages.dashboard.colPoints}
                       </th>
@@ -607,6 +615,28 @@ function TeacherDashboardContent() {
                       <tr key={st.studentId} className="hover:bg-[var(--nola-surface-subtle)]/50">
                         <td className="px-4 py-3 font-extrabold text-[var(--nola-ink)]">
                           {st.nickname}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {st.account?.linked ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                Akun Terdaftar
+                              </span>
+                              <p className="font-semibold text-[var(--nola-ink)]">
+                                {st.account.fullName}
+                                {st.account.kelas ? ` · ${st.account.kelas}` : ''}
+                              </p>
+                              <p className="font-mono text-[11px] text-[var(--nola-ink-muted)]">
+                                {st.account.nis ? `NIS ${st.account.nis}` : ''}
+                                {st.account.nis && st.account.email ? ' · ' : ''}
+                                {st.account.email ?? ''}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-[#F7F1E6] px-2 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                              Tamu (Kode Kelas)
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold">

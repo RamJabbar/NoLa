@@ -8,8 +8,17 @@ interface LipTrackerPanelProps {
   onMetricsUpdate?: (metrics: LipMetrics | null) => void;
 }
 
-const VISION_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs';
-const WASM_ROOT = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm';
+// Verified live HTTP 200 MediaPipe Vision v0.10.18 (0.10.22 returns 404 on CDNs!)
+const VISION_CDN_CANDIDATES = [
+  {
+    module: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs',
+    wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm',
+  },
+  {
+    module: 'https://unpkg.com/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs',
+    wasm: 'https://unpkg.com/@mediapipe/tasks-vision@0.10.18/wasm',
+  },
+];
 const FACE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
@@ -66,8 +75,8 @@ export function LipTrackerPanel({ onMetricsUpdate }: LipTrackerPanelProps) {
         await videoRef.current.play();
       }
 
-      // Dynamically load MediaPipe Face Landmarker lazily from CDN on explicit user opt-in
-      const vision = (await import(/* webpackIgnore: true */ VISION_CDN)) as {
+      // Dynamically load MediaPipe Face Landmarker lazily from verified CDNs with fallback
+      type VisionApi = {
         FilesetResolver: { forVisionTasks: (url: string) => Promise<unknown> };
         FaceLandmarker: {
           createFromOptions: (
@@ -83,12 +92,42 @@ export function LipTrackerPanel({ onMetricsUpdate }: LipTrackerPanelProps) {
         };
       };
 
-      const fileset = await vision.FilesetResolver.forVisionTasks(WASM_ROOT);
-      const landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numFaces: 1,
-      });
+      let vision: VisionApi | null = null;
+      let wasmRoot = VISION_CDN_CANDIDATES[0].wasm;
+      let lastLoadErr: unknown = null;
+      for (const candidate of VISION_CDN_CANDIDATES) {
+        try {
+          vision = (await import(/* webpackIgnore: true */ candidate.module)) as VisionApi;
+          wasmRoot = candidate.wasm;
+          break;
+        } catch (err) {
+          lastLoadErr = err;
+        }
+      }
+      if (!vision) {
+        throw new Error(
+          lastLoadErr instanceof Error
+            ? `Modul pelacak bibir gagal dimuat dari CDN. Cek koneksi internet atau coba browser lain.`
+            : 'Gagal memuat MediaPipe Face Landmarker.'
+        );
+      }
+
+      const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
+      let landmarker: Awaited<ReturnType<VisionApi['FaceLandmarker']['createFromOptions']>>;
+      try {
+        landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numFaces: 1,
+        });
+      } catch {
+        // Fallback to CPU delegate on older mobile/laptop GPUs
+        landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'CPU' },
+          runningMode: 'VIDEO',
+          numFaces: 1,
+        });
+      }
 
       setEnabled(true);
       setLoading(false);

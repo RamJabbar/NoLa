@@ -134,6 +134,7 @@ export function LivePronunciationStudio({
   const [activeTool, setActiveTool] = useState<HelperTool>('mouth');
   const [voiceGender, setVoiceGender] = useState<'female' | 'male'>('female');
   const [playingSample, setPlayingSample] = useState(false);
+  const [autoNextNotice, setAutoNextNotice] = useState<'next' | 'retry' | null>(null);
 
   activeExerciseRef.current = exercise;
   profileRef.current = profile;
@@ -156,6 +157,7 @@ export function LivePronunciationStudio({
       window.clearTimeout(autoNextTimerRef.current);
       autoNextTimerRef.current = null;
     }
+    setAutoNextNotice(null);
     if (workletNodeRef.current) {
       try {
         workletNodeRef.current.port.onmessage = null;
@@ -290,6 +292,7 @@ export function LivePronunciationStudio({
     if (candidate) {
       setExercise(candidate);
       setLastResult(null);
+      setAutoNextNotice(null);
       if (candidate.targetPhonemes[0]) setSelectedIpa(candidate.targetPhonemes[0]);
     }
     if (fsmRef.current.getState() === 'FEEDBACK') {
@@ -333,9 +336,12 @@ export function LivePronunciationStudio({
         void sendClassroomEvent(res, ex);
         setStateSafe('FEEDBACK', 'assessment_done');
 
+        const willAdvance = res.status === 'scored' && (res.sentenceScore ?? 0) >= 0.72;
+        setAutoNextNotice(willAdvance ? 'next' : 'retry');
         autoNextTimerRef.current = window.setTimeout(() => {
+          setAutoNextNotice(null);
           if (fsmRef.current.getState() === 'FEEDBACK') {
-            if (res.status === 'scored' && (res.sentenceScore ?? 0) >= 0.72) {
+            if (willAdvance) {
               advanceToNextExercise();
             } else {
               vadRef.current.reset();
@@ -387,7 +393,8 @@ export function LivePronunciationStudio({
       calibFramesRef.current = [];
       frameCounterRef.current = 0;
 
-      void acousticEngine.loadModel(true);
+      // Lightweight mobile-first default: do NOT auto-download the 188-303 MB phoneme model!
+      // Users on capable laptops/devices can opt in explicitly inside "Detail Teknis & Privasi".
       setStateSafe('CALIBRATING', 'mic_ready');
 
       worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
@@ -660,6 +667,8 @@ export function LivePronunciationStudio({
           <span>
             <strong className="tabular-nums text-[#0B1A33]">{profile.totalExercises}</strong> kalimat selesai
           </span>
+          <span>·</span>
+          <span>Auto-lanjut jika skor ≥ 72%</span>
           {weakList.length > 0 && (
             <>
               <span>·</span>
@@ -700,6 +709,29 @@ export function LivePronunciationStudio({
                 </span>
               )}
             </div>
+
+            {autoNextNotice && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#334155]">
+                <span>
+                  {autoNextNotice === 'next'
+                    ? 'Skor ≥ 72% — otomatis lanjut ke kalimat berikutnya dalam 3 detik.'
+                    : 'Otomatis mendengarkan ulang dalam 3 detik agar kamu bisa coba lagi.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (autoNextTimerRef.current) {
+                      window.clearTimeout(autoNextTimerRef.current);
+                      autoNextTimerRef.current = null;
+                    }
+                    setAutoNextNotice(null);
+                  }}
+                  className="rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-2.5 py-1 text-[11px] font-bold text-[#0B1A33] hover:bg-[#EFE7DA]"
+                >
+                  Tahan di sini
+                </button>
+              </div>
+            )}
 
             {lastResult.isPhonemeLevel && lastResult.words.some((w) => w.phonemes.length > 0) && (
               <div className="flex flex-wrap justify-center gap-2">
@@ -841,11 +873,26 @@ export function LivePronunciationStudio({
           <p>
             <strong>Mesin DSP:</strong> {dspKind === 'rust_wasm' ? 'Rust/WebAssembly (lokal)' : 'TypeScript fallback'}
           </p>
-          <p>
-            <strong>Model Fonem:</strong>{' '}
-            {modelStatus.phase === 'ready'
-              ? `Siap (${modelStatus.backend?.toUpperCase()} · wav2vec2-espeak)`
-              : 'Lazy-load opsional (~188–303 MB cache browser)'}
+          <p className="flex flex-wrap items-center gap-2">
+            <span>
+              <strong>Model Fonem Akurat:</strong>{' '}
+              {modelStatus.phase === 'ready'
+                ? `Siap (${modelStatus.backend?.toUpperCase()} · wav2vec2-espeak)`
+                : modelStatus.phase === 'loading_model' || modelStatus.phase === 'loading_runtime'
+                  ? `Memuat ${modelStatus.progress}%...`
+                  : 'Mode ringan aktif (opsional ~188–303 MB)'}
+            </span>
+            {modelStatus.phase !== 'ready' &&
+              modelStatus.phase !== 'loading_model' &&
+              modelStatus.phase !== 'loading_runtime' && (
+                <button
+                  type="button"
+                  onClick={() => void acousticEngine.loadModel(true)}
+                  className="rounded-full border border-[#0B1A33] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0B1A33] hover:bg-[#0B1A33] hover:text-white"
+                >
+                  Unduh Model Lengkap
+                </button>
+              )}
           </p>
           <p>
             <strong>Privasi Audio/Video:</strong> Seluruh pemrosesan berjalan 100% di browser. Tidak ada audio atau video yang diunggah ke server.

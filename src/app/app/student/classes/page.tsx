@@ -488,17 +488,17 @@ export default function StudentClassesPage() {
                     )}
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DFD3] pt-3.5">
+                  <div className="mt-5 flex flex-col gap-2.5 border-t border-[#E7DFD3] pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="truncate text-xs font-semibold text-[#64748B]">
                       {cls.nickname}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                       {!cls.isCurrent && (
                         <button
                           type="button"
                           disabled={isOpening}
                           onClick={() => void handleSwitchActiveOnly(cls)}
-                          className="nola-btn-secondary min-h-[40px] shrink-0 px-3 text-xs"
+                          className="nola-btn-secondary min-h-[40px] flex-1 justify-center px-3 text-xs sm:flex-none"
                         >
                           <span>{copy.setActiveBtn}</span>
                         </button>
@@ -507,7 +507,7 @@ export default function StudentClassesPage() {
                         type="button"
                         disabled={isOpening}
                         onClick={() => void handleOpenClass(cls)}
-                        className="nola-btn-primary min-h-[40px] shrink-0 px-4 text-xs"
+                        className="nola-btn-primary min-h-[40px] flex-1 justify-center px-4 text-xs sm:flex-none"
                       >
                         {isOpening ? (
                           <>

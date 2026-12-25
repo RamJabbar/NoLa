@@ -1373,15 +1373,25 @@ export function WhiteboardCanvas({
       return;
     }
 
-    // Start pan if dragging empty background or in pan mode
+    // Start pan if dragging empty background, in pan mode, or student read-only mode
     const target = e.target as HTMLElement;
     const isCardClick = Boolean(target.closest('[data-board-card="true"]'));
+    const isInteractiveChild = Boolean(
+      target.closest('button, a, input, textarea, select')
+    );
+
+    if (isInteractiveChild && !isCardClick) return;
+    if (!editable && isInteractiveChild) return;
 
     if (!isCardClick || interactionMode === 'pan' || !editable) {
       if (!isCardClick) {
         selectElement(null);
       }
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Android/Safari may reject capture on cancelled pointers
+      }
       panGestureRef.current = {
         pointerId: e.pointerId,
         startClientX: e.clientX,
@@ -1876,7 +1886,9 @@ export function WhiteboardCanvas({
                   minHeight: `${el.height}px`,
                   backgroundColor: cardBg,
                 }}
-                className={`absolute rounded-xl border border-[var(--nola-border-strong)] border-l-4 p-3.5 shadow-sm transition-shadow select-text ${
+                className={`absolute rounded-xl border border-[var(--nola-border-strong)] border-l-4 p-3.5 shadow-sm transition-shadow ${
+                  editable ? 'select-text' : 'select-none touch-none cursor-grab active:cursor-grabbing'
+                } ${
                   meta.borderClass
                 } ${
                   isSelected
@@ -2071,11 +2083,13 @@ export function WhiteboardCanvas({
                     if (editable) setEditingElement(el);
                   }}
                   className={
-                    editable &&
-                    activeTool === 'select' &&
-                    (el.type === 'sketch' || el.type === 'concept_map')
-                      ? 'cursor-grab active:cursor-grabbing touch-none select-none'
-                      : undefined
+                    !editable && (el.type === 'sketch' || el.type === 'concept_map')
+                      ? 'pointer-events-none select-none touch-none'
+                      : editable &&
+                          activeTool === 'select' &&
+                          (el.type === 'sketch' || el.type === 'concept_map')
+                        ? 'cursor-grab active:cursor-grabbing touch-none select-none'
+                        : undefined
                   }
                 >
                   {renderElementBody(el)}

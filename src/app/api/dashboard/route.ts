@@ -9,6 +9,7 @@ import {
   normalizeClass,
   normalizeSpeakingAttempt,
   normalizeStudent,
+  normalizeStudentAccount,
   normalizeSubmission,
 } from '@/lib/db/firebase-utils';
 import { calculateStudentLevel } from '@/lib/logic/scoring';
@@ -39,7 +40,16 @@ export async function GET(request: Request): Promise<NextResponse> {
         }
       | undefined;
 
-    let studentRows: Array<{ id: string; nickname: string; created_at: string }>;
+    let studentRows: Array<{
+      id: string;
+      nickname: string;
+      created_at: string;
+      account_id: string | null;
+      account_nama?: string | null;
+      account_nis?: string | null;
+      account_kelas?: string | null;
+      account_email?: string | null;
+    }>;
     let challengeCount: number;
     let submissionRows: Array<{
       student_id: string;
@@ -88,18 +98,35 @@ export async function GET(request: Request): Promise<NextResponse> {
         }
       }
 
-      const [rawStudents, rawChallenges, rawSubmissions, rawSpeaking] = await Promise.all([
+      const [rawStudents, rawAccounts, rawChallenges, rawSubmissions, rawSpeaking] = await Promise.all([
         listFirebaseTable<Record<string, unknown>>('students'),
+        listFirebaseTable<Record<string, unknown>>('student_accounts'),
         listFirebaseTable<Record<string, unknown>>('challenges'),
         listFirebaseTable<Record<string, unknown>>('submissions'),
         listFirebaseTable<Record<string, unknown>>('speaking_attempts'),
       ]);
 
+      const accountById = new Map(
+        rawAccounts.map(normalizeStudentAccount).map((a) => [a.id, a])
+      );
+
       studentRows = rawStudents
         .map(normalizeStudent)
         .filter((s) => s.class_id === cls!.id)
         .sort((a, b) => a.created_at.localeCompare(b.created_at))
-        .map((s) => ({ id: s.id, nickname: s.nickname, created_at: s.created_at }));
+        .map((s) => {
+          const acc = s.account_id ? accountById.get(s.account_id) : undefined;
+          return {
+            id: s.id,
+            nickname: s.nickname,
+            created_at: s.created_at,
+            account_id: s.account_id,
+            account_nama: acc?.nama ?? null,
+            account_nis: acc?.nis ?? null,
+            account_kelas: acc?.kelas ?? null,
+            account_email: acc?.email ?? null,
+          };
+        });
 
       challengeCount = rawChallenges
         .map(normalizeChallenge)
@@ -175,12 +202,15 @@ export async function GET(request: Request): Promise<NextResponse> {
 
       studentRows = db
         .prepare(
-          `SELECT id, nickname, created_at
-           FROM students
-           WHERE class_id = ?
-           ORDER BY created_at ASC`
+          `SELECT s.id, s.nickname, s.created_at, s.account_id,
+                  a.nama AS account_nama, a.nis AS account_nis,
+                  a.kelas AS account_kelas, a.email AS account_email
+           FROM students s
+           LEFT JOIN student_accounts a ON a.id = s.account_id
+           WHERE s.class_id = ?
+           ORDER BY s.created_at ASC`
         )
-        .all(cls.id) as Array<{ id: string; nickname: string; created_at: string }>;
+        .all(cls.id) as typeof studentRows;
 
       const challengeCountRow = db
         .prepare('SELECT COUNT(*) AS cnt FROM challenges WHERE class_id = ?')
@@ -303,6 +333,15 @@ export async function GET(request: Request): Promise<NextResponse> {
     return {
       studentId: st.id,
       nickname: st.nickname,
+      account: st.account_id
+        ? {
+            linked: true,
+            fullName: st.account_nama ?? st.nickname,
+            nis: st.account_nis ?? '',
+            kelas: st.account_kelas ?? '',
+            email: st.account_email ?? null,
+          }
+        : { linked: false, fullName: st.nickname, nis: '', kelas: '', email: null },
       level: levelInfo.level,
       totalPoints,
       challengesCompleted,
