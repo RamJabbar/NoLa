@@ -295,6 +295,9 @@ export default function SpeakingPracticePage() {
           <h1 className="font-sans text-2xl font-black tracking-tight text-[#0B1A33] sm:text-3xl">
             {t('speaking.title')}
           </h1>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Dengar contoh, tekan <strong className="text-[#0B1A33]">Mulai Bicara</strong>, dan lihat posisi lidah &amp; bibir secara langsung.
+          </p>
         </div>
 
         {/* Sleek Session Progress Pill (shown for classic playlist mode) */}
@@ -330,7 +333,7 @@ export default function SpeakingPracticePage() {
                 practiceMode === 'live' ? 'bg-[#FF6B1A] text-white' : 'text-[#0B1A33]'
               }`}
             >
-              Live Adaptif
+              Otomatis
             </button>
             <button
               type="button"

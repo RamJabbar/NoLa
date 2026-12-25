@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  Box,
-  Camera,
+  AlertTriangle,
   CheckCircle2,
-  Cpu,
+  ChevronDown,
   Layers,
   Loader2,
   Mic,
@@ -15,22 +14,22 @@ import {
   RotateCcw,
   ShieldCheck,
   SkipForward,
+  Sparkles,
   Square,
   Volume2,
-  AlertTriangle,
 } from 'lucide-react';
 import {
   acousticEngine,
   type ModelLoadProgress,
 } from '@/lib/pronunciation/acoustic-engine';
 import {
+  getWeakestPhonemes,
   loadLearnerProfile,
   saveLearnerProfile,
   selectAutoDifficulty,
   selectNextAdaptiveExercise,
   updateLearnerProfileWithResult,
   updateMinimalPairOutcome,
-  getWeakestPhonemes,
 } from '@/lib/pronunciation/adaptive-engine';
 import {
   analyzeAcousticFrame,
@@ -39,7 +38,7 @@ import {
 } from '@/lib/pronunciation/dsp/dsp-engine';
 import { getVerifiedExercisesForLanguage } from '@/lib/pronunciation/exercise-bank';
 import { prefetchOfflineExercise } from '@/lib/pronunciation/material-generator';
-import { PracticeSessionFsm, getStateLabel } from '@/lib/pronunciation/state-machine';
+import { PracticeSessionFsm } from '@/lib/pronunciation/state-machine';
 import { ContinuousVad } from '@/lib/pronunciation/vad';
 import type {
   ClassroomPronunciationEvent,
@@ -62,24 +61,39 @@ interface LivePronunciationStudioProps {
   onResult?: (result: LivePronunciationResult) => void;
 }
 
-type StudioTab = 'vowel' | 'articulation' | 'lip' | 'pairs';
+type HelperTool = 'mouth' | 'pairs' | 'vowel';
 
-const DIFF_LABEL: Record<string, string> = {
-  easy: 'Dasar (Otomatis)',
-  medium: 'Menengah (Otomatis)',
-  hard: 'Mahir (Otomatis)',
+const LEVEL_LABEL: Record<string, string> = {
+  easy: 'Dasar',
+  medium: 'Menengah',
+  hard: 'Mahir',
+};
+
+const FRIENDLY_STATE: Record<PracticeSessionState, string> = {
+  IDLE: 'Siap',
+  INITIALIZING: 'Menyalakan mikrofon...',
+  CALIBRATING: 'Mengukur suara ruangan...',
+  PREPARING: 'Menyiapkan kalimat...',
+  LISTENING: 'Silakan bicara sekarang',
+  ANALYZING: 'Memeriksa pengucapan...',
+  FEEDBACK: 'Lihat hasilmu',
+  NEXT_EXERCISE: 'Menyiapkan kalimat baru...',
+  PAUSED: 'Dijeda',
+  STOPPED: 'Sesi selesai',
+  ERROR: 'Perlu cek mikrofon',
+  RECOVERING: 'Menyambung ulang...',
 };
 
 const SUMMARY_COPY: Record<LivePronunciationResult['summaryKey'], { text: string; tone: string }> = {
-  excellent: { text: 'Pelafalan sangat jelas dan stabil! Lanjut ke latihan berikutnya.', tone: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  good: { text: 'Bagus! Beberapa bunyi bisa lebih dipertajam lagi.', tone: 'bg-blue-50 text-blue-800 border-blue-200' },
-  needs_practice: { text: 'Coba perhatikan bunyi yang ditandai oranye di bawah ini.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
-  uncertain_noise: { text: 'Suara sekitar cukup bising — hasil belum dinilai agar tidak menyesatkan.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
-  uncertain_low_conf: { text: 'Keyakinan model rendah atau model fonem belum dimuat — coba ulangi perlahan.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
-  retry_quiet: { text: 'Suara terlalu pelan atau belum terdengar. Dekatkan sedikit ke mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
-  retry_clipped: { text: 'Volume terlalu keras (terpotong/clipping). Jauhkan sedikit dari mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
-  retry_short: { text: 'Ucapan terlalu singkat. Ucapkan seluruh kalimat dengan tenang.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
-  stt_baseline_note: { text: 'Mode fallback teks aktif (bukan penilaian fonem akustik).', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
+  excellent: { text: 'Mantap! Pelafalanmu sudah jelas sekali.', tone: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  good: { text: 'Bagus! Tinggal pertajam sedikit bunyi yang ditandai.', tone: 'bg-blue-50 text-blue-800 border-blue-200' },
+  needs_practice: { text: 'Yuk ulangi lagi — fokus ke bunyi berwarna oranye di bawah.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  uncertain_noise: { text: 'Suara sekitar agak ramai — coba ulangi di tempat lebih tenang.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
+  uncertain_low_conf: { text: 'Belum terdengar cukup jelas — coba ucapkan perlahan ya.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
+  retry_quiet: { text: 'Suaramu terlalu pelan. Dekatkan sedikit ke mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  retry_clipped: { text: 'Suaramu terlalu keras. Jauhkan sedikit dari mikrofon.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  retry_short: { text: 'Ucapan terlalu singkat. Bacakan seluruh kalimat dengan tenang.', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  stt_baseline_note: { text: 'Mode cek teks sederhana aktif.', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
 };
 
 export function LivePronunciationStudio({
@@ -117,7 +131,7 @@ export function LivePronunciationStudio({
   const [vowelTrail, setVowelTrail] = useState<LiveVowelPoint[]>([]);
   const [selectedIpa, setSelectedIpa] = useState<string>(language === 'de' ? 'yː' : language === 'en' ? 'iː' : 'ŋ');
   const [cameraLipMetrics, setCameraLipMetrics] = useState<LipMetrics | null>(null);
-  const [studioTab, setStudioTab] = useState<StudioTab>('vowel');
+  const [activeTool, setActiveTool] = useState<HelperTool>('mouth');
   const [voiceGender, setVoiceGender] = useState<'female' | 'male'>('female');
   const [playingSample, setPlayingSample] = useState(false);
 
@@ -132,13 +146,11 @@ export function LivePronunciationStudio({
     }
   }, []);
 
-  // Init Rust/WASM DSP + subscribe to local acoustic worker progress
   useEffect(() => {
     void initWasmDsp().then(() => setDspKind(getDspEngineKind()));
     return acousticEngine.subscribe(setModelStatus);
   }, []);
 
-  // Reset exercise & profile cleanly when practice language switches
   const stopSessionResources = useCallback(() => {
     if (autoNextTimerRef.current) {
       window.clearTimeout(autoNextTimerRef.current);
@@ -178,8 +190,7 @@ export function LivePronunciationStudio({
     const loaded = loadLearnerProfile(language);
     setProfile(loaded);
     const pool = getVerifiedExercisesForLanguage(language);
-    const first = selectNextAdaptiveExercise(loaded, pool);
-    setExercise(first);
+    setExercise(selectNextAdaptiveExercise(loaded, pool));
     setLastResult(null);
     setErrorMsg(null);
     setSelectedIpa(language === 'de' ? 'yː' : language === 'en' ? 'iː' : 'ŋ');
@@ -187,7 +198,6 @@ export function LivePronunciationStudio({
     setCurrentVowel(null);
   }, [language, stopSessionResources]);
 
-  // Full cleanup on unmount
   useEffect(() => {
     return () => {
       stopSessionResources();
@@ -195,16 +205,14 @@ export function LivePronunciationStudio({
     };
   }, [stopSessionResources]);
 
-  // Prefetch next exercise silently whenever current exercise changes
   useEffect(() => {
     if (!exercise) return;
-    const next = prefetchOfflineExercise(
+    prefetchedRef.current = prefetchOfflineExercise(
       language,
       selectAutoDifficulty(profile),
       getWeakestPhonemes(profile, 3).map((p) => p.phoneme),
       [exercise.id, ...profile.recentExerciseIds.slice(-4)]
     );
-    prefetchedRef.current = next;
   }, [exercise, language, profile]);
 
   const sendClassroomEvent = useCallback(
@@ -236,7 +244,7 @@ export function LivePronunciationStudio({
           body: JSON.stringify(evt),
         });
       } catch {
-        // Non-blocking classroom sync
+        // non-blocking
       }
     },
     [sessionId, language]
@@ -244,12 +252,10 @@ export function LivePronunciationStudio({
 
   const playReferenceAudio = useCallback(() => {
     if (!exercise) return;
-    if (audioElRef.current) {
-      audioElRef.current.pause();
-    }
+    if (audioElRef.current) audioElRef.current.pause();
+
     if (exercise.audioSentenceId && /^spk-(id|en|de)-\d{2}$/.test(exercise.audioSentenceId)) {
-      const url = `/audio/speaking/${voiceGender}/${exercise.audioSentenceId}.mp3`;
-      const el = new Audio(url);
+      const el = new Audio(`/audio/speaking/${voiceGender}/${exercise.audioSentenceId}.mp3`);
       audioElRef.current = el;
       setPlayingSample(true);
       el.onended = () => setPlayingSample(false);
@@ -298,8 +304,7 @@ export function LivePronunciationStudio({
   const handleUtteranceComplete = useCallback(
     async (samples: Float32Array) => {
       const ex = activeExerciseRef.current;
-      if (!ex || analyzingLockRef.current) return;
-      if (fsmRef.current.getState() !== 'LISTENING') return;
+      if (!ex || analyzingLockRef.current || fsmRef.current.getState() !== 'LISTENING') return;
 
       analyzingLockRef.current = true;
       setStateSafe('ANALYZING', 'vad_utterance_complete');
@@ -326,26 +331,20 @@ export function LivePronunciationStudio({
         }
 
         void sendClassroomEvent(res, ex);
-
         setStateSafe('FEEDBACK', 'assessment_done');
 
-        // Continuous practice loop: move automatically after showing feedback briefly
-        if (res.status === 'scored' && (res.sentenceScore ?? 0) >= 0.72) {
-          autoNextTimerRef.current = window.setTimeout(() => {
-            if (fsmRef.current.getState() === 'FEEDBACK') {
+        autoNextTimerRef.current = window.setTimeout(() => {
+          if (fsmRef.current.getState() === 'FEEDBACK') {
+            if (res.status === 'scored' && (res.sentenceScore ?? 0) >= 0.72) {
               advanceToNextExercise();
-            }
-          }, 3600);
-        } else {
-          autoNextTimerRef.current = window.setTimeout(() => {
-            if (fsmRef.current.getState() === 'FEEDBACK') {
+            } else {
               vadRef.current.reset();
               setStateSafe('LISTENING', 'auto_retry');
             }
-          }, 3200);
-        }
+          }
+        }, 3500);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal menganalisis ucapan.');
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memeriksa ucapan.');
         setStateSafe('RECOVERING', 'analyze_error');
         vadRef.current.reset();
         setStateSafe('LISTENING', 'recovered');
@@ -362,7 +361,7 @@ export function LivePronunciationStudio({
 
     try {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Browser ini tidak mendukung akses mikrofon lokal.');
+        throw new Error('Browser ini belum mendukung mikrofon lokal.');
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -388,9 +387,7 @@ export function LivePronunciationStudio({
       calibFramesRef.current = [];
       frameCounterRef.current = 0;
 
-      // Lazy-start local phoneme model download in parallel without blocking mic capture
       void acousticEngine.loadModel(true);
-
       setStateSafe('CALIBRATING', 'mic_ready');
 
       worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
@@ -400,7 +397,6 @@ export function LivePronunciationStudio({
         const frame = new Float32Array(event.data);
         frameCounterRef.current += 1;
 
-        // Run real DSP every 4th frame (~128ms) for smooth real-time F1/F2 vowel tracking
         if (frameCounterRef.current % 4 === 0) {
           const dsp = analyzeAcousticFrame(frame, 16000);
           setMicLevelDb(dsp.rmsDb);
@@ -420,23 +416,13 @@ export function LivePronunciationStudio({
         if (state === 'CALIBRATING') {
           calibFramesRef.current.push(frame);
           if (calibFramesRef.current.length >= 18) {
-            // ~575 ms ambient noise floor calibration
-            const total = calibFramesRef.current.reduce((s, f) => s + f.length, 0);
-            const merged = new Float32Array(total);
-            let off = 0;
-            for (const f of calibFramesRef.current) {
-              merged.set(f, off);
-              off += f.length;
-            }
-            const rmsArr: number[] = [];
-            for (let i = 0; i + 512 <= merged.length; i += 512) {
+            const rmsArr: number[] = calibFramesRef.current.map((f) => {
               let sq = 0;
-              for (let k = 0; k < 512; k++) sq += merged[i + k] * merged[i + k];
-              rmsArr.push(20 * Math.log10(Math.max(Math.sqrt(sq / 512), 1e-6)));
-            }
+              for (let k = 0; k < f.length; k++) sq += f[k] * f[k];
+              return 20 * Math.log10(Math.max(Math.sqrt(sq / f.length), 1e-6));
+            });
             rmsArr.sort((a, b) => a - b);
-            const floor = rmsArr[Math.floor(rmsArr.length * 0.35)] ?? -52;
-            vadRef.current.setNoiseFloorDb(floor);
+            vadRef.current.setNoiseFloorDb(rmsArr[Math.floor(rmsArr.length * 0.35)] ?? -52);
             vadRef.current.reset();
             setStateSafe('PREPARING', 'calibration_complete');
             setStateSafe('LISTENING', 'ready_to_listen');
@@ -449,20 +435,19 @@ export function LivePronunciationStudio({
           if (tick.state === 'utterance_complete' && tick.utteranceSamples) {
             void handleUtteranceComplete(tick.utteranceSamples);
           } else if (tick.state === 'timeout_no_speech') {
-            setErrorMsg('Belum terdengar suara. Ucapkan kalimat di atas atau tekan Ulangi.');
+            setErrorMsg('Belum terdengar suara — bacakan kalimat di atas ya.');
             vadRef.current.reset();
           }
         }
       };
 
       source.connect(worklet);
-      // Do NOT connect worklet to destination (prevents feedback echo!)
     } catch (err) {
       stopSessionResources();
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : 'Izin mikrofon ditolak. Izinkan mikrofon di browser untuk memulai sesi live.'
+          : 'Izin mikrofon ditolak. Izinkan mikrofon di browser untuk mulai bicara.'
       );
       setStateSafe('ERROR', 'mic_failed');
     }
@@ -497,392 +482,309 @@ export function LivePronunciationStudio({
     fsmState === 'NEXT_EXERCISE';
 
   const micMeterPct = Math.max(0, Math.min(100, ((micLevelDb + 60) / 50) * 100));
-  const weakList = getWeakestPhonemes(profile, 4);
+  const weakList = getWeakestPhonemes(profile, 3);
   const autoDiff = selectAutoDifficulty(profile);
 
   return (
-    <div className="space-y-5">
-      {/* Main Continuous Practice Stage */}
-      <div className="overflow-hidden rounded-3xl border border-[#E7DFD3] bg-white shadow-[0_8px_28px_rgba(11,26,51,0.05)]">
-        {/* Top live status strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE7DA] bg-[#FBF6EE]/70 px-5 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-6">
+      {/* 1. CLEAN FOCAL PRACTICE STAGE (Listen -> Speak -> Auto Feedback) */}
+      <section className="overflow-hidden rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-[0_12px_36px_rgba(11,26,51,0.06)] sm:p-8">
+        {/* Minimal status row */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <span
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-extrabold ${
+              fsmState === 'LISTENING'
+                ? 'bg-emerald-100 text-emerald-800'
+                : fsmState === 'CALIBRATING' || fsmState === 'ANALYZING'
+                  ? 'bg-blue-100 text-blue-800'
+                  : fsmState === 'ERROR'
+                    ? 'bg-red-100 text-red-800'
+                    : 'bg-[#FBF6EE] text-[#0B1A33]'
+            }`}
+          >
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+              className={`h-2 w-2 rounded-full ${
                 fsmState === 'LISTENING'
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : fsmState === 'ANALYZING' || fsmState === 'CALIBRATING'
-                    ? 'bg-blue-100 text-blue-800'
-                    : fsmState === 'ERROR'
-                      ? 'bg-red-100 text-red-800'
-                      : 'bg-white text-[#0B1A33] border border-[#E7DFD3]'
+                  ? 'animate-pulse bg-emerald-500'
+                  : fsmState === 'ANALYZING'
+                    ? 'bg-blue-500'
+                    : 'bg-[#FF6B1A]'
               }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  fsmState === 'LISTENING'
-                    ? 'animate-pulse bg-emerald-500'
-                    : fsmState === 'ANALYZING'
-                      ? 'bg-blue-500'
-                      : 'bg-slate-400'
-                }`}
-              />
-              {getStateLabel(fsmState, uiLang)}
-            </span>
+            />
+            {FRIENDLY_STATE[fsmState]}
+          </span>
 
-            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#64748B] border border-[#E7DFD3]">
-              {DIFF_LABEL[autoDiff]}
-            </span>
-
-            {sessionId && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-[11px] font-bold text-[#165DFC]">
-                <Activity className="h-3 w-3" /> Kelas Live
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#64748B]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B]">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Audio 100% lokal</span>
-          </div>
+            Privat · tidak direkam
+          </span>
         </div>
 
-        {/* Active Sentence Display */}
-        <div className="p-5 sm:p-6">
-          {exercise && (
-            <>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                  {exercise.topic}
-                </span>
-                <div className="ml-auto flex flex-wrap items-center gap-1">
-                  {exercise.targetPhonemes.map((tp) => (
-                    <button
-                      key={tp}
-                      type="button"
-                      onClick={() => {
-                        setSelectedIpa(tp);
-                        setStudioTab('articulation');
-                      }}
-                      className="rounded-full bg-[#FFF3EB] px-2 py-0.5 font-mono text-[11px] font-bold text-[#B94100] hover:bg-[#FF6B1A] hover:text-white transition"
-                      title="Lihat panduan artikulasi bunyi ini"
-                    >
-                      /{tp}/
-                    </button>
-                  ))}
-                </div>
-              </div>
+        {/* Big readable sentence */}
+        {exercise && (
+          <div className="py-2 text-center sm:py-4">
+            <p
+              lang={exercise.language}
+              className="mx-auto max-w-2xl font-sans text-2xl font-black leading-snug tracking-tight text-[#0B1A33] sm:text-4xl"
+            >
+              {exercise.text}
+            </p>
+            <p className="mx-auto mt-2.5 max-w-xl text-sm text-[#64748B] sm:text-base">
+              {uiLang === 'en'
+                ? exercise.translationEn
+                : uiLang === 'de'
+                  ? exercise.translationDe
+                  : exercise.translationId}
+            </p>
+          </div>
+        )}
 
-              <p
-                lang={exercise.language}
-                className="font-sans text-2xl font-black leading-snug tracking-tight text-[#0B1A33] sm:text-3xl"
-              >
-                {exercise.text}
-              </p>
+        {/* Live microphone pulse bar */}
+        {isActive && (
+          <div className="mx-auto mt-4 flex max-w-md items-center gap-3">
+            <Mic className="h-4 w-4 shrink-0 text-[#FF6B1A]" />
+            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#EFE7DA]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#FF6B1A] transition-all duration-75"
+                style={{ width: `${micMeterPct}%` }}
+              />
+            </div>
+          </div>
+        )}
 
-              <p className="mt-2 text-sm text-[#64748B]">
-                {uiLang === 'en'
-                  ? exercise.translationEn
-                  : uiLang === 'de'
-                    ? exercise.translationDe
-                    : exercise.translationId}
-              </p>
-            </>
-          )}
-
-          {/* Live mic energy meter */}
-          {isActive && (
-            <div className="mt-4 flex items-center gap-3">
-              <Mic className="h-4 w-4 shrink-0 text-[#FF6B1A]" />
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EFE7DA]">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#FF6B1A] transition-all duration-75"
-                  style={{ width: `${micMeterPct}%` }}
-                />
-              </div>
-              <span className="w-12 text-right font-mono text-[11px] font-bold tabular-nums text-[#64748B]">
-                {Math.round(micLevelDb)} dB
+        {/* Model download progress (shown only while loading) */}
+        {(modelStatus.phase === 'loading_runtime' ||
+          modelStatus.phase === 'loading_model' ||
+          modelStatus.phase === 'fallback_wasm') && (
+          <div className="mx-auto mt-4 max-w-md rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-2.5">
+            <div className="mb-1 flex items-center justify-between text-xs font-bold text-blue-900">
+              <span className="inline-flex items-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Menyiapkan pendeteksi suara lokal...
               </span>
+              <span className="tabular-nums">{modelStatus.progress}%</span>
             </div>
-          )}
-
-          {/* Local phoneme model progress bar (lazy-loaded on demand) */}
-          {(modelStatus.phase === 'loading_runtime' ||
-            modelStatus.phase === 'loading_model' ||
-            modelStatus.phase === 'fallback_wasm') && (
-            <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50/70 p-3">
-              <div className="mb-1 flex items-center justify-between text-xs font-bold text-blue-900">
-                <span className="inline-flex items-center gap-1.5">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {modelStatus.message}
-                </span>
-                <span className="tabular-nums">{modelStatus.progress}%</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-blue-100">
-                <div
-                  className="h-full rounded-full bg-[#165DFC] transition-all"
-                  style={{ width: `${modelStatus.progress}%` }}
-                />
-              </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-blue-100">
+              <div
+                className="h-full rounded-full bg-[#165DFC] transition-all"
+                style={{ width: `${modelStatus.progress}%` }}
+              />
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Primary controls */}
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            {!isActive && fsmState !== 'PAUSED' ? (
-              <button
-                type="button"
-                onClick={() => void startLiveSession()}
-                className="nola-btn-primary inline-flex min-h-[44px] items-center gap-2 px-6"
-              >
-                <Mic className="h-4 w-4" />
-                <span>Mulai Sesi Live Adaptif</span>
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={handlePauseToggle}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#0B1A33] bg-white px-4 text-xs font-extrabold text-[#0B1A33] hover:bg-[#FBF6EE]"
-                >
-                  {fsmState === 'PAUSED' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                  <span>{fsmState === 'PAUSED' ? 'Lanjutkan' : 'Jeda'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    vadRef.current.reset();
-                    setLastResult(null);
-                    setStateSafe('LISTENING', 'manual_repeat');
-                  }}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-4 text-xs font-bold text-[#0B1A33]"
-                >
-                  <RotateCcw className="h-4 w-4" /> Ulangi
-                </button>
-                <button
-                  type="button"
-                  onClick={advanceToNextExercise}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-4 text-xs font-bold text-[#0B1A33]"
-                >
-                  <SkipForward className="h-4 w-4" /> Lewati
-                </button>
-                <button
-                  type="button"
-                  onClick={handleStop}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-red-600 px-4 text-xs font-extrabold text-white hover:bg-red-700"
-                >
-                  <Square className="h-3.5 w-3.5" /> Berhenti
-                </button>
-              </>
-            )}
-
-            {/* Reference Supertonic 3 INT8 MP3 button */}
-            <div className="ml-auto flex items-center gap-1.5">
-              <div className="flex rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[10px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => setVoiceGender('female')}
-                  className={`rounded-full px-2 py-1 ${voiceGender === 'female' ? 'bg-white text-[#0B1A33] shadow-2xs' : 'text-[#64748B]'}`}
-                >
-                  Cewek
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVoiceGender('male')}
-                  className={`rounded-full px-2 py-1 ${voiceGender === 'male' ? 'bg-white text-[#0B1A33] shadow-2xs' : 'text-[#64748B]'}`}
-                >
-                  Cowok
-                </button>
-              </div>
+        {/* 2 Crystal-Clear Primary Actions */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {!isActive && fsmState !== 'PAUSED' ? (
+            <>
               <button
                 type="button"
                 onClick={playReferenceAudio}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-3.5 text-xs font-bold text-[#0B1A33] hover:bg-[#FFF3EB]"
+                className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-[#0B1A33] bg-white px-6 text-sm font-extrabold text-[#0B1A33] transition hover:bg-[#FBF6EE]"
               >
-                <Volume2 className={`h-4 w-4 text-[#FF6B1A] ${playingSample ? 'animate-pulse' : ''}`} />
-                <span>Contoh</span>
+                <Volume2 className={`h-4 w-4 text-[#165DFC] ${playingSample ? 'animate-pulse' : ''}`} />
+                <span>Dengar Contoh</span>
               </button>
-            </div>
-          </div>
 
-          {errorMsg && (
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Backend badge */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#64748B]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF6EE] px-2.5 py-1">
-              <Cpu className="h-3 w-3 text-[#165DFC]" />
-              {modelStatus.phase === 'ready'
-                ? `Model Fonem: ${modelStatus.backend?.toUpperCase()} (wav2vec2-espeak)`
-                : modelStatus.phase === 'error'
-                  ? 'Model fonem belum siap (DSP lokal tetap aktif)'
-                  : 'Model fonem dimuat otomatis saat Mulai (opsional ~188–303 MB cache)'}
-            </span>
-            <span className="rounded-full bg-[#FBF6EE] px-2.5 py-1">
-              DSP: {dspKind === 'rust_wasm' ? 'Rust/WASM' : 'TypeScript'}
-            </span>
-          </div>
-
-          {/* Assessment Feedback Card */}
-          {lastResult && (
-            <div className="mt-5 space-y-3 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/60 p-4">
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${SUMMARY_COPY[lastResult.summaryKey].tone}`}
+              <button
+                type="button"
+                onClick={() => void startLiveSession()}
+                className="nola-btn-primary inline-flex h-12 items-center gap-2 px-8 text-sm"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" />
-                  {SUMMARY_COPY[lastResult.summaryKey].text}
-                </span>
-                {lastResult.sentenceScore !== null && (
-                  <span className="font-mono text-sm font-black tabular-nums">
-                    {Math.round(lastResult.sentenceScore * 100)}%
-                  </span>
-                )}
-              </div>
-
-              {/* Word & phoneme breakdown */}
-              {lastResult.isPhonemeLevel && lastResult.words.some((w) => w.phonemes.length > 0) && (
-                <div className="flex flex-wrap gap-2">
-                  {lastResult.words.map((w, idx) => (
-                    <div
-                      key={`${w.word}-${idx}`}
-                      className={`rounded-xl border px-2.5 py-1.5 ${
-                        w.status === 'correct'
-                          ? 'border-emerald-200 bg-emerald-50/70'
-                          : w.status === 'uncertain'
-                            ? 'border-slate-200 bg-white'
-                            : 'border-amber-200 bg-amber-50'
-                      }`}
-                    >
-                      <p className="text-xs font-extrabold text-[#0B1A33]">{w.word}</p>
-                      <div className="mt-0.5 flex flex-wrap gap-0.5 font-mono text-[10px]">
-                        {w.phonemes.map((ph, pIdx) => (
-                          <button
-                            key={`${ph.target}-${pIdx}`}
-                            type="button"
-                            onClick={() => {
-                              setSelectedIpa(ph.target);
-                              setStudioTab('articulation');
-                            }}
-                            title={ph.hint || `Target /${ph.target}/`}
-                            className={`rounded px-1 font-bold ${
-                              ph.status === 'correct'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : ph.status === 'uncertain'
-                                  ? 'bg-slate-100 text-slate-600'
-                                  : 'bg-red-100 text-red-800'
-                            }`}
-                          >
-                            {ph.target}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Fluency & confidence telemetry */}
-              <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-[#64748B]">
-                <span>Keyakinan: {Math.round(lastResult.confidence * 100)}%</span>
-                <span>Tempo: {lastResult.fluency.wordsPerMinute} kata/mnt</span>
-                <span>Jeda: {lastResult.fluency.pauseCount}</span>
-                <span>Kualitas Audio: {lastResult.audioQuality.flag}</span>
-                <span>Latensi lokal: {lastResult.inferenceMs} ms</span>
-              </div>
-            </div>
+                <Mic className="h-4 w-4" />
+                <span>Mulai Bicara</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handlePauseToggle}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#0B1A33] bg-white px-4 text-xs font-extrabold text-[#0B1A33]"
+              >
+                {fsmState === 'PAUSED' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                <span>{fsmState === 'PAUSED' ? 'Lanjut' : 'Jeda'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  vadRef.current.reset();
+                  setLastResult(null);
+                  setStateSafe('LISTENING', 'manual_repeat');
+                }}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-4 text-xs font-bold text-[#0B1A33]"
+              >
+                <RotateCcw className="h-4 w-4" /> Ulangi
+              </button>
+              <button
+                type="button"
+                onClick={advanceToNextExercise}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] px-4 text-xs font-bold text-[#0B1A33]"
+              >
+                <SkipForward className="h-4 w-4" /> Kalimat Lain
+              </button>
+              <button
+                type="button"
+                onClick={handleStop}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full bg-red-600 px-5 text-xs font-extrabold text-white hover:bg-red-700"
+              >
+                <Square className="h-3.5 w-3.5" /> Selesai
+              </button>
+            </>
           )}
         </div>
-      </div>
 
-      {/* Compact Adaptive Learner Summary */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-[#E7DFD3] bg-white p-3.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Estimasi Level</p>
-          <p className="mt-0.5 text-lg font-black tabular-nums text-[#0B1A33]">
-            {Math.round(profile.abilityEstimate * 100)}%
-          </p>
+        {/* Quiet secondary row: voice selector + compact progress summary */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-[#F4EDE3] pt-4 text-xs text-[#64748B]">
+          <div className="inline-flex rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setVoiceGender('female')}
+              className={`rounded-full px-2.5 py-0.5 ${voiceGender === 'female' ? 'bg-white text-[#0B1A33] shadow-2xs' : 'text-[#64748B]'}`}
+            >
+              Cewek
+            </button>
+            <button
+              type="button"
+              onClick={() => setVoiceGender('male')}
+              className={`rounded-full px-2.5 py-0.5 ${voiceGender === 'male' ? 'bg-white text-[#0B1A33] shadow-2xs' : 'text-[#64748B]'}`}
+            >
+              Cowok
+            </button>
+          </div>
+          <span>·</span>
+          <span>
+            Level <strong className="text-[#0B1A33]">{LEVEL_LABEL[autoDiff]}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            <strong className="tabular-nums text-[#0B1A33]">{profile.totalExercises}</strong> kalimat selesai
+          </span>
+          {weakList.length > 0 && (
+            <>
+              <span>·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIpa(weakList[0].phoneme);
+                  setActiveTool('mouth');
+                }}
+                className="font-bold text-[#B94100] underline-offset-2 hover:underline"
+              >
+                Fokus bunyi /{weakList[0].phoneme}/
+              </button>
+            </>
+          )}
         </div>
-        <div className="rounded-2xl border border-[#E7DFD3] bg-white p-3.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Latihan Selesai</p>
-          <p className="mt-0.5 text-lg font-black tabular-nums text-[#0B1A33]">
-            {profile.totalExercises}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-[#E7DFD3] bg-white p-3.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Minimal Pairs</p>
-          <p className="mt-0.5 text-lg font-black tabular-nums text-[#165DFC]">
-            {profile.minimalPairAttempts > 0 ? `${Math.round(profile.minimalPairAccuracy * 100)}%` : '—'}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-[#E7DFD3] bg-white p-3.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Fokus Berikutnya</p>
-          <p className="mt-0.5 truncate font-mono text-sm font-black text-[#B94100]">
-            {weakList.length > 0 ? weakList.map((w) => `/${w.phoneme}/`).join(' ') : 'Seimbang'}
-          </p>
-        </div>
-      </div>
 
-      {/* Progressive Disclosure Studio Tabs (Vowel Space, 3D Articulation, Lip Camera, Minimal Pairs) */}
-      <div className="space-y-3">
-        <div
-          role="tablist"
-          aria-label="Alat visualisasi pelafalan"
-          className="flex gap-1.5 overflow-x-auto rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs"
-        >
+        {errorMsg && (
+          <div className="mx-auto mt-4 flex max-w-md items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Friendly Feedback Result */}
+        {lastResult && (
+          <div className="mx-auto mt-5 max-w-2xl space-y-3 rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/70 p-4">
+            <div
+              className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold ${SUMMARY_COPY[lastResult.summaryKey].tone}`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {SUMMARY_COPY[lastResult.summaryKey].text}
+              </span>
+              {lastResult.sentenceScore !== null && (
+                <span className="font-mono text-base font-black tabular-nums">
+                  {Math.round(lastResult.sentenceScore * 100)}%
+                </span>
+              )}
+            </div>
+
+            {lastResult.isPhonemeLevel && lastResult.words.some((w) => w.phonemes.length > 0) && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {lastResult.words.map((w, idx) => (
+                  <div
+                    key={`${w.word}-${idx}`}
+                    className={`rounded-xl border px-3 py-1.5 text-center ${
+                      w.status === 'correct'
+                        ? 'border-emerald-200 bg-emerald-50'
+                        : w.status === 'uncertain'
+                          ? 'border-slate-200 bg-white'
+                          : 'border-amber-200 bg-amber-50'
+                    }`}
+                  >
+                    <p className="text-xs font-extrabold text-[#0B1A33]">{w.word}</p>
+                    <div className="mt-0.5 flex flex-wrap justify-center gap-0.5 font-mono text-[10px]">
+                      {w.phonemes.map((ph, pIdx) => (
+                        <button
+                          key={`${ph.target}-${pIdx}`}
+                          type="button"
+                          onClick={() => {
+                            setSelectedIpa(ph.target);
+                            setActiveTool('mouth');
+                          }}
+                          title={ph.hint || `Lihat cara ucap /${ph.target}/`}
+                          className={`rounded px-1 font-bold ${
+                            ph.status === 'correct'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : ph.status === 'uncertain'
+                                ? 'bg-slate-100 text-slate-600'
+                                : 'bg-red-100 text-red-800'
+                          }`}
+                        >
+                          {ph.target}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 2. THREE CLEAR, HIGH-IMPACT LEARNING TOOLS (No jargon!) */}
+      <section className="space-y-3">
+        <div className="grid grid-cols-3 gap-2">
           {(
             [
-              { id: 'vowel', label: 'Ruang Vokal', icon: Activity },
-              { id: 'articulation', label: 'Artikulasi 3D/2D', icon: Box },
-              { id: 'pairs', label: 'Minimal Pairs', icon: Layers },
-              { id: 'lip', label: 'Kamera Bibir', icon: Camera },
+              { id: 'mouth', title: 'Cara Gerak Mulut', sub: 'Lidah & bibir', icon: Sparkles },
+              { id: 'pairs', title: 'Kata Mirip', sub: 'Beda bunyi & arti', icon: Layers },
+              { id: 'vowel', title: 'Peta Suara', sub: 'Vokal & kamera', icon: Activity },
             ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = studioTab === tab.id;
+          ).map((tool) => {
+            const Icon = tool.icon;
+            const active = activeTool === tool.id;
             return (
               <button
-                key={tab.id}
+                key={tool.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStudioTab(tab.id)}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition ${
-                  active ? 'bg-[#0B1A33] text-white' : 'text-[#64748B] hover:text-[#0B1A33]'
+                onClick={() => setActiveTool(tool.id)}
+                className={`flex flex-col items-center rounded-2xl border-2 px-2 py-3 text-center transition sm:flex-row sm:justify-center sm:gap-2.5 sm:px-4 sm:text-left ${
+                  active
+                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white shadow-sm'
+                    : 'border-[#E7DFD3] bg-white text-[#0B1A33] hover:border-[#0B1A33]/30'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF6B1A]' : 'text-[#64748B]'}`} />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-extrabold sm:text-sm">{tool.title}</p>
+                  <p
+                    className={`hidden truncate text-[11px] sm:block ${
+                      active ? 'text-white/75' : 'text-[#64748B]'
+                    }`}
+                  >
+                    {tool.sub}
+                  </p>
+                </div>
               </button>
             );
           })}
         </div>
 
-        {studioTab === 'vowel' && (
-          <VowelSpaceChart
-            currentPoint={currentVowel}
-            trail={vowelTrail}
-            targetIpa={selectedIpa}
-            speakerStats={
-              profile.speakerProfile.f1MeanHz && profile.speakerProfile.f2MeanHz
-                ? {
-                    f1MeanHz: profile.speakerProfile.f1MeanHz,
-                    f1StdHz: profile.speakerProfile.f1StdHz ?? 120,
-                    f2MeanHz: profile.speakerProfile.f2MeanHz,
-                    f2StdHz: profile.speakerProfile.f2StdHz ?? 280,
-                    sampleCount: profile.speakerProfile.sampleCount,
-                  }
-                : null
-            }
-            dspEngine={dspKind}
-          />
-        )}
-
-        {studioTab === 'articulation' && (
+        {activeTool === 'mouth' && (
           <ArticulationViewer
             selectedIpa={selectedIpa}
             onSelectIpa={setSelectedIpa}
@@ -890,10 +792,12 @@ export function LivePronunciationStudio({
           />
         )}
 
-        {studioTab === 'pairs' && (
+        {activeTool === 'pairs' && (
           <MinimalPairsStudio
             language={language}
-            onSelectContrastPhoneme={(ipa) => setSelectedIpa(ipa)}
+            onSelectContrastPhoneme={(ipa) => {
+              setSelectedIpa(ipa);
+            }}
             onPracticePairResult={(correct) => {
               const next = updateMinimalPairOutcome(profileRef.current, correct);
               profileRef.current = next;
@@ -903,10 +807,60 @@ export function LivePronunciationStudio({
           />
         )}
 
-        {studioTab === 'lip' && (
-          <LipTrackerPanel onMetricsUpdate={setCameraLipMetrics} />
+        {activeTool === 'vowel' && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <VowelSpaceChart
+              currentPoint={currentVowel}
+              trail={vowelTrail}
+              targetIpa={selectedIpa}
+              speakerStats={
+                profile.speakerProfile.f1MeanHz && profile.speakerProfile.f2MeanHz
+                  ? {
+                      f1MeanHz: profile.speakerProfile.f1MeanHz,
+                      f1StdHz: profile.speakerProfile.f1StdHz ?? 120,
+                      f2MeanHz: profile.speakerProfile.f2MeanHz,
+                      f2StdHz: profile.speakerProfile.f2StdHz ?? 280,
+                      sampleCount: profile.speakerProfile.sampleCount,
+                    }
+                  : null
+              }
+              dspEngine={dspKind}
+            />
+            <LipTrackerPanel onMetricsUpdate={setCameraLipMetrics} />
+          </div>
         )}
-      </div>
+      </section>
+
+      {/* 3. COLLAPSIBLE TECHNICAL DETAILS (Clean for beginners, transparent for judges!) */}
+      <details className="group rounded-2xl border border-[#E7DFD3] bg-[#FBF6EE]/60 px-4 py-3 text-xs text-[#475569]">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-[#0B1A33]">
+          <span>Detail Teknis &amp; Privasi (untuk Guru &amp; Juri)</span>
+          <ChevronDown className="h-4 w-4 text-[#64748B] transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[#E7DFD3] pt-3 sm:grid-cols-2">
+          <p>
+            <strong>Mesin DSP:</strong> {dspKind === 'rust_wasm' ? 'Rust/WebAssembly (lokal)' : 'TypeScript fallback'}
+          </p>
+          <p>
+            <strong>Model Fonem:</strong>{' '}
+            {modelStatus.phase === 'ready'
+              ? `Siap (${modelStatus.backend?.toUpperCase()} · wav2vec2-espeak)`
+              : 'Lazy-load opsional (~188–303 MB cache browser)'}
+          </p>
+          <p>
+            <strong>Privasi Audio/Video:</strong> Seluruh pemrosesan berjalan 100% di browser. Tidak ada audio atau video yang diunggah ke server.
+          </p>
+          <p>
+            <strong>Sinkronisasi Kelas:</strong>{' '}
+            {sessionId ? `Terhubung ke sesi kelas (${sessionId}) — hanya metadata anonim per fonem.` : 'Mode belajar mandiri.'}
+          </p>
+          {lastResult && (
+            <p className="sm:col-span-2 font-mono text-[11px] text-[#64748B]">
+              Last run: confidence={Math.round(lastResult.confidence * 100)}% · wpm={lastResult.fluency.wordsPerMinute} · quality={lastResult.audioQuality.flag} · latency={lastResult.inferenceMs}ms
+            </p>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

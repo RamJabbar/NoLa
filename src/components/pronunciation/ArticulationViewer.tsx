@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Box, Eye, Layers } from 'lucide-react';
+import { ArrowLeftRight, Eye, Pause, Play } from 'lucide-react';
 import {
   ARTICULATION_TARGETS,
   getArticulationTarget,
@@ -16,399 +16,445 @@ interface ArticulationViewerProps {
   cameraLipMetrics?: LipMetrics | null;
 }
 
-function SagittalSvgFallback({
-  target,
-  cameraLipMetrics,
-}: {
-  target: ArticulationTarget;
-  cameraLipMetrics?: LipMetrics | null;
-}) {
-  // Smooth SVG coordinates inside 300x210 sagittal cross-section
-  const jawDrop = target.jawOpen * 22;
-  const lipRoundX = target.lipRounding * 14;
-  const lipOpenGap = 6 + target.lipOpen * 20;
+const COMPARE_PRESETS: Array<{ label: string; pair: [string, string]; note: string }> = [
+  {
+    label: 'Tür vs Tier',
+    pair: ['yː', 'iː'],
+    note: 'Lidah tetap di depan! Cuma bibir yang membulat (Tür) vs melebar (Tier).',
+  },
+  {
+    label: 'sheep vs ship',
+    pair: ['iː', 'ɪ'],
+    note: 'sheep lidah lebih tinggi & tegang; ship turun sedikit dan lebih rileks.',
+  },
+  {
+    label: 'schön vs a',
+    pair: ['øː', 'a'],
+    note: 'Bandingkan bibir bulat depan (schön) vs rahang terbuka lebar (a).',
+  },
+  {
+    label: 'ng vs th',
+    pair: ['ŋ', 'θ'],
+    note: 'ng mengalirkan udara lewat hidung; th menyelipkan ujung lidah di gigi.',
+  },
+];
 
-  const tongueTipX = 76 + target.tongueTipX * 95;
-  const tongueTipY = 148 - target.tongueTipY * 72;
-  const tongueBodyX = 112 + target.tongueBodyX * 102;
-  const tongueBodyY = 152 - target.tongueBodyY * 76;
-
-  return (
-    <svg
-      viewBox="0 0 300 210"
-      className="h-52 w-full rounded-xl border border-[#EFE7DA] bg-[#FBF6EE]"
-      role="img"
-      aria-label={`Diagram penampang artikulasi target untuk fonem ${target.ipa}`}
-    >
-      {/* Head / Hard & Soft Palate silhouette */}
-      <path
-        d="M 55 42 C 110 20, 210 24, 245 78 L 245 190"
-        fill="none"
-        stroke="#94A3B8"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      {/* Hard palate & alveolar ridge */}
-      <path
-        d="M 78 74 Q 112 52 162 56 Q 198 58 214 76"
-        fill="none"
-        stroke="#0B1A33"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-      {/* Velum / soft palate (lowered for nasals) */}
-      <path
-        d={target.nasal ? 'M 206 72 Q 214 96 220 112' : 'M 206 72 Q 222 80 232 90'}
-        fill="none"
-        stroke={target.nasal ? '#165DFC' : '#0B1A33'}
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      {target.nasal && (
-        <text x="218" y="48" fontSize="10" fill="#165DFC" fontWeight="700">
-          Aliran Hidung
-        </text>
-      )}
-
-      {/* Upper & lower teeth */}
-      <rect x="64" y="74" width="9" height="16" rx="2" fill="#FFFFFF" stroke="#0B1A33" strokeWidth="1.5" />
-      <rect
-        x={64 + target.jawOpen * 2}
-        y={92 + jawDrop * 0.65}
-        width="9"
-        height="15"
-        rx="2"
-        fill="#FFFFFF"
-        stroke="#0B1A33"
-        strokeWidth="1.5"
-      />
-
-      {/* Lips (target orange dashed outline) */}
-      <ellipse
-        cx={52 - lipRoundX}
-        cy={76}
-        rx={9 + target.lipRounding * 5}
-        ry={7}
-        fill="#FF6B1A"
-        opacity="0.88"
-      />
-      <ellipse
-        cx={52 - lipRoundX}
-        cy={76 + lipOpenGap}
-        rx={9 + target.lipRounding * 5}
-        ry={7}
-        fill="#FF6B1A"
-        opacity="0.88"
-      />
-
-      {/* Optional camera lip marker (blue ring only — NEVER claims tongue tracking) */}
-      {cameraLipMetrics && (
-        <line
-          x1="34"
-          y1={76}
-          x2="34"
-          y2={76 + 10 + cameraLipMetrics.mouthOpenness * 26}
-          stroke="#165DFC"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Jaw base */}
-      <path
-        d={`M 58 ${126 + jawDrop * 0.8} Q 130 ${168 + jawDrop} 214 156`}
-        fill="none"
-        stroke="#64748B"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-
-      {/* Tongue body (smooth target curve) */}
-      <path
-        d={`M 82 ${148 + jawDrop * 0.3} Q ${tongueTipX} ${tongueTipY} ${tongueBodyX} ${tongueBodyY} Q 214 ${106} 214 166 L 214 185 L 82 185 Z`}
-        fill="rgba(255, 107, 26, 0.25)"
-        stroke="#FF6B1A"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-
-      {/* Voicing indicator at larynx */}
-      <circle
-        cx="236"
-        cy="176"
-        r="7"
-        fill={target.voiced ? '#10B981' : '#CBD5E1'}
-        stroke="#0B1A33"
-        strokeWidth="1.5"
-      />
-      <text x="150" y="196" fontSize="10" fill="#475569" fontWeight="600">
-        Pita Suara: {target.voiced ? 'Bergetar (Voiced)' : 'Tidak (Voiceless)'}
-      </text>
-
-      {/* Direct label */}
-      <text x="16" y="24" fontSize="13" fill="#0B1A33" fontWeight="800" fontFamily="monospace">
-        /{target.ipa}/
-      </text>
-      <text x="16" y="39" fontSize="9.5" fill="#64748B" fontWeight="600">
-        Referensi Target IPA
-      </text>
-    </svg>
-  );
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
 
+function interpolateTarget(a: ArticulationTarget, b: ArticulationTarget, t: number) {
+  return {
+    tongueTipX: lerp(a.tongueTipX, b.tongueTipX, t),
+    tongueTipY: lerp(a.tongueTipY, b.tongueTipY, t),
+    tongueBodyX: lerp(a.tongueBodyX, b.tongueBodyX, t),
+    tongueBodyY: lerp(a.tongueBodyY, b.tongueBodyY, t),
+    jawOpen: lerp(a.jawOpen, b.jawOpen, t),
+    lipRounding: lerp(a.lipRounding, b.lipRounding, t),
+    lipOpen: lerp(a.lipOpen, b.lipOpen, t),
+    nasal: t < 0.5 ? a.nasal : b.nasal,
+    voiced: t < 0.5 ? a.voiced : b.voiced,
+  };
+}
+
+/**
+ * Studio-grade Animated Sagittal Vocal-Tract Viewer.
+ * Replaces primitive 3D boxes/spheres with a crystal-clear, 60 FPS anatomical cross-section
+ * showing smooth tongue/jaw/lip morphing, velum/nasal opening, airflow streamlines,
+ * vocal-fold vibration, and 1-click contrast comparison (e.g. Tür /yː/ vs Tier /iː/).
+ */
 export function ArticulationViewer({
   selectedIpa,
   onSelectIpa,
   cameraLipMetrics,
 }: ArticulationViewerProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [mode, setMode] = useState<'3d' | '2d'>('2d');
-  const [webglError, setWebglError] = useState<string | null>(null);
-  const target = getArticulationTarget(selectedIpa);
+  const activeTarget = getArticulationTarget(selectedIpa);
+  const [compareIdx, setCompareIdx] = useState<number | null>(null);
+  const [playingCompare, setPlayingCompare] = useState(false);
 
-  // Respect prefers-reduced-motion: default to calm 2D sagittal view, let user opt into 3D
+  // Smooth animation state interpolated via requestAnimationFrame
+  const prevTargetRef = useRef<ArticulationTarget>(activeTarget);
+  const animStartRef = useRef<number>(0);
+  const [pose, setPose] = useState(() => interpolateTarget(activeTarget, activeTarget, 1));
+  const [flowPhase, setFlowPhase] = useState(0);
+
+  // Auto-cycle contrast pair when "Bandingkan" animation is playing
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!reduced) {
-      setMode('3d');
+    if (compareIdx === null || !playingCompare) return;
+    const preset = COMPARE_PRESETS[compareIdx];
+    const timer = window.setInterval(() => {
+      const nextIpa = selectedIpa === preset.pair[0] ? preset.pair[1] : preset.pair[0];
+      onSelectIpa(nextIpa);
+    }, 1700);
+    return () => window.clearInterval(timer);
+  }, [compareIdx, playingCompare, selectedIpa, onSelectIpa]);
+
+  // Smooth morph transition whenever target phoneme changes
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      prevTargetRef.current = activeTarget;
+      setPose(interpolateTarget(activeTarget, activeTarget, 1));
+      return;
     }
-  }, []);
 
-  // Three.js lazy WebGL vocal-tract model with rotate/zoom & smooth transitions
-  const targetRef = useRef(target);
-  targetRef.current = target;
-  const lipRef = useRef(cameraLipMetrics);
-  lipRef.current = cameraLipMetrics;
+    const from = prevTargetRef.current;
+    animStartRef.current = performance.now();
+    let raf = 0;
 
-  useEffect(() => {
-    if (mode !== '3d' || !containerRef.current) return;
-    let disposed = false;
-    let rafId = 0;
-    let cleanupFn: (() => void) | null = null;
-
-    import('three')
-      .then((THREE) => {
-        if (disposed || !containerRef.current) return;
-        const container = containerRef.current;
-        const width = container.clientWidth || 340;
-        const height = 220;
-
-        let renderer: InstanceType<typeof THREE.WebGLRenderer>;
-        try {
-          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        } catch {
-          setWebglError('WebGL tidak tersedia — menggunakan tampilan 2D.');
-          setMode('2d');
-          return;
-        }
-
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-        renderer.setSize(width, height);
-        container.innerHTML = '';
-        container.appendChild(renderer.domElement);
-
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color('#FBF6EE');
-
-        const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-        let azimuth = 0.35;
-        let polar = 1.48;
-        let radius = 6.2;
-
-        const updateCam = () => {
-          camera.position.set(
-            radius * Math.sin(polar) * Math.sin(azimuth),
-            radius * Math.cos(polar),
-            radius * Math.sin(polar) * Math.cos(azimuth)
-          );
-          camera.lookAt(0, 0.1, 0);
-        };
-        updateCam();
-
-        scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-        const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        keyLight.position.set(3, 5, 4);
-        scene.add(keyLight);
-
-        const group = new THREE.Group();
-        scene.add(group);
-
-        // Hard Palate arch
-        const palateGeo = new THREE.TorusGeometry(1.15, 0.16, 12, 28, Math.PI * 0.9);
-        const palateMat = new THREE.MeshStandardMaterial({ color: 0x0b1a33, roughness: 0.7 });
-        const palate = new THREE.Mesh(palateGeo, palateMat);
-        palate.position.set(0.1, 0.55, 0);
-        palate.rotation.z = 0.18;
-        group.add(palate);
-
-        // Upper & Lower Teeth
-        const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
-        const upperTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.9), toothMat);
-        upperTeeth.position.set(-1.05, 0.32, 0);
-        group.add(upperTeeth);
-
-        const lowerTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.25, 0.85), toothMat);
-        lowerTeeth.position.set(-1.05, -0.2, 0);
-        group.add(lowerTeeth);
-
-        // Lips (rounded torus ring)
-        const lipMat = new THREE.MeshStandardMaterial({ color: 0xff6b1a, roughness: 0.5 });
-        const lips = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.11, 14, 28), lipMat);
-        lips.rotation.y = Math.PI / 2;
-        lips.position.set(-1.55, 0.08, 0);
-        group.add(lips);
-
-        // Tongue (smooth ellipsoid morphing smoothly to target IPA height/backness)
-        const tongueMat = new THREE.MeshStandardMaterial({ color: 0xe85d3c, roughness: 0.65 });
-        const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 18), tongueMat);
-        tongue.scale.set(1.5, 0.55, 0.9);
-        tongue.position.set(0.05, -0.25, 0);
-        group.add(tongue);
-
-        // Jaw floor
-        const jawMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
-        const jaw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.05), jawMat);
-        jaw.position.set(-0.05, -0.85, 0);
-        group.add(jaw);
-
-        // Pointer orbit & wheel zoom
-        let dragging = false;
-        let lastX = 0;
-        let lastY = 0;
-        const onDown = (e: PointerEvent) => {
-          dragging = true;
-          lastX = e.clientX;
-          lastY = e.clientY;
-        };
-        const onMove = (e: PointerEvent) => {
-          if (!dragging) return;
-          azimuth -= (e.clientX - lastX) * 0.012;
-          polar = Math.max(0.6, Math.min(2.3, polar - (e.clientY - lastY) * 0.01));
-          lastX = e.clientX;
-          lastY = e.clientY;
-          updateCam();
-        };
-        const onUp = () => {
-          dragging = false;
-        };
-        const onWheel = (e: WheelEvent) => {
-          e.preventDefault();
-          radius = Math.max(3.8, Math.min(9.5, radius + e.deltaY * 0.004));
-          updateCam();
-        };
-
-        const dom = renderer.domElement;
-        dom.style.cursor = 'grab';
-        dom.addEventListener('pointerdown', onDown);
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
-        dom.addEventListener('wheel', onWheel, { passive: false });
-
-        const animate = () => {
-          if (disposed) return;
-          const t = targetRef.current;
-          const lipObs = lipRef.current;
-
-          // Smoothly interpolate toward phonetic target configuration
-          const tx = -0.3 + t.tongueBodyX * 0.95;
-          const ty = -0.58 + t.tongueBodyY * 0.72;
-          tongue.position.x += (tx - tongue.position.x) * 0.12;
-          tongue.position.y += (ty - tongue.position.y) * 0.12;
-
-          const jawY = -0.62 - t.jawOpen * 0.45;
-          jaw.position.y += (jawY - jaw.position.y) * 0.12;
-          lowerTeeth.position.y += (0.04 - t.jawOpen * 0.55 - lowerTeeth.position.y) * 0.12;
-
-          const roundFactor = lipObs ? t.lipRounding * 0.65 + lipObs.lipRounding * 0.35 : t.lipRounding;
-          const openFactor = lipObs ? t.lipOpen * 0.65 + lipObs.mouthOpenness * 0.35 : t.lipOpen;
-          lips.position.x += (-1.42 - roundFactor * 0.28 - lips.position.x) * 0.12;
-          lips.scale.x += (1.15 - roundFactor * 0.42 - lips.scale.x) * 0.12;
-          lips.scale.y += (0.68 + openFactor * 0.65 - lips.scale.y) * 0.12;
-
-          renderer.render(scene, camera);
-          rafId = requestAnimationFrame(animate);
-        };
-        rafId = requestAnimationFrame(animate);
-
-        cleanupFn = () => {
-          cancelAnimationFrame(rafId);
-          dom.removeEventListener('pointerdown', onDown);
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          dom.removeEventListener('wheel', onWheel);
-          renderer.dispose();
-        };
-      })
-      .catch(() => {
-        if (!disposed) {
-          setWebglError('Gagal memuat 3D — menggunakan fallback 2D.');
-          setMode('2d');
-        }
-      });
-
-    return () => {
-      disposed = true;
-      cleanupFn?.();
+    const tick = (now: number) => {
+      const elapsed = now - animStartRef.current;
+      const rawT = Math.min(1, elapsed / 420);
+      // Smooth cubic ease-out
+      const t = 1 - Math.pow(1 - rawT, 3);
+      setPose(interpolateTarget(from, activeTarget, t));
+      setFlowPhase((now * 0.004) % 1);
+      if (rawT < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        prevTargetRef.current = activeTarget;
+      }
     };
-  }, [mode]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [activeTarget]);
+
+  // Anatomical SVG coordinate mapping inside 440 x 260 sagittal profile
+  const jawDrop = pose.jawOpen * 26;
+  const lipProtrude = pose.lipRounding * 18;
+  const lipGap = 7 + pose.lipOpen * 24;
+
+  // Tongue spline points
+  const tTipX = 114 + pose.tongueTipX * 92;
+  const tTipY = 178 - pose.tongueTipY * 86;
+  const tDorsX = 166 + pose.tongueBodyX * 114;
+  const tDorsY = 184 - pose.tongueBodyY * 94;
+  const tBackX = 290 + pose.tongueBodyX * 10;
+  const tBackY = 118 + (1 - pose.tongueBodyY) * 26;
+
+  const lipCenterX = 88 - lipProtrude;
+  const upperLipY = 116;
+  const lowerLipY = 116 + lipGap + jawDrop * 0.45;
+
+  // Optional subtle blend indicator from live camera lips (blue guide bar outside lips)
+  const camOpenHeight = cameraLipMetrics ? 10 + cameraLipMetrics.mouthOpenness * 34 : 0;
 
   return (
-    <div className="rounded-2xl border border-[#E7DFD3] bg-white p-4">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <div className="rounded-3xl border border-[#E7DFD3] bg-white p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1A33]">
-            Panduan Artikulasi Interaktif
+          <h3 className="text-base font-black text-[#0B1A33]">
+            Cara Gerak Mulut &amp; Lidah
           </h3>
-          <p className="text-[11px] text-[#64748B]">
-            Geser untuk putar · scroll untuk zoom (mode 3D)
+          <p className="text-xs text-[#64748B]">
+            Lihat posisi lidah, bibir, dan aliran udara untuk setiap bunyi sulit.
           </p>
         </div>
-        <div className="flex rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5">
-          <button
-            type="button"
-            onClick={() => setMode('3d')}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
-              mode === '3d' ? 'bg-[#0B1A33] text-white' : 'text-[#64748B]'
-            }`}
-          >
-            <Box className="h-3 w-3" /> 3D
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('2d')}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
-              mode === '2d' ? 'bg-[#0B1A33] text-white' : 'text-[#64748B]'
-            }`}
-          >
-            <Layers className="h-3 w-3" /> 2D
-          </button>
+
+        {/* Plain-language label pill showing current sound */}
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#FFD7BE] bg-[#FFF3EB] px-3 py-1">
+          <span className="font-mono text-sm font-black text-[#B94100]">/{activeTarget.ipa}/</span>
+          <span className="text-xs font-bold text-[#7C2D12]">
+            {activeTarget.label.replace(/^[^ ]+\s*/, '')}
+          </span>
         </div>
       </div>
 
-      {webglError && (
-        <p className="mb-2 text-[11px] font-medium text-amber-700">{webglError}</p>
-      )}
+      {/* Main High-Clarity Anatomical Cross-Section */}
+      <div className="flex justify-center overflow-hidden rounded-2xl border border-[#EFE7DA] bg-gradient-to-b from-[#FBF6EE] to-[#F6EFE3] px-2 py-1">
+        <svg
+          viewBox="0 0 440 260"
+          className="h-auto max-h-[290px] w-full max-w-[500px]"
+          role="img"
+          aria-label={`Diagram penampang artikulasi untuk bunyi ${activeTarget.ipa}`}
+        >
+          <defs>
+            <linearGradient id="nolaTongueGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FF7A38" stopOpacity="0.92" />
+              <stop offset="100%" stopColor="#D9481E" stopOpacity="0.88" />
+            </linearGradient>
+            <linearGradient id="nolaSkinGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FDF8F2" />
+              <stop offset="100%" stopColor="#EDE2D3" />
+            </linearGradient>
+            <linearGradient id="nolaOralBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#3B1D24" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#3B1D24" stopOpacity="0.06" />
+            </linearGradient>
+          </defs>
 
-      {mode === '3d' ? (
-        <div
-          ref={containerRef}
-          className="h-[220px] w-full overflow-hidden rounded-xl border border-[#EFE7DA] bg-[#FBF6EE]"
-        />
-      ) : (
-        <SagittalSvgFallback target={target} cameraLipMetrics={cameraLipMetrics} />
-      )}
+          {/* Subtle anatomical head silhouette */}
+          <path
+            d="M 105 24 C 175 4, 290 12, 344 68 C 366 94, 368 158, 358 242 L 138 242 C 118 222, 108 198, 104 176 L 90 164 C 82 156, 82 146, 90 140 L 84 128 L 86 112 L 64 98 C 58 92, 62 82, 74 72 L 96 52 Z"
+            fill="url(#nolaSkinGrad)"
+            stroke="#CBBBA6"
+            strokeWidth="2"
+          />
 
-      {/* Phoneme selector strip */}
+          {/* Nasal cavity */}
+          <path
+            d="M 102 68 C 142 36, 232 32, 278 58 C 304 72, 314 96, 312 126 L 274 106 C 254 88, 224 78, 180 78 C 146 78, 124 84, 104 86 Z"
+            fill={pose.nasal ? 'rgba(22, 93, 252, 0.18)' : 'rgba(11, 26, 51, 0.05)'}
+            stroke={pose.nasal ? '#165DFC' : '#94A3B8'}
+            strokeWidth={pose.nasal ? '2' : '1.2'}
+            strokeDasharray={pose.nasal ? '0' : '4 3'}
+          />
+
+          {/* Oral cavity interior shading */}
+          <path
+            d={`M 102 92 C 142 82, 228 80, 276 102 L 320 126 L 320 228 L 116 228 L 104 ${140 + jawDrop * 0.6} Z`}
+            fill="url(#nolaOralBg)"
+          />
+
+          {/* Throat / Pharynx tube */}
+          <path
+            d="M 294 126 C 318 134, 326 168, 326 232"
+            fill="none"
+            stroke="#94A3B8"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+
+          {/* Hard palate & alveolar ridge */}
+          <path
+            d="M 118 96 C 142 78, 206 76, 256 90"
+            fill="none"
+            stroke="#0B1A33"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+
+          {/* Soft palate / velum (lowers for nasal sounds like /ŋ/) */}
+          <path
+            d={
+              pose.nasal
+                ? 'M 254 90 Q 272 114 274 134'
+                : 'M 254 90 Q 278 96 296 104'
+            }
+            fill="none"
+            stroke={pose.nasal ? '#165DFC' : '#334155'}
+            strokeWidth="5.5"
+            strokeLinecap="round"
+          />
+
+          {/* Airflow streamlines (visual teaching cue!) */}
+          <path
+            d={`M 304 206 C 304 164, 286 122, 228 110 C 174 98, 122 108, ${lipCenterX - 28} ${upperLipY + lipGap * 0.5}`}
+            fill="none"
+            stroke={pose.voiced ? '#10B981' : '#165DFC'}
+            strokeWidth="2.5"
+            strokeDasharray="6 8"
+            strokeDashoffset={-flowPhase * 28}
+            opacity="0.72"
+            strokeLinecap="round"
+          />
+          {pose.nasal && (
+            <path
+              d="M 296 174 C 296 122, 276 74, 212 60 C 158 48, 108 62, 54 68"
+              fill="none"
+              stroke="#165DFC"
+              strokeWidth="2.5"
+              strokeDasharray="6 8"
+              strokeDashoffset={-flowPhase * 28}
+              opacity="0.88"
+              strokeLinecap="round"
+            />
+          )}
+
+          {/* Upper & lower teeth */}
+          <rect
+            x="105"
+            y="96"
+            width="11"
+            height="19"
+            rx="3"
+            fill="#FFFFFF"
+            stroke="#0B1A33"
+            strokeWidth="1.8"
+          />
+          <rect
+            x={105 + pose.jawOpen * 3}
+            y={122 + jawDrop * 0.72}
+            width="11"
+            height="18"
+            rx="3"
+            fill="#FFFFFF"
+            stroke="#0B1A33"
+            strokeWidth="1.8"
+          />
+
+          {/* Tongue (smooth anatomical gradient curve) */}
+          <path
+            d={`M 118 ${186 + jawDrop * 0.42}
+                C ${tTipX - 18} ${tTipY + 12}, ${tTipX} ${tTipY}, ${tDorsX - 20} ${tDorsY}
+                C ${tDorsX + 20} ${tDorsY - 2}, ${tBackX - 16} ${tBackY}, ${tBackX} ${tBackY + 16}
+                L ${tBackX} 230
+                L 124 230 Z`}
+            fill="url(#nolaTongueGrad)"
+            stroke="#9A2B0E"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          {/* Tongue highlight ridge */}
+          <path
+            d={`M ${tTipX + 4} ${tTipY + 6} Q ${tDorsX - 12} ${tDorsY + 6} ${tBackX - 26} ${tBackY + 16}`}
+            fill="none"
+            stroke="#FFD6C2"
+            strokeWidth="3"
+            strokeLinecap="round"
+            opacity="0.7"
+          />
+
+          {/* Jaw floor line */}
+          <path
+            d={`M 96 ${158 + jawDrop * 0.78} Q 178 ${212 + jawDrop * 0.9} 290 218`}
+            fill="none"
+            stroke="#786C5F"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+
+          {/* Upper & lower lips (visibly protrude for rounded vowels /yː/, /øː/, /uː/) */}
+          <ellipse
+            cx={lipCenterX}
+            cy={upperLipY}
+            rx={11 + pose.lipRounding * 7}
+            ry={8.5}
+            fill="#E85D3C"
+            stroke="#7C2D12"
+            strokeWidth="1.8"
+          />
+          <ellipse
+            cx={lipCenterX}
+            cy={lowerLipY}
+            rx={11 + pose.lipRounding * 7}
+            ry={9}
+            fill="#E85D3C"
+            stroke="#7C2D12"
+            strokeWidth="1.8"
+          />
+
+          {/* Optional live camera lip-opening bar (clearly separated from tongue!) */}
+          {cameraLipMetrics && (
+            <g>
+              <line
+                x1="46"
+                y1={upperLipY}
+                x2="46"
+                y2={upperLipY + camOpenHeight}
+                stroke="#165DFC"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+              <text x="20" y={upperLipY - 10} fontSize="9.5" fill="#165DFC" fontWeight="700">
+                Kamera
+              </text>
+            </g>
+          )}
+
+          {/* Vocal folds indicator at larynx */}
+          <g transform="translate(310, 212)">
+            {pose.voiced && (
+              <circle r="13" fill="#10B981" opacity={0.18 + flowPhase * 0.14} />
+            )}
+            <circle
+              r="7.5"
+              fill={pose.voiced ? '#10B981' : '#CBD5E1'}
+              stroke="#0B1A33"
+              strokeWidth="1.8"
+            />
+          </g>
+
+          {/* Direct clean Indonesian callout labels */}
+          <text x="150" y="64" fontSize="10" fill={pose.nasal ? '#165DFC' : '#64748B'} fontWeight="700">
+            {pose.nasal ? 'Udara keluar lewat hidung' : 'Rongga hidung tertutup'}
+          </text>
+          <text x="180" y="102" fontSize="9.5" fill="#0B1A33" fontWeight="700">
+            Langit-langit
+          </text>
+          <text x="172" y="218" fontSize="10.5" fill="#FFFFFF" fontWeight="800">
+            Lidah
+          </text>
+          <text x="330" y="215" fontSize="9.5" fill="#334155" fontWeight="700">
+            {pose.voiced ? 'Bergetar' : 'Tanpa getar'}
+          </text>
+          <text x="16" y={lowerLipY + 26} fontSize="9.5" fill="#7C2D12" fontWeight="700">
+            {pose.lipRounding > 0.6
+              ? 'Bibir bulat maju'
+              : pose.lipRounding < 0.2
+                ? 'Bibir melebar'
+                : 'Bibir rileks'}
+          </text>
+        </svg>
+      </div>
+
+      {/* Plain-language instruction card */}
+      <p className="mt-3 rounded-2xl bg-[#FBF6EE] px-4 py-2.5 text-sm leading-relaxed text-[#1E293B]">
+        <strong className="text-[#B94100]">Tips cepat:</strong> {activeTarget.instructionId}
+      </p>
+
+      {/* One-Click Pair Comparison (HIGH IMPACT learning feature!) */}
+      <div className="mt-3">
+        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+          <ArrowLeftRight className="h-3.5 w-3.5 text-[#FF6B1A]" />
+          Bandingkan Gerak Dua Bunyi (Otomatis)
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {COMPARE_PRESETS.map((preset, idx) => {
+            const active = compareIdx === idx;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  if (active) {
+                    setPlayingCompare((p) => !p);
+                  } else {
+                    setCompareIdx(idx);
+                    setPlayingCompare(true);
+                    onSelectIpa(preset.pair[0]);
+                  }
+                }}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+                  active
+                    ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
+                    : 'border-[#E7DFD3] bg-white text-[#0B1A33] hover:bg-[#FFF3EB]'
+                }`}
+              >
+                {active && playingCompare ? (
+                  <Pause className="h-3 w-3 text-[#FF6B1A]" />
+                ) : (
+                  <Play className="h-3 w-3 text-[#FF6B1A]" />
+                )}
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {compareIdx !== null && (
+          <p className="mt-1.5 text-xs font-medium text-[#165DFC]">
+            {COMPARE_PRESETS[compareIdx].note}
+          </p>
+        )}
+      </div>
+
+      {/* Sound picker strip */}
       <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
         {ARTICULATION_TARGETS.map((item) => {
-          const active = item.ipa === target.ipa;
+          const active = item.ipa === activeTarget.ipa;
           return (
             <button
               key={item.ipa}
               type="button"
-              onClick={() => onSelectIpa(item.ipa)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 font-mono text-xs font-bold transition ${
+              onClick={() => {
+                setPlayingCompare(false);
+                setCompareIdx(null);
+                onSelectIpa(item.ipa);
+              }}
+              className={`shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-bold transition ${
                 active
                   ? 'border-[#FF6B1A] bg-[#FF6B1A] text-white'
                   : 'border-[#E7DFD3] bg-[#FBF6EE] text-[#0B1A33] hover:bg-[#FFF3EB]'
@@ -420,22 +466,13 @@ export function ArticulationViewer({
         })}
       </div>
 
-      <p className="mt-2 rounded-xl bg-[#FBF6EE] px-3 py-2 text-xs leading-relaxed text-[#334155]">
-        <strong className="font-mono text-[#B94100]">/{target.ipa}/</strong> — {target.instructionId}
+      {/* Honest scientific note */}
+      <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#64748B]">
+        <Eye className="h-3.5 w-3.5 shrink-0" />
+        <span>
+          Diagram ini adalah <strong>contoh posisi target</strong> (bukan pelacakan lidah lewat kamera).
+        </span>
       </p>
-
-      {/* Honest scientific distinction */}
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] font-semibold text-[#64748B]">
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-[#FF6B1A]" /> Target Referensi (IPA)
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-[#165DFC]" /> Estimasi Bibir Kamera (sekunder)
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Eye className="h-3 w-3" /> Kamera tidak dapat melihat posisi lidah
-        </span>
-      </div>
     </div>
   );
 }

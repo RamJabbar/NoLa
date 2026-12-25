@@ -313,36 +313,31 @@ def main():
             lang_ok = lang_ok and ok
         record("Language switcher ID/EN/DE works", lang_ok)
 
-        # 6. Exercise all Progressive Disclosure Studio Tabs
-        ff.click_text("Artikulasi 3D/2D", "button")
-        time.sleep(1.2)
-        p, sz = ff.screenshot("07-speaking-articulation-3d.png")
-        report["screenshots"].append({"file": p, "bytes": sz})
-        art_2d_ok = ff.exec_js("""
-            const btn = Array.from(document.querySelectorAll('button')).find(b => (b.innerText || '').trim() === '2D');
-            if (!btn) return false;
-            btn.click();
-            return true;
-        """)
+        # 6. Exercise all 3 clear helper tool cards
+        ff.click_text("Cara Gerak Mulut", "button")
         time.sleep(0.7)
         svg_visible = ff.exec_js("return Boolean(document.querySelector('svg[aria-label*=\"artikulasi\"]'));")
-        p, sz = ff.screenshot("08-speaking-articulation-2d.png")
+        p, sz = ff.screenshot("07-speaking-articulation-2d-new.png")
         report["screenshots"].append({"file": p, "bytes": sz})
-        record("Articulation Viewer 3D & 2D SVG fallback toggle", bool(art_2d_ok and svg_visible))
+        cmp_ok = ff.click_text("Tür vs Tier", "button")
+        time.sleep(0.9)
+        p, sz = ff.screenshot("08-speaking-articulation-compare.png")
+        report["screenshots"].append({"file": p, "bytes": sz})
+        record("Animated anatomical articulation + Tür vs Tier compare", bool(svg_visible and cmp_ok))
 
-        ff.click_text("Minimal Pairs", "button")
-        time.sleep(0.7)
+        ff.click_text("Kata Mirip", "button")
+        time.sleep(0.6)
         p, sz = ff.screenshot("09-speaking-minimal-pairs.png")
         report["screenshots"].append({"file": p, "bytes": sz})
         pairs_text = ff.exec_js("return document.body.innerText;") or ""
         record("Minimal Pairs Studio renders verified German pairs", ("Tür" in pairs_text and "Tier" in pairs_text))
 
-        ff.click_text("Kamera Bibir", "button")
-        time.sleep(0.5)
+        ff.click_text("Peta Suara", "button")
+        time.sleep(0.6)
         lip_text = ff.exec_js("return document.body.innerText;") or ""
         record("Lip Tracker consent gate shown (camera off by default)", "Aktifkan Kamera" in lip_text)
 
-        # Install mic stream spy so we verify getUserMedia tracks ACTUALLY stop on 'Berhenti'
+        # Install mic stream spy so we verify getUserMedia tracks ACTUALLY stop on 'Selesai'
         ff.exec_js(
             """
             window.__qaStreams = [];
@@ -356,45 +351,45 @@ def main():
             }
             """
         )
-        # 7. Start Live Adaptif Session (fake mic) + Pause + Resume + Skip + Stop + Rapid Click Adversarial
-        ff.click_text("Ruang Vokal", "button")
+        # 7. Start session (fake mic) + Pause + Resume + Skip + Stop + Rapid Click Adversarial
+        ff.click_text("Cara Gerak Mulut", "button")
         time.sleep(0.4)
-        started = ff.click_text("Mulai Sesi Live Adaptif", "button")
-        time.sleep(2.2)
+        started = ff.click_text("Mulai Bicara", "button")
+        time.sleep(2.0)
         live_text = ff.exec_js("return document.body.innerText;") or ""
         p, sz = ff.screenshot("10-speaking-live-session-active.png")
         report["screenshots"].append({"file": p, "bytes": sz})
-        left_idle = ("Mendengarkan" in live_text) or ("Kalibrasi" in live_text) or ("Menyiapkan" in live_text) or ("Berhenti" in live_text)
+        left_idle = ("Silakan bicara" in live_text) or ("Mengukur suara" in live_text) or ("Menyalakan" in live_text) or ("Selesai" in live_text)
         active_tracks_before = ff.exec_js(
             "return (window.__qaStreams || []).flatMap(s => s.getTracks()).filter(t => t.readyState === 'live').length;"
         )
-        record("Live Adaptif session starts cleanly with fake mic", bool(started and left_idle), f"liveTracks={active_tracks_before}")
+        record("Live session starts cleanly with fake mic", bool(started and left_idle), f"liveTracks={active_tracks_before}")
 
         # Pause -> Resume -> Skip -> Stop
         ff.click_text("Jeda", "button")
-        time.sleep(0.5)
+        time.sleep(0.4)
         paused_txt = ff.exec_js("return document.body.innerText;") or ""
-        ff.click_text("Lanjutkan", "button")
-        time.sleep(0.5)
-        ff.click_text("Lewati", "button")
-        time.sleep(0.5)
-        ff.click_text("Berhenti", "button")
-        time.sleep(0.7)
+        ff.click_text("Lanjut", "button")
+        time.sleep(0.4)
+        ff.click_text("Kalimat Lain", "button")
+        time.sleep(0.4)
+        ff.click_text("Selesai", "button")
+        time.sleep(0.6)
         stopped_txt = ff.exec_js("return document.body.innerText;") or ""
         active_tracks_after = ff.exec_js(
             "return (window.__qaStreams || []).flatMap(s => s.getTracks()).filter(t => t.readyState === 'live').length;"
         )
         record(
             "Pause / Resume / Skip / Stop lifecycle + mic cleanup works",
-            ("Dijeda" in paused_txt) and ("Sesi Berhenti" in stopped_txt or "Mulai Sesi Live Adaptif" in stopped_txt) and active_tracks_after == 0,
+            ("Dijeda" in paused_txt) and ("Mulai Bicara" in stopped_txt) and active_tracks_after == 0,
             f"liveTracksAfterStop={active_tracks_after}"
         )
 
         # Adversarial rapid Start/Stop
         for _ in range(3):
-            ff.click_text("Mulai Sesi Live Adaptif", "button")
+            ff.click_text("Mulai Bicara", "button")
             time.sleep(0.15)
-            ff.click_text("Berhenti", "button")
+            ff.click_text("Selesai", "button")
             time.sleep(0.15)
         time.sleep(0.5)
         still_alive = len(ff.exec_js("return document.body.innerText;") or "") > 100
