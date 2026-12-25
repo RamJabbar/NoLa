@@ -5,6 +5,7 @@ import { getDb } from '@/lib/db';
 import { listFirebaseTable, readFirebaseRecord, transactFirebase } from '@/lib/db/firebase-store';
 import {
   FirebaseDomainError,
+  cascadeDeleteClass,
   handleFirebaseRouteError,
   isFirebaseDataStore,
   normalizeAttendance,
@@ -13,7 +14,9 @@ import {
   normalizeStudent,
   snapGet,
   snapPut,
+  snapRows,
 } from '@/lib/db/firebase-utils';
+import { deleteSessionFromFirebase } from '@/lib/realtime/firebase-rtdb';
 import { sanitizeText } from '@/lib/security';
 import {
   type ClassDbRow,
@@ -360,4 +363,84 @@ export async function PATCH(
 
   const updated = db.prepare('SELECT * FROM classes WHERE id = ?').get(classRow.id) as ClassDbRow;
   return NextResponse.json({ classRoom: mapClassRow(updated) }, { status: 200 });
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
+  const { id } = await context.params;
+  const teacher = await getTeacherSession(request);
+  if (!teacher) {
+    return jsonError('Masuk sebagai guru untuk menghapus kelas.', 401);
+  }
+
+  const url = new URL(request.url);
+  const confirmCodeParam = url.searchParams.get('confirmCode')?.trim().toUpperCase();
+
+  try {
+    let deletedSessionIds: string[] = [];
+
+    if (isFirebaseDataStore()) {
+      deletedSessionIds = await transactFirebase((snap) => {
+        const rawClass = snapGet<Record<string, unknown>>(snap, 'classes', [id]);
+        if (!rawClass) {
+          throw new FirebaseDomainError(404, 'CLASS_NOT_FOUND', 'Kelas tidak ditemukan.');
+        }
+        const classRow = normalizeClass(rawClass);
+        if (classRow.teacher_id !== teacher.id) {
+          throw new FirebaseDomainError(
+            403,
+            'FORBIDDEN',
+            'Anda tidak memiliki izin menghapus kelas ini.'
+          );
+        }
+        if (confirmCodeParam && confirmCodeParam !== classRow.class_code.toUpperCase()) {
+          throw new FirebaseDomainError(
+            400,
+            'CONFIRM_CODE_MISMATCH',
+            'Kode konfirmasi kelas tidak cocok.'
+          );
+        }
+        const sids = snapRows(snap, 'sessions')
+          .map(normalizeSession)
+          .filter((s) => s.class_id === classRow.id)
+          .map((s) => s.id);
+        cascadeDeleteClass(snap, classRow.id);
+        return sids;
+      });
+    } else {
+      const db = getDb();
+      const classRow = db.prepare('SELECT * FROM classes WHERE id = ?').get(id) as
+        | ClassDbRow
+        | undefined;
+      if (!classRow) {
+        return jsonError('Kelas tidak ditemukan.', 404);
+      }
+      if (classRow.teacher_id !== teacher.id) {
+        return jsonError('Anda tidak memiliki izin menghapus kelas ini.', 403);
+      }
+      if (confirmCodeParam && confirmCodeParam !== classRow.class_code.toUpperCase()) {
+        return jsonError('Kode konfirmasi kelas tidak cocok.', 400);
+      }
+      const rows = db
+        .prepare('SELECT id FROM sessions WHERE class_id = ?')
+        .all(classRow.id) as Array<{ id: string }>;
+      deletedSessionIds = rows.map((r) => r.id);
+      db.prepare('DELETE FROM classes WHERE id = ?').run(classRow.id);
+    }
+
+    if (deletedSessionIds.length > 0) {
+      await Promise.allSettled(deletedSessionIds.map((sid) => deleteSessionFromFirebase(sid)));
+    }
+
+    return NextResponse.json(
+      { ok: true, deletedClassId: id, deletedSessionsCount: deletedSessionIds.length },
+      { status: 200 }
+    );
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    return jsonError('Gagal menghapus kelas.', 500);
+  }
 }

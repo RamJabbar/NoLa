@@ -84,6 +84,12 @@ export default function TeacherHubPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [busyMatId, setBusyMatId] = useState<string | null>(null);
 
+  // Delete class modal state
+  const [deleteTarget, setDeleteTarget] = useState<TeacherClassSummary | null>(null);
+  const [deleteConfirmCode, setDeleteConfirmCode] = useState('');
+  const [deletingClass, setDeletingClass] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const loadHub = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -266,6 +272,40 @@ export default function TeacherHubPage() {
       setError(messages.common.error);
     } finally {
       setBusyMatId(null);
+    }
+  };
+
+  const handleDeleteClass = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!deleteTarget) return;
+    if (deleteConfirmCode.trim().toUpperCase() !== deleteTarget.classCode.toUpperCase()) {
+      setDeleteError('Kode kelas yang diketik belum sesuai.');
+      return;
+    }
+    setDeletingClass(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(
+        `/api/classes/${encodeURIComponent(deleteTarget.id)}?confirmCode=${encodeURIComponent(
+          deleteConfirmCode.trim().toUpperCase()
+        )}`,
+        {
+          method: 'DELETE',
+          credentials: 'same-origin',
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setDeleteError(data.error ?? 'Gagal menghapus kelas.');
+        return;
+      }
+      setDeleteTarget(null);
+      setDeleteConfirmCode('');
+      await loadHub();
+    } catch {
+      setDeleteError('Gagal terhubung ke server.');
+    } finally {
+      setDeletingClass(false);
     }
   };
 
@@ -654,6 +694,19 @@ export default function TeacherHubPage() {
                         <span>{messages.nav.challenges}</span>
                       </Link>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteTarget(cls);
+                        setDeleteConfirmCode('');
+                        setDeleteError(null);
+                      }}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-full border border-red-200/80 bg-red-50/50 px-3 text-[11px] font-bold text-red-700 transition hover:border-red-300 hover:bg-red-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Hapus Kelas</span>
+                    </button>
                   </div>
                 </article>
               );
@@ -925,6 +978,101 @@ export default function TeacherHubPage() {
           qrDataUrl={qrClass.qrDataUrl}
           presentCount={qrClass.studentCount}
         />
+      )}
+
+      {/* Delete Class Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-class-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+        >
+          <div className="nola-card w-full max-w-md space-y-4 p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="delete-class-title"
+                  className="font-sans text-lg font-extrabold text-red-700"
+                >
+                  Hapus Kelas Permanen
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#4A5568]">
+                  Tindakan ini akan menghapus kelas{' '}
+                  <strong className="text-[#0B1A33]">{deleteTarget.name}</strong> beserta{' '}
+                  <strong>{deleteTarget.studentCount} siswa di kelas ini</strong>, semua sesi
+                  papan tulis, kuis, tantangan, presensi, dan materi kelas. Akun siswa global
+                  tetap aman.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg p-1 text-[#64748B] hover:bg-[#F7F1E6] hover:text-[#0B1A33]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleDeleteClass(e)} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="confirm-delete-code"
+                  className="block text-xs font-bold text-[#0B1A33]"
+                >
+                  Ketik kode kelas{' '}
+                  <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-red-700">
+                    {deleteTarget.classCode}
+                  </span>{' '}
+                  untuk konfirmasi:
+                </label>
+                <input
+                  id="confirm-delete-code"
+                  type="text"
+                  autoFocus
+                  value={deleteConfirmCode}
+                  onChange={(e) => setDeleteConfirmCode(e.target.value.toUpperCase())}
+                  placeholder={deleteTarget.classCode}
+                  className="mt-1.5 block w-full rounded-xl border border-red-200 bg-white px-3.5 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-[#0B1A33] focus:border-red-500 focus:outline-none"
+                />
+              </div>
+
+              {deleteError && (
+                <p role="alert" className="text-xs font-semibold text-red-700">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={deletingClass}
+                  onClick={() => setDeleteTarget(null)}
+                  className="nola-btn-secondary"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    deletingClass ||
+                    deleteConfirmCode.trim().toUpperCase() !==
+                      deleteTarget.classCode.toUpperCase()
+                  }
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-red-600 px-5 text-sm font-extrabold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {deletingClass ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                  <span>Hapus Permanen</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

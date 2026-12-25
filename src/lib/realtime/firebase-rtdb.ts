@@ -66,6 +66,24 @@ export function buildSafeBoardBroadcastPayload(
  * Never throws so API routes and Socket.IO handlers stay resilient if RTDB is
  * unreachable or rules reject unauthenticated writes.
  */
+export async function deleteSessionFromFirebase(sessionId: string): Promise<void> {
+  if (process.env.NODE_ENV === 'test') return;
+  const url = getFirebaseSessionUrl(sessionId);
+  if (!url) return;
+  try {
+    const res = await fetch(url, {
+      method: 'DELETE',
+      headers: getFirebaseRealtimeHeaders(),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      await res.body?.cancel();
+    }
+  } catch {
+    // Non-fatal: primary database row is already deleted.
+  }
+}
+
 export async function publishSessionEventToFirebase(
   sessionId: string,
   channel: FirebaseSessionChannel,

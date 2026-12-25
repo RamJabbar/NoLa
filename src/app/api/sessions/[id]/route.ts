@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getBothSessions } from '@/lib/auth';
+import { getBothSessions, getTeacherSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { readFirebaseRecord, transactFirebase } from '@/lib/db/firebase-store';
 import {
   FirebaseDomainError,
+  cascadeDeleteSession,
   handleFirebaseRouteError,
   isFirebaseDataStore,
   normalizeClass,
@@ -12,7 +13,9 @@ import {
   normalizeStudent,
   snapGet,
   snapPut,
+  snapRows,
 } from '@/lib/db/firebase-utils';
+import { deleteSessionFromFirebase } from '@/lib/realtime/firebase-rtdb';
 import { sanitizeBoardElements, sanitizeText } from '@/lib/security';
 import {
   computeQuizStats,
@@ -457,4 +460,79 @@ export async function PATCH(
     },
     { status: 200 }
   );
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
+  const { id } = await context.params;
+  const teacher = await getTeacherSession(request);
+  if (!teacher) {
+    return jsonError('Masuk sebagai guru untuk menghapus papan tulis / sesi.', 401);
+  }
+
+  try {
+    let classId = '';
+    let nextActiveSessionId: string | null = null;
+
+    if (isFirebaseDataStore()) {
+      const result = await transactFirebase((snap) => {
+        const rawSess = snapGet<Record<string, unknown>>(snap, 'sessions', [id]);
+        if (!rawSess) {
+          throw new FirebaseDomainError(404, 'SESSION_NOT_FOUND', 'Sesi papan tulis tidak ditemukan.');
+        }
+        const sess = normalizeSession(rawSess);
+        const rawCls = snapGet<Record<string, unknown>>(snap, 'classes', [sess.class_id]);
+        if (!rawCls) {
+          throw new FirebaseDomainError(404, 'CLASS_NOT_FOUND', 'Kelas tidak ditemukan.');
+        }
+        const cls = normalizeClass(rawCls);
+        if (cls.teacher_id !== teacher.id) {
+          throw new FirebaseDomainError(
+            403,
+            'FORBIDDEN',
+            'Anda tidak memiliki izin menghapus sesi papan tulis ini.'
+          );
+        }
+        cascadeDeleteSession(snap, sess.id);
+
+        const remaining = snapRows(snap, 'sessions')
+          .map(normalizeSession)
+          .filter((s) => s.class_id === cls.id)
+          .sort((a, b) => b.is_active - a.is_active || b.started_at.localeCompare(a.started_at));
+        return { classId: cls.id, nextActiveSessionId: remaining[0]?.id ?? null };
+      });
+      classId = result.classId;
+      nextActiveSessionId = result.nextActiveSessionId;
+    } else {
+      const row = loadSessionWithClass(id);
+      if (!row) {
+        return jsonError('Sesi papan tulis tidak ditemukan.', 404);
+      }
+      if (row.teacher_id !== teacher.id) {
+        return jsonError('Anda tidak memiliki izin menghapus sesi papan tulis ini.', 403);
+      }
+      classId = row.class_id;
+      const db = getDb();
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(row.id);
+      const next = db
+        .prepare(
+          `SELECT id FROM sessions WHERE class_id = ? ORDER BY is_active DESC, started_at DESC LIMIT 1`
+        )
+        .get(classId) as { id: string } | undefined;
+      nextActiveSessionId = next?.id ?? null;
+    }
+
+    await deleteSessionFromFirebase(id);
+
+    return NextResponse.json(
+      { ok: true, deletedSessionId: id, classId, nextActiveSessionId },
+      { status: 200 }
+    );
+  } catch (err) {
+    const fbErr = handleFirebaseRouteError(err);
+    if (fbErr) return fbErr;
+    return jsonError('Gagal menghapus sesi papan tulis.', 500);
+  }
 }

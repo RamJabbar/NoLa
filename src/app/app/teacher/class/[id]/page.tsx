@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   Activity,
   AlertCircle,
@@ -441,6 +441,7 @@ function buildManualElement(
 
 export default function TeacherClassStudioPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const classId = typeof params?.id === 'string' ? params.id : '';
   const { messages } = useI18n();
 
@@ -471,6 +472,8 @@ export default function TeacherClassStudioPage() {
   const [animatingElements, setAnimatingElements] = useState<BoardElement[] | null>(null);
   const [canvasFocusTrigger, setCanvasFocusTrigger] = useState<number>(0);
   const [aiBarOpen, setAiBarOpen] = useState<boolean>(false);
+  const [deletingSession, setDeletingSession] = useState<boolean>(false);
+  const [confirmDeleteSession, setConfirmDeleteSession] = useState<boolean>(false);
   const agentAnimTokenRef = useRef<number>(0);
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -731,6 +734,43 @@ export default function TeacherClassStudioPage() {
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       showToast('info', `Kode kelas: ${classRoom.classCode}`);
+    }
+  };
+
+  const handleDeleteCurrentSession = async () => {
+    if (!activeSessionId || deletingSession) return;
+    setDeletingSession(true);
+    try {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(activeSessionId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        nextActiveSessionId?: string | null;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'Gagal menghapus sesi papan tulis.');
+      }
+      setConfirmDeleteSession(false);
+      setExportMenuOpen(false);
+      setMobileMoreSheetOpen(false);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedElementId(null);
+      if (data.nextActiveSessionId) {
+        showToast('success', 'Sesi papan tulis dihapus. Beralih ke sesi sebelumnya.');
+        await fetchClassDetails();
+      } else {
+        setActiveSessionId(null);
+        setSessionTitle('');
+        showToast('success', 'Sesi papan tulis berhasil dihapus.');
+        router.push('/app/teacher');
+      }
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Gagal menghapus sesi papan tulis.');
+    } finally {
+      setDeletingSession(false);
     }
   };
 
@@ -1588,6 +1628,43 @@ export default function TeacherClassStudioPage() {
                 <BookmarkPlus className="h-3.5 w-3.5" />
                 <span>Simpan Materi</span>
               </button>
+
+              {activeSessionId && (
+                <>
+                  <div className="my-1 border-t border-[#EBE3D9]" />
+                  {!confirmDeleteSession ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteSession(true)}
+                      className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Hapus Papan / Sesi Ini</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center justify-between gap-1 rounded-xl border border-red-200 bg-red-50 p-1.5">
+                      <span className="pl-1 text-[10px] font-bold text-red-700">Yakin hapus?</span>
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSession(false)}
+                          className="rounded-lg bg-white px-2 py-1 text-[10px] font-bold text-[#475569]"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingSession}
+                          onClick={() => void handleDeleteCurrentSession()}
+                          className="rounded-lg bg-red-600 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50"
+                        >
+                          {deletingSession ? '...' : 'Hapus'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -2939,6 +3016,40 @@ export default function TeacherClassStudioPage() {
                       </button>
                     </div>
                   </div>
+                )}
+
+                {activeSessionId && (
+                  !confirmDeleteSession ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteSession(true)}
+                      className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-red-300 bg-white px-4 text-sm font-bold text-red-700 transition-transform duration-150 active:scale-[0.98]"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <span>Hapus Papan / Sesi Ini</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-red-300 bg-red-50 p-2.5">
+                      <span className="pl-2 text-xs font-bold text-red-700">Hapus sesi ini?</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSession(false)}
+                          className="min-h-[44px] rounded-xl border border-[#EBE3D9] bg-white px-3.5 text-xs font-bold text-[#475569]"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingSession}
+                          onClick={() => void handleDeleteCurrentSession()}
+                          className="min-h-[44px] rounded-xl bg-red-600 px-3.5 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          {deletingSession ? '...' : 'Ya, Hapus'}
+                        </button>
+                      </div>
+                    </div>
+                  )
                 )}
               </div>
             </div>
