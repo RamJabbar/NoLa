@@ -323,6 +323,13 @@ function TeacherDashboardContent() {
               ))}
             </select>
             <Link
+              href="/app/teacher/students"
+              className="nola-btn-secondary !min-h-11 !px-4 text-xs sm:text-sm"
+            >
+              <Users className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
+              <span>Semua Siswa</span>
+            </Link>
+            <Link
               href={`/app/teacher/challenges?classId=${encodeURIComponent(selectedClassId)}`}
               className="nola-btn-secondary !min-h-11 !px-4 text-xs sm:text-sm"
             >
@@ -608,13 +615,19 @@ function TeacherDashboardContent() {
                       <th className="px-4 py-3">
                         {messages.dashboard.frequentMissedWordsTitle}
                       </th>
+                      <th className="px-4 py-3 text-right">Profil</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--nola-border)]">
                     {students.map((st) => (
                       <tr key={st.studentId} className="hover:bg-[var(--nola-surface-subtle)]/50">
                         <td className="px-4 py-3 font-extrabold text-[var(--nola-ink)]">
-                          {st.nickname}
+                          <Link
+                            href={`/app/teacher/students/${encodeURIComponent(st.studentId)}`}
+                            className="hover:text-[#165DFC] hover:underline"
+                          >
+                            {st.nickname}
+                          </Link>
                         </td>
                         <td className="px-4 py-3 text-xs">
                           {st.account?.linked ? (
@@ -674,6 +687,14 @@ function TeacherDashboardContent() {
                               ))}
                             </div>
                           )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            href={`/app/teacher/students/${encodeURIComponent(st.studentId)}`}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#165DFC]/30 bg-[#EEF4FF] px-3 py-1 text-xs font-extrabold text-[#165DFC] transition hover:bg-[#165DFC] hover:text-white"
+                          >
+                            Profil →
+                          </Link>
                         </td>
                       </tr>
                     ))}

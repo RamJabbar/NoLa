@@ -399,18 +399,27 @@ export default function TeacherHubPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setNewClassLang(lang);
-            setCreateError(null);
-            setCreateOpen(true);
-          }}
-          className="nola-btn-primary shrink-0 !px-6 !py-3"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{messages.classes.createClass}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/app/teacher/students"
+            className="nola-btn-secondary shrink-0 !px-5 !py-3 text-sm"
+          >
+            <Users className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
+            <span>Profil Siswa</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setNewClassLang(lang);
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+            className="nola-btn-primary shrink-0 !px-6 !py-3"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{messages.classes.createClass}</span>
+          </button>
+        </div>
       </header>
 
       {/* Offline Mode (WebRTC Hotspot + QR pairing guide & quick launcher) */}
