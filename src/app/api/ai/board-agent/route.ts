@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getTeacherSession } from '@/lib/auth';
 import { checkAiRateLimit, sanitizeBoardElements, sanitizeText } from '@/lib/security';
 import { localPreview, runBoardAgent } from '@/lib/ai/board/harness';
+import { remediationRequestSchema, runRemediationAgent } from '@/lib/ai/board/remediation';
 
 export const runtime = 'nodejs';
 export const maxDuration = 25;
@@ -24,7 +25,27 @@ export async function POST(request: Request) {
     status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) },
   });
 
-  const parsed = input.safeParse(await request.json().catch(() => null));
+  const rawBody = await request.json().catch(() => null);
+
+  // Live Pronunciation ADK Remediation cycle (OBSERVE -> DIAGNOSE -> PLAN -> APPROVAL)
+  if (rawBody && typeof rawBody === 'object' && (rawBody as { mode?: unknown }).mode === 'remediation') {
+    const remParsed = remediationRequestSchema.safeParse(rawBody);
+    if (!remParsed.success) {
+      return Response.json({ error: 'Payload diagnostik remediasi tidak valid.' }, { status: 400 });
+    }
+    const proposal = await runRemediationAgent(
+      remParsed.data.diagnostics,
+      remParsed.data.excludeTexts,
+      remParsed.data.previousAttemptFailed,
+      request.signal
+    );
+    return Response.json(
+      { ok: true, requiresTeacherApproval: true, proposal },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
+  }
+
+  const parsed = input.safeParse(rawBody);
   if (!parsed.success) return Response.json({ error: 'Periksa perintah dan isi papan.' }, { status: 400 });
   const prompt = sanitizeText(parsed.data.prompt.normalize('NFC'), 1000);
   if (!prompt) return Response.json({ error: 'Perintah kosong.' }, { status: 400 });

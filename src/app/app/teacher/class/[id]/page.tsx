@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
@@ -57,6 +58,7 @@ import {
 } from '@/components/class/AttendanceWheelPanel';
 import { ClassQrModal } from '@/components/class/ClassQrModal';
 import { LiveQuizPanel } from '@/components/class/LiveQuizPanel';
+import { ClassroomDiagnosticsPanel } from '@/components/pronunciation/ClassroomDiagnosticsPanel';
 import { SaveMaterialModal } from '@/components/class/SaveMaterialModal';
 import { VoiceCommandBar } from '@/components/class/VoiceCommandBar';
 import {
@@ -83,7 +85,7 @@ import type {
   WheelResult,
 } from '@/types';
 
-type DrawerTab = 'attendance' | 'quiz' | 'access' | 'challenges';
+type DrawerTab = 'attendance' | 'quiz' | 'access' | 'challenges' | 'pronunciation';
 
 interface ClassChallengeSummary {
   id: string;
@@ -2148,14 +2150,14 @@ export default function TeacherClassStudioPage() {
           <aside
             ref={mobileDrawerAsideRef}
             aria-label="Panel Kontrol Kelas"
-            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-40 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-16 md:bottom-3 md:w-[360px]"
+            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-40 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-16 md:bottom-3 md:w-[392px]"
           >
             {/* Drawer Header with Close */}
             <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-2">
               <div
                 role="tablist"
                 aria-label="Menu panel kelas"
-                className="grid flex-1 grid-cols-4 gap-1"
+                className="grid flex-1 grid-cols-5 gap-1"
               >
               <button
                 type="button"
@@ -2164,21 +2166,21 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'attendance'}
                 aria-controls="drawer-panel-attendance"
                 onClick={() => setDrawerTab('attendance')}
-                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
+                className={`relative inline-flex min-h-10 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[10px] font-bold leading-tight transition-colors ${
                   drawerTab === 'attendance'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <span className="inline-flex items-center gap-1">
+                <span className="relative inline-flex items-center justify-center">
                   <Users className="h-3.5 w-3.5 shrink-0" />
                   {presentCount > 0 && (
-                    <span className="rounded-full bg-[var(--nola-primary-soft)] px-1 text-[9px] leading-tight text-[var(--nola-primary-ink)]">
+                    <span className="absolute -top-1.5 -right-2.5 rounded-full bg-[var(--nola-primary-soft)] px-1 text-[8px] leading-tight text-[var(--nola-primary-ink)]">
                       {presentCount}
                     </span>
                   )}
                 </span>
-                <span>Presensi</span>
+                <span className="truncate">Presensi</span>
               </button>
 
               <button
@@ -2188,17 +2190,19 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'quiz'}
                 aria-controls="drawer-panel-quiz"
                 onClick={() => setDrawerTab('quiz')}
-                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-bold transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
+                className={`relative inline-flex min-h-10 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[10px] font-bold leading-tight transition-colors ${
                   drawerTab === 'quiz'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <ClipboardList className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                <span>Kuis</span>
-                {activeQuiz?.quiz?.isOpen && (
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                )}
+                <span className="relative inline-flex items-center justify-center">
+                  <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+                  {activeQuiz?.quiz?.isOpen && (
+                    <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  )}
+                </span>
+                <span className="truncate">Kuis</span>
               </button>
 
               <button
@@ -2208,19 +2212,21 @@ export default function TeacherClassStudioPage() {
                 aria-selected={drawerTab === 'access'}
                 aria-controls="drawer-panel-access"
                 onClick={() => setDrawerTab('access')}
-                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold transition-colors ${
+                className={`relative inline-flex min-h-10 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[10px] font-bold leading-tight transition-colors ${
                   drawerTab === 'access'
                     ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
                     : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span>Akses</span>
-                {editRequests.length > 0 && (
-                  <span className="rounded-full bg-[var(--nola-accent)] px-1.5 text-[9px] text-white">
-                    {editRequests.length}
-                  </span>
-                )}
+                <span className="relative inline-flex items-center justify-center">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  {editRequests.length > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 rounded-full bg-[var(--nola-accent)] px-1 text-[8px] text-white">
+                      {editRequests.length}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate">Akses</span>
               </button>
 
               <button
@@ -2239,6 +2245,23 @@ export default function TeacherClassStudioPage() {
                 <Trophy className="h-3.5 w-3.5 shrink-0 text-[#FF6B1A]" />
                 <span>Tugas</span>
               </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="drawer-tab-pronunciation"
+                aria-selected={drawerTab === 'pronunciation'}
+                aria-controls="drawer-panel-pronunciation"
+                onClick={() => setDrawerTab('pronunciation')}
+                className={`inline-flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold transition-colors ${
+                  drawerTab === 'pronunciation'
+                    ? 'bg-white text-[var(--nola-primary-ink)] shadow-xs'
+                    : 'text-[var(--nola-ink-secondary)] hover:text-[var(--nola-ink)]'
+                }`}
+              >
+                <Activity className="h-3.5 w-3.5 shrink-0 text-[#165DFC]" />
+                <span>Lafal</span>
+              </button>
               </div>
               <button
                 type="button"
@@ -2252,6 +2275,37 @@ export default function TeacherClassStudioPage() {
 
             {/* Tab Panels */}
             <div className="flex-1 overflow-y-auto p-3.5">
+              {drawerTab === 'pronunciation' && activeSessionId && (
+                <div
+                  id="drawer-panel-pronunciation"
+                  role="tabpanel"
+                  aria-labelledby="drawer-tab-pronunciation"
+                >
+                  <ClassroomDiagnosticsPanel
+                    sessionId={activeSessionId}
+                    language={boardLang}
+                    onApproveToWhiteboard={(proposal) => {
+                      const now = new Date().toISOString();
+                      const card: BoardElement = {
+                        id: `rem-card-${Date.now()}`,
+                        type: 'text',
+                        language: proposal.language,
+                        title: proposal.whiteboardTitle,
+                        content: { text: proposal.whiteboardBody },
+                        x: 120 + (elements.length % 4) * 32,
+                        y: 120 + (elements.length % 4) * 28,
+                        width: 440,
+                        height: 240,
+                        createdAt: now,
+                        updatedAt: now,
+                      };
+                      appendElements([card]);
+                      showToast('success', 'Kartu remediasi pelafalan ditempel ke papan tulis.');
+                    }}
+                  />
+                </div>
+              )}
+
               {drawerTab === 'attendance' && (
                 <div
                   id="drawer-panel-attendance"

@@ -5,7 +5,8 @@ export type FirebaseSessionChannel =
   | 'attendance'
   | 'activeQuiz'
   | 'wheelResult'
-  | 'editAccess';
+  | 'editAccess'
+  | 'pronunciation';
 
 export interface FirebaseChannelEnvelope {
   sessionId: string;

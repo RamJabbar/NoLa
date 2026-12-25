@@ -1,0 +1,460 @@
+/**
+ * Browser-side Acoustic Phoneme Engine Manager.
+ * Manages lifecycle of the dedicated Web Worker running `wav2vec2-lv-60-espeak-cv-ft-ONNX`
+ * via Transformers.js (WebGPU q4f16 with automatic WASM q8 fallback).
+ *
+ * Strictly privacy-first: audio stays in local memory/worker and is never uploaded.
+ * Clearly distinguishes real phoneme inference (`ctc_phoneme_local`) from fallback text matching
+ * (`stt_baseline_fallback`) so we never misrepresent STT matching as phoneme assessment.
+ */
+
+import { analyzeAcousticFrame, initWasmDsp } from './dsp/dsp-engine';
+import { alignTargetToObserved, type CtcTokenSpan } from './ctc-alignment';
+import { normalizeIpaToken, sentenceToPhonemes } from './g2p';
+import { analyzeAudioQuality } from './vad';
+import type {
+  AudioQualityReport,
+  LanguageCode,
+  LivePronunciationResult,
+} from './types';
+
+export interface ModelLoadProgress {
+  phase: 'idle' | 'loading_runtime' | 'loading_model' | 'fallback_wasm' | 'ready' | 'error';
+  progress: number;
+  backend?: 'webgpu' | 'wasm';
+  modelId?: string;
+  message: string;
+}
+
+interface WorkerSpan {
+  token: string;
+  startFrame: number;
+  endFrame: number;
+  avgPosterior: number;
+  avgTargetGopDiff?: Record<string, number>;
+}
+
+interface WorkerResultPayload {
+  type: 'result';
+  requestId: number;
+  modelId: string;
+  backend: 'webgpu' | 'wasm';
+  frameDurationSec: number;
+  inferenceMs: number;
+  spans: WorkerSpan[];
+}
+
+type ProgressListener = (state: ModelLoadProgress) => void;
+
+class AcousticEngineManager {
+  private worker: Worker | null = null;
+  private ready = false;
+  private backend: 'webgpu' | 'wasm' | null = null;
+  private modelId = 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX';
+  private reqSeq = 1;
+  private pending = new Map<
+    number,
+    { resolve: (res: WorkerResultPayload) => void; reject: (err: Error) => void }
+  >();
+  private listeners = new Set<ProgressListener>();
+  private status: ModelLoadProgress = {
+    phase: 'idle',
+    progress: 0,
+    message: 'Model fonem lokal belum dimuat.',
+  };
+
+  subscribe(listener: ProgressListener): () => void {
+    this.listeners.add(listener);
+    listener(this.status);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emitStatus(next: ModelLoadProgress): void {
+    this.status = next;
+    for (const l of this.listeners) l(next);
+  }
+
+  getStatus(): ModelLoadProgress {
+    return this.status;
+  }
+
+  isModelReady(): boolean {
+    return this.ready;
+  }
+
+  private ensureWorker(): Worker {
+    if (this.worker) return this.worker;
+    if (typeof Worker === 'undefined') {
+      throw new Error('Browser tidak mendukung Web Worker.');
+    }
+    const w = new Worker('/workers/pronunciation-worker.js', { type: 'module' });
+    w.addEventListener('message', (event: MessageEvent) => {
+      const msg = event.data as Record<string, unknown>;
+      if (!msg || typeof msg.type !== 'string') return;
+
+      if (msg.type === 'status') {
+        this.emitStatus({
+          phase: msg.phase as ModelLoadProgress['phase'],
+          progress: this.status.progress,
+          backend: (msg.backend as 'webgpu' | 'wasm' | undefined) ?? this.status.backend,
+          modelId: (msg.modelId as string | undefined) ?? this.modelId,
+          message: String(msg.message ?? ''),
+        });
+      } else if (msg.type === 'progress') {
+        this.emitStatus({
+          ...this.status,
+          phase: 'loading_model',
+          progress: Number(msg.progress ?? 0),
+          message: `Mengunduh model fonem (${Number(msg.progress ?? 0)}%)...`,
+        });
+      } else if (msg.type === 'ready') {
+        this.ready = true;
+        this.backend = (msg.backend as 'webgpu' | 'wasm') ?? 'wasm';
+        this.modelId = String(msg.modelId ?? this.modelId);
+        this.emitStatus({
+          phase: 'ready',
+          progress: 100,
+          backend: this.backend,
+          modelId: this.modelId,
+          message: `Model fonem siap (${this.backend.toUpperCase()}, 100% lokal).`,
+        });
+      } else if (msg.type === 'result') {
+        const res = msg as unknown as WorkerResultPayload;
+        const p = this.pending.get(res.requestId);
+        if (p) {
+          this.pending.delete(res.requestId);
+          p.resolve(res);
+        }
+      } else if (msg.type === 'error') {
+        const errMsg = String(msg.message ?? 'Terjadi kesalahan inferensi lokal.');
+        if (typeof msg.requestId === 'number') {
+          const p = this.pending.get(msg.requestId);
+          if (p) {
+            this.pending.delete(msg.requestId);
+            p.reject(new Error(errMsg));
+          }
+        } else {
+          this.ready = false;
+          this.emitStatus({
+            phase: 'error',
+            progress: 0,
+            message: `Model fonem gagal dimuat: ${errMsg}`,
+          });
+        }
+      }
+    });
+
+    w.addEventListener('error', (err) => {
+      this.ready = false;
+      this.worker = null;
+      const errMsg = err.message || 'Gagal menjalankan model lokal.';
+      for (const [, p] of this.pending) {
+        p.reject(new Error(`Worker crashed: ${errMsg}`));
+      }
+      this.pending.clear();
+      this.emitStatus({
+        phase: 'error',
+        progress: 0,
+        message: `Worker error: ${errMsg}`,
+      });
+    });
+
+    this.worker = w;
+    return w;
+  }
+
+  /** Starts lazy loading the local phoneme model + Rust/WASM DSP module. */
+  async loadModel(preferWebGpu = true): Promise<boolean> {
+    void initWasmDsp();
+    if (this.ready) return true;
+    try {
+      const w = this.ensureWorker();
+      w.postMessage({ type: 'init', preferWebGpu });
+      return true;
+    } catch (err) {
+      this.emitStatus({
+        phase: 'error',
+        progress: 0,
+        message: err instanceof Error ? err.message : 'Gagal memuat model lokal.',
+      });
+      return false;
+    }
+  }
+
+  abortLoading(): void {
+    if (this.worker) {
+      this.worker.postMessage({ type: 'abort' });
+    }
+  }
+
+  dispose(): void {
+    if (this.worker) {
+      try {
+        this.worker.postMessage({ type: 'dispose' });
+        this.worker.terminate();
+      } catch {
+        // ignore
+      }
+      this.worker = null;
+    }
+    this.ready = false;
+    this.backend = null;
+    for (const [, p] of this.pending) {
+      p.reject(new Error('Session stopped.'));
+    }
+    this.pending.clear();
+    this.emitStatus({
+      phase: 'idle',
+      progress: 0,
+      message: 'Model fonem lokal dihentikan.',
+    });
+  }
+
+  /** Runs local acoustic assessment on a completed utterance PCM buffer. */
+  async assessUtterance(params: {
+    exerciseId: string;
+    targetText: string;
+    language: LanguageCode;
+    samples: Float32Array;
+    sampleRate: number;
+    noiseFloorDb?: number;
+    timeoutMs?: number;
+  }): Promise<LivePronunciationResult> {
+    const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const {
+      exerciseId,
+      targetText,
+      language,
+      samples,
+      sampleRate,
+      noiseFloorDb,
+      timeoutMs = 15000,
+    } = params;
+
+    const quality: AudioQualityReport = analyzeAudioQuality(samples, sampleRate, noiseFloorDb);
+    const targetWords = sentenceToPhonemes(targetText, language);
+
+    // Measure representative mid-utterance vowel formant sample via Rust/WASM or TS DSP
+    let vowelSample: LivePronunciationResult['vowelSample'];
+    if (samples.length >= 1024 && quality.flag !== 'empty') {
+      const center = Math.floor(samples.length * 0.45);
+      const winLen = Math.min(2048, samples.length - center);
+      if (winLen >= 256) {
+        const dsp = analyzeAcousticFrame(samples.subarray(center, center + winLen), sampleRate);
+        if (dsp.f1Hz && dsp.f2Hz && dsp.formantConfidence >= 0.5) {
+          vowelSample = {
+            f0Hz: dsp.f0Hz,
+            f1Hz: dsp.f1Hz,
+            f2Hz: dsp.f2Hz,
+            confidence: dsp.formantConfidence,
+          };
+        }
+      }
+    }
+
+    const baseId = `lp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    // Honest abstention on unusable audio — NEVER fake a score!
+    if (!quality.usableForScoring) {
+      const summaryKey =
+        quality.flag === 'clipped'
+          ? 'retry_clipped'
+          : quality.flag === 'too_quiet' || quality.flag === 'empty'
+            ? 'retry_quiet'
+            : quality.flag === 'too_short'
+              ? 'retry_short'
+              : 'uncertain_noise';
+
+      return {
+        id: baseId,
+        exerciseId,
+        language,
+        targetText,
+        method: this.ready ? 'ctc_phoneme_local' : 'dsp_vowel_local',
+        isPhonemeLevel: this.ready,
+        sentenceScore: null,
+        confidence: 0,
+        status: quality.flag === 'noisy' ? 'uncertain' : 'retry',
+        audioQuality: quality,
+        words: targetWords.map((tw) => ({
+          word: tw.word,
+          targetPhonemes: tw.phonemes,
+          phonemes: [],
+          score: null,
+          status: 'uncertain',
+        })),
+        phonemes: [],
+        weakPhonemes: [],
+        insertions: [],
+        omissions: [],
+        fluency: {
+          speechRatePhonemesPerSec: 0,
+          wordsPerMinute: 0,
+          pauseCount: 0,
+          longestPauseSec: 0,
+          totalDurationSec: quality.durationSec,
+          voicedDurationSec: 0,
+        },
+        vowelSample,
+        inferenceMs: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart),
+        modelId: this.ready ? this.modelId : undefined,
+        backend: this.ready ? (this.backend ?? 'wasm') : 'js_fallback',
+        createdAt: new Date().toISOString(),
+        summaryKey,
+      };
+    }
+
+    // If local CTC phoneme model is NOT ready yet, return honest DSP-only uncertain result
+    if (!this.ready || !this.worker) {
+      return {
+        id: baseId,
+        exerciseId,
+        language,
+        targetText,
+        method: 'dsp_vowel_local',
+        isPhonemeLevel: false,
+        sentenceScore: null,
+        confidence: vowelSample?.confidence ?? 0,
+        status: 'uncertain',
+        audioQuality: quality,
+        words: targetWords.map((tw) => ({
+          word: tw.word,
+          targetPhonemes: tw.phonemes,
+          phonemes: [],
+          score: null,
+          status: 'uncertain',
+        })),
+        phonemes: [],
+        weakPhonemes: [],
+        insertions: [],
+        omissions: [],
+        fluency: {
+          speechRatePhonemesPerSec: 0,
+          wordsPerMinute: Math.round((targetWords.length / Math.max(0.5, quality.durationSec)) * 60),
+          pauseCount: 0,
+          longestPauseSec: 0,
+          totalDurationSec: quality.durationSec,
+          voicedDurationSec: Number((quality.durationSec * quality.speechRatio).toFixed(2)),
+        },
+        vowelSample,
+        inferenceMs: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart),
+        backend: 'js_fallback',
+        createdAt: new Date().toISOString(),
+        summaryKey: 'uncertain_low_conf',
+      };
+    }
+
+    // Dispatch to dedicated Web Worker with transferable PCM buffer
+    const uniqueTargetTokens = Array.from(
+      new Set(targetWords.flatMap((w) => w.phonemes.map(normalizeIpaToken)))
+    );
+    const pcmCopy = samples.slice();
+    const requestId = this.reqSeq++;
+
+    const workerRes = await new Promise<WorkerResultPayload>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        reject(new Error('Inferensi fonem melebihi batas waktu.'));
+      }, timeoutMs);
+
+      this.pending.set(requestId, {
+        resolve: (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+
+      this.worker!.postMessage(
+        {
+          type: 'infer',
+          requestId,
+          pcmBuffer: pcmCopy.buffer,
+          sampleRate,
+          targetTokens: uniqueTargetTokens,
+        },
+        [pcmCopy.buffer]
+      );
+    });
+
+    const spans: CtcTokenSpan[] = workerRes.spans.map((s) => ({
+      token: normalizeIpaToken(s.token),
+      startFrame: s.startFrame,
+      endFrame: s.endFrame,
+      avgPosterior: s.avgPosterior,
+    }));
+
+    const aligned = alignTargetToObserved(
+      targetWords,
+      spans,
+      language,
+      workerRes.frameDurationSec,
+      quality
+    );
+
+    // Enrich GOP scores using exact per-target log-prob margins emitted by the worker
+    if (aligned.status === 'scored') {
+      const gopLookup = new Map<string, number>();
+      for (const s of workerRes.spans) {
+        if (s.avgTargetGopDiff) {
+          for (const [tok, diff] of Object.entries(s.avgTargetGopDiff)) {
+            const key = `${tok}:${s.startFrame}`;
+            gopLookup.set(key, Math.max(0, Math.min(1, Math.exp(diff * 0.55))));
+          }
+        }
+      }
+      for (const p of aligned.phonemes) {
+        if (p.status === 'correct' || p.status === 'substitution') {
+          const matchingSpan = workerRes.spans.find(
+            (s) => Math.abs(s.startFrame * workerRes.frameDurationSec - p.startSec) < 0.05
+          );
+          const diff = matchingSpan?.avgTargetGopDiff?.[p.target];
+          if (diff !== undefined) {
+            p.gopScore = Number(Math.max(0, Math.min(1, Math.exp(diff * 0.55))).toFixed(3));
+          }
+        }
+      }
+    }
+
+    const summaryKey: LivePronunciationResult['summaryKey'] =
+      aligned.status === 'uncertain'
+        ? 'uncertain_low_conf'
+        : (aligned.sentenceScore ?? 0) >= 0.85
+          ? 'excellent'
+          : (aligned.sentenceScore ?? 0) >= 0.68
+            ? 'good'
+            : 'needs_practice';
+
+    return {
+      id: baseId,
+      exerciseId,
+      language,
+      targetText,
+      method: 'ctc_phoneme_local',
+      isPhonemeLevel: true,
+      sentenceScore: aligned.sentenceScore,
+      confidence: aligned.confidence,
+      status: aligned.status,
+      audioQuality: quality,
+      words: aligned.words,
+      phonemes: aligned.phonemes,
+      weakPhonemes: aligned.weakPhonemes,
+      insertions: aligned.insertions,
+      omissions: aligned.omissions,
+      fluency: aligned.fluency,
+      vowelSample,
+      inferenceMs: workerRes.inferenceMs,
+      modelId: workerRes.modelId,
+      backend: workerRes.backend,
+      createdAt: new Date().toISOString(),
+      summaryKey,
+    };
+  }
+}
+
+export const acousticEngine = new AcousticEngineManager();

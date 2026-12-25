@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import builtinSentencesRaw from '@/data/speaking-sentences.json';
 import { useI18n } from '@/components/I18nProvider';
+import { LivePronunciationStudio } from '@/components/pronunciation/LivePronunciationStudio';
 import { SpeakingPracticeWidget } from '@/components/speaking/SpeakingPracticeWidget';
 import type {
   Difficulty,
@@ -73,6 +74,8 @@ export default function SpeakingPracticePage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [practicedMap, setPracticedMap] = useState<Record<string, number>>({});
   const [listSheetOpen, setListSheetOpen] = useState(false);
+  const [practiceMode, setPracticeMode] = useState<'live' | 'classic'>('live');
+  const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
 
   // Check optional ?sentence=... handoff from teacher whiteboard
   useEffect(() => {
@@ -83,6 +86,9 @@ export default function SpeakingPracticePage() {
     const rawLang = sp.get('lang')?.trim();
     const rawTitle = sp.get('title')?.trim() || 'Dari Papan Guru';
     const rawHint = sp.get('hint')?.trim() || '';
+    const rawSessionId = sp.get('sessionId')?.trim() || '';
+    if (rawSessionId) setLiveSessionId(rawSessionId);
+    if (rawSentence) setPracticeMode('classic');
     const targetLang: LanguageCode =
       rawLang === 'id' || rawLang === 'en' || rawLang === 'de' ? rawLang : 'de';
     const directItem: PracticeSentenceItem = {
@@ -291,65 +297,92 @@ export default function SpeakingPracticePage() {
           </h1>
         </div>
 
-        {/* Sleek Session Progress Pill */}
-        <div className="flex items-center gap-3 rounded-2xl border border-[#E7DFD3] bg-white px-4 py-2 shadow-2xs">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-              Progres
-            </p>
-            <p className="text-sm font-black tabular-nums text-[#0B1A33]">
-              {practicedCount}/{filteredSentences.length} selesai
-            </p>
+        {/* Sleek Session Progress Pill (shown for classic playlist mode) */}
+        {practiceMode === 'classic' && (
+          <div className="flex items-center gap-3 rounded-2xl border border-[#E7DFD3] bg-white px-4 py-2 shadow-2xs">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                Progres
+              </p>
+              <p className="text-sm font-black tabular-nums text-[#0B1A33]">
+                {practicedCount}/{filteredSentences.length} selesai
+              </p>
+            </div>
+            <div className="h-2 w-16 overflow-hidden rounded-full bg-[#EFE7DA]">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
-          <div className="h-2 w-16 overflow-hidden rounded-full bg-[#EFE7DA]">
-            <div
-              className="h-full rounded-full bg-emerald-500 transition-all"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
+        )}
       </header>
 
       {/* Single Slim Toolbar: Language Switcher + Difficulty Chips */}
       <div className="mb-5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="tablist"
-          aria-label={t('speaking.filterByLanguage')}
-          className="grid grid-cols-3 gap-1 rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs sm:inline-flex"
-        >
-          {LANG_TABS.map((tab) => {
-            const active = practiceLang === tab.code;
-            return (
-              <button
-                key={tab.code}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPracticeLang(tab.code)}
-                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition ${
-                  active
-                    ? 'bg-[#0B1A33] text-white shadow-xs'
-                    : 'text-[#64748B] hover:text-[#0B1A33]'
-                }`}
-              >
-                <span
-                  className={`rounded px-1 text-[10px] font-black ${
-                    active ? 'bg-[#FF6B1A] text-white' : 'bg-[#F7F1E6] text-[#0B1A33]'
+        {/* Slim Mode + Language Switcher */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-full border border-[#0B1A33] bg-white p-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setPracticeMode('live')}
+              className={`h-8 rounded-full px-3 text-xs font-extrabold transition ${
+                practiceMode === 'live' ? 'bg-[#FF6B1A] text-white' : 'text-[#0B1A33]'
+              }`}
+            >
+              Live Adaptif
+            </button>
+            <button
+              type="button"
+              onClick={() => setPracticeMode('classic')}
+              className={`h-8 rounded-full px-3 text-xs font-extrabold transition ${
+                practiceMode === 'classic' ? 'bg-[#0B1A33] text-white' : 'text-[#64748B]'
+              }`}
+            >
+              Daftar Kalimat
+            </button>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label={t('speaking.filterByLanguage')}
+            className="grid grid-cols-3 gap-1 rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs sm:inline-flex"
+          >
+            {LANG_TABS.map((tab) => {
+              const active = practiceLang === tab.code;
+              return (
+                <button
+                  key={tab.code}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setPracticeLang(tab.code)}
+                  className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold transition ${
+                    active
+                      ? 'bg-[#0B1A33] text-white shadow-xs'
+                      : 'text-[#64748B] hover:text-[#0B1A33]'
                   }`}
                 >
-                  {tab.badge}
-                </span>
-                <span>{tab.name}</span>
-              </button>
-            );
-          })}
+                  <span
+                    className={`rounded px-1 text-[10px] font-black ${
+                      active ? 'bg-[#FF6B1A] text-white' : 'bg-[#F7F1E6] text-[#0B1A33]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                  <span>{tab.name}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div
-          role="group"
-          aria-label={t('speaking.filterByDifficulty')}
-          className="flex items-center gap-1 overflow-x-auto rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs"
-        >
+        {practiceMode === 'classic' && (
+          <div
+            role="group"
+            aria-label={t('speaking.filterByDifficulty')}
+            className="flex items-center gap-1 overflow-x-auto rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs"
+          >
           {(['all', 'easy', 'medium', 'hard'] as const).map((level) => {
             const active = difficultyFilter === level;
             const label =
@@ -370,9 +403,17 @@ export default function SpeakingPracticePage() {
             );
           })}
         </div>
+        )}
       </div>
 
-      {/* Main Split: Focused Practice Stage + Clean Playlist */}
+      {practiceMode === 'live' ? (
+        <LivePronunciationStudio
+          language={practiceLang}
+          uiLang={uiLang}
+          sessionId={liveSessionId}
+        />
+      ) : (
+      /* Main Split: Focused Practice Stage + Clean Playlist */
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-7">
           {loading ? (
@@ -536,6 +577,7 @@ export default function SpeakingPracticePage() {
           </div>
         </aside>
       </div>
+      )}
 
       {/* Mobile Bottom Sheet Sentence Picker */}
       {listSheetOpen && (

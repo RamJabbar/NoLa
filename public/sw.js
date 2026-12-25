@@ -11,7 +11,7 @@
  * - Auth, classes, sessions, quizzes, attendance, AI APIs, Socket.IO
  */
 
-const CACHE_NAME = 'nola-offline-v18';
+const CACHE_NAME = 'nola-offline-v19';
 
 const PRECACHE_PAGES = [
   '/',
@@ -30,6 +30,9 @@ const PRECACHE_ASSETS = [
   '/icons/icon-512.png',
   '/nola-logo.png',
   '/data/langle.json',
+  '/wasm/nola_dsp.wasm',
+  '/workers/pronunciation-worker.js',
+  '/worklets/pcm-capture-processor.js',
 ];
 
 const NEVER_CACHE_PREFIXES = [
@@ -198,6 +201,27 @@ self.addEventListener('fetch', (event) => {
             return response;
           })
       )
+    );
+    return;
+  }
+
+  // 1c. Live Pronunciation WASM / Worker / AudioWorklet: NETWORK-FIRST so rebuilt binaries
+  // are never shadowed by stale cache, with cache fallback when completely offline.
+  if (
+    url.pathname.startsWith('/wasm/') ||
+    url.pathname.startsWith('/workers/') ||
+    url.pathname.startsWith('/worklets/')
+  ) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || Response.error()))
     );
     return;
   }
