@@ -214,23 +214,15 @@ export default function TeacherStudentProfilePage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:pb-12">
-      {/* Top navigation */}
+      {/* Top back link & preview badge */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/app/teacher/students"
-            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1.5 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Daftar Siswa</span>
-          </Link>
-          <Link
-            href={`/app/teacher/dashboard?classId=${encodeURIComponent(student.classId)}`}
-            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1.5 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
-          >
-            <span>Dasbor Kelas</span>
-          </Link>
-        </div>
+        <Link
+          href="/app/teacher/students"
+          className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1.5 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Daftar Siswa</span>
+        </Link>
 
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF6EE] px-3 py-1 text-xs font-bold text-[#4A5568]">
           <Users className="h-3.5 w-3.5 text-[#165DFC]" />

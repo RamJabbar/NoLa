@@ -4,9 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
-  BarChart3,
   Loader2,
   Mic,
   Search,
@@ -144,23 +142,7 @@ export default function TeacherStudentsPage() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:pb-12">
       <header className="flex flex-col justify-between gap-4 border-b border-[#E7DFD3] pb-5 sm:flex-row sm:items-end">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/app/teacher"
-              className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Kelas Saya</span>
-            </Link>
-            <Link
-              href="/app/teacher/dashboard"
-              className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>Dasbor Progres</span>
-            </Link>
-          </div>
-          <h1 className="font-editorial mt-3 text-3xl font-normal text-[#0B1A33] sm:text-4xl">
+          <h1 className="font-editorial text-3xl font-normal text-[#0B1A33] sm:text-4xl">
             Daftar &amp; Profil Siswa
           </h1>
           <p className="mt-1 text-sm text-[#4A5568]">

@@ -440,13 +440,6 @@ export default function TeacherHubPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/app/teacher/students"
-            className="nola-btn-secondary shrink-0 !px-5 !py-3 text-sm"
-          >
-            <Users className="h-4 w-4 text-[#165DFC]" aria-hidden="true" />
-            <span>Profil Siswa</span>
-          </Link>
           <button
             type="button"
             onClick={() => {

@@ -291,13 +291,7 @@ function TeacherDashboardContent() {
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 border-b border-[#E7DFD3] pb-5 md:flex-row md:items-center">
         <div className="min-w-0">
-          <Link
-            href="/app/teacher"
-            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-xs font-bold text-[#4A5568] hover:border-[#165DFC] hover:text-[#165DFC]"
-          >
-            ← {messages.classes.title}
-          </Link>
-          <h1 className="mt-2.5 flex items-center gap-2.5 font-sans text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
+          <h1 className="flex items-center gap-2.5 font-sans text-2xl font-extrabold tracking-tight text-[var(--nola-ink)] sm:text-3xl">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF3EB] text-[#FF6B1A]">
               <BarChart3 className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -322,20 +316,6 @@ function TeacherDashboardContent() {
                 </option>
               ))}
             </select>
-            <Link
-              href="/app/teacher/students"
-              className="nola-btn-secondary !min-h-11 !px-4 text-xs sm:text-sm"
-            >
-              <Users className="h-4 w-4 text-[var(--nola-primary)]" aria-hidden="true" />
-              <span>Semua Siswa</span>
-            </Link>
-            <Link
-              href={`/app/teacher/challenges?classId=${encodeURIComponent(selectedClassId)}`}
-              className="nola-btn-secondary !min-h-11 !px-4 text-xs sm:text-sm"
-            >
-              <Trophy className="h-4 w-4 text-[var(--nola-accent)]" aria-hidden="true" />
-              <span>{messages.nav.challenges}</span>
-            </Link>
           </div>
         )}
       </header>

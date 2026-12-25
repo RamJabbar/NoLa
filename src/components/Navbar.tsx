@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Trophy,
   User,
+  Users,
   WifiOff,
   X,
   type LucideIcon,
@@ -313,6 +314,12 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             icon: LayoutDashboard,
           },
           {
+            href: '/app/teacher/students',
+            label:
+              lang === 'de' ? 'Schüler' : lang === 'en' ? 'Students' : 'Siswa',
+            icon: Users,
+          },
+          {
             href: '/app/teacher/challenges',
             label: messages.nav.challenges,
             icon: Trophy,
@@ -451,6 +458,12 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
             Boolean(pathname?.startsWith('/app/teacher/class/')),
         },
         {
+          href: '/app/teacher/students',
+          label: lang === 'de' ? 'Schüler' : lang === 'en' ? 'Students' : 'Siswa',
+          icon: Users,
+          active: Boolean(pathname?.startsWith('/app/teacher/students')),
+        },
+        {
           href: '/app/teacher/challenges',
           label:
             lang === 'de' ? 'Aufgaben' : lang === 'en' ? 'Tasks' : 'Tantangan',
@@ -468,12 +481,6 @@ function NavbarInner({ pathname }: { pathname: string | null }) {
           label: lang === 'de' ? 'Wand' : lang === 'en' ? 'Wall' : 'Mading',
           icon: Newspaper,
           active: Boolean(pathname?.startsWith('/app/mading')),
-        },
-        {
-          href: '/app/dictionary',
-          label: lang === 'de' ? 'Wörter' : lang === 'en' ? 'Dict' : 'Kamus',
-          icon: BookOpen,
-          active: Boolean(pathname?.startsWith('/app/dictionary')),
         },
       ]
     : auth.student

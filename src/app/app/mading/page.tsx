@@ -308,16 +308,7 @@ export default function MadingPage() {
               {t('mading.title')}
             </h1>
           </div>
-          {teacher ? (
-            <button
-              type="button"
-              onClick={openPublishModal}
-              aria-label={t('mading.publishFromMaterial')}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#0B1A33] bg-[#FF6B1A] text-white shadow-[0_3px_0_#0B1A33] active:scale-[0.95]"
-            >
-              <Plus className="h-5 w-5" aria-hidden="true" />
-            </button>
-          ) : (
+          {!teacher && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-2.5 py-1 text-[11px] font-bold text-[#4A5568]">
               <BookOpen className="h-3 w-3 text-[#FF6B1A]" aria-hidden="true" />
               <span>{lang === 'de' ? 'Nur Lesen' : lang === 'en' ? 'Read-only' : 'Baca Saja'}</span>
@@ -439,6 +430,20 @@ export default function MadingPage() {
           })}
         </div>
       </div>
+
+      {/* Mobile Teacher Publish CTA (positioned below All | ID | EN | DE filters) */}
+      {teacher && (
+        <div className="mb-4 md:hidden">
+          <button
+            type="button"
+            onClick={openPublishModal}
+            className="nola-btn-primary w-full justify-center"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('mading.publishFromMaterial')}</span>
+          </button>
+        </div>
+      )}
 
       {/* Error State */}
       {error && (
