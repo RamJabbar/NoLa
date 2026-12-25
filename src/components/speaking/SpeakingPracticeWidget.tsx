@@ -121,6 +121,8 @@ export function SpeakingPracticeWidget({
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
   const [usingBrowserFallback, setUsingBrowserFallback] = useState(false);
+  const [audioSource, setAudioSource] = useState<'static' | 'hf' | 'browser'>('static');
+  const objectUrlRef = useRef<string | null>(null);
 
   // Recording & evaluation state
   const [isRecording, setIsRecording] = useState(false);
@@ -160,6 +162,16 @@ export function SpeakingPracticeWidget({
     setAudioLoading(false);
     setIsPlaying(false);
     setAudioProgress(0);
+  }, []);
+
+  // Revoke any blob URL on unmount
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
   }, []);
 
   // Cleanup on unmount
@@ -266,32 +278,19 @@ export function SpeakingPracticeWidget({
       setAudioProgress(0);
     };
     setUsingBrowserFallback(true);
+    setAudioSource('browser');
     synth.speak(utterance);
   }, [language, playbackRate, sentence]);
 
-  const handleTogglePlay = useCallback(() => {
-    if (isPlaying || audioLoading) {
-      stopAllAudio();
-      return;
-    }
-
-    // Lazy-load ONLY the selected sentence + voice MP3 from Supertonic 3 INT8
-    if (canUseSupertonic && sentenceId) {
-      const src = `/audio/speaking/${voiceGender}/${encodeURIComponent(sentenceId)}.mp3`;
-      setAudioLoading(true);
-      setUsingBrowserFallback(false);
-      setAudioProgress(0);
-
+  const attachAndPlayUrl = useCallback(
+    (src: string, source: 'static' | 'hf') => {
       let audio = audioRef.current;
       if (!audio) {
         audio = new Audio();
         audio.preload = 'none';
         audioRef.current = audio;
       }
-
-      audio.oncanplay = () => {
-        setAudioLoading(false);
-      };
+      audio.oncanplay = () => setAudioLoading(false);
       audio.onplay = () => {
         setAudioLoading(false);
         setIsPlaying(true);
@@ -306,17 +305,63 @@ export function SpeakingPracticeWidget({
         setAudioProgress(0);
       };
       audio.onerror = () => {
-        // Graceful fallback to browser TTS if static MP3 is unreachable
         setAudioLoading(false);
         playBrowserSpeech();
       };
-
+      setAudioSource(source);
+      setUsingBrowserFallback(false);
       audio.src = src;
       audio.playbackRate = playbackRate;
       void audio.play().catch(() => {
         setAudioLoading(false);
         playBrowserSpeech();
       });
+    },
+    [playbackRate, playBrowserSpeech]
+  );
+
+  const handleTogglePlay = useCallback(() => {
+    if (isPlaying || audioLoading) {
+      stopAllAudio();
+      return;
+    }
+
+    // 1. Built-in 48 sentences: lazy-load static Supertonic 3 INT8 MP3 (~37 KB)
+    if (canUseSupertonic && sentenceId) {
+      const src = `/audio/speaking/${voiceGender}/${encodeURIComponent(sentenceId)}.mp3`;
+      setAudioLoading(true);
+      setAudioProgress(0);
+      attachAndPlayUrl(src, 'static');
+      return;
+    }
+
+    // 2. Dynamic/custom sentences: synthesize on-demand via HF Space proxy (fallback: browser TTS)
+    if (isOnline) {
+      setAudioLoading(true);
+      setAudioProgress(0);
+      void fetch('/api/speaking/tts', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: sentence,
+          lang: language,
+          voice: voiceGender,
+          steps: 5,
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error('HF TTS unavailable');
+          const blob = await res.blob();
+          if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+          const url = URL.createObjectURL(blob);
+          objectUrlRef.current = url;
+          attachAndPlayUrl(url, 'hf');
+        })
+        .catch(() => {
+          setAudioLoading(false);
+          playBrowserSpeech();
+        });
       return;
     }
 
@@ -328,7 +373,10 @@ export function SpeakingPracticeWidget({
     canUseSupertonic,
     sentenceId,
     voiceGender,
-    playbackRate,
+    attachAndPlayUrl,
+    isOnline,
+    sentence,
+    language,
     playBrowserSpeech,
   ]);
 
@@ -554,10 +602,12 @@ export function SpeakingPracticeWidget({
                 </span>
               </button>
 
-              {canUseSupertonic && !usingBrowserFallback ? (
+              {(canUseSupertonic || (isOnline && !usingBrowserFallback)) ? (
                 <span className="hidden items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 sm:inline-flex">
                   <Volume2 className="h-3 w-3" aria-hidden="true" />
-                  Supertonic 3
+                  {canUseSupertonic || audioSource === 'static'
+                    ? 'Supertonic 3'
+                    : 'Supertonic 3 · HF'}
                 </span>
               ) : (
                 <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 sm:inline-flex">
@@ -567,8 +617,8 @@ export function SpeakingPracticeWidget({
             </div>
 
             <div className="flex items-center gap-1.5">
-              {/* Cewek / Cowok Voice Selector (Supertonic 3 INT8) */}
-              {canUseSupertonic && (
+              {/* Cewek / Cowok Voice Selector (Supertonic 3 INT8 — static OR HF Space) */}
+              {(canUseSupertonic || isOnline) && (
                 <div
                   role="group"
                   aria-label="Pilih suara"
