@@ -23,6 +23,7 @@ export const PHONEME_EQUIVALENCE_GROUPS: string[][] = [
   ['o', 'oː', 'ɔ'],
   ['y', 'yː', 'ʏ'],
   ['ø', 'øː', 'œ'],
+  ['ə', 'ɚ', 'ɜ', 'ɜː', 'ʌ'],
   ['ʔ', ''],
   ['g', 'ɡ'],
   ['tʃ', 'ʧ', 't͡ʃ'],
@@ -219,6 +220,58 @@ const ENGLISH_LEXICON: Record<string, string[]> = {
   together: ['t', 'ə', 'ɡ', 'ɛ', 'ð', 'ə', 'ɹ'],
   dictionary: ['d', 'ɪ', 'k', 'ʃ', 'ə', 'n', 'ɛ', 'ɹ', 'iː'],
   pronunciation: ['p', 'ɹ', 'ə', 'n', 'ʌ', 'n', 's', 'iː', 'eɪ', 'ʃ', 'ə', 'n'],
+  // High-frequency everyday & classroom words
+  open: ['oʊ', 'p', 'ə', 'n'],
+  notebook: ['n', 'oʊ', 't', 'b', 'ʊ', 'k'],
+  page: ['p', 'eɪ', 'dʒ'],
+  five: ['f', 'aɪ', 'v'],
+  would: ['w', 'ʊ', 'd'],
+  could: ['k', 'ʊ', 'd'],
+  should: ['ʃ', 'ʊ', 'd'],
+  like: ['l', 'aɪ', 'k'],
+  glass: ['ɡ', 'l', 'æ', 's'],
+  cold: ['k', 'oʊ', 'l', 'd'],
+  excuse: ['ɛ', 'k', 's', 'k', 'j', 'uː', 'z'],
+  me: ['m', 'iː'],
+  where: ['w', 'ɛ', 'ɹ'],
+  near: ['n', 'ɪ', 'ɹ'],
+  nearest: ['n', 'ɪ', 'ɹ', 'ɪ', 's', 't'],
+  train: ['t', 'ɹ', 'eɪ', 'n'],
+  station: ['s', 't', 'eɪ', 'ʃ', 'ə', 'n'],
+  wrote: ['ɹ', 'oʊ', 't'],
+  soup: ['s', 'uː', 'p'],
+  hot: ['h', 'ɑː', 't'],
+  taste: ['t', 'eɪ', 's', 't'],
+  great: ['ɡ', 'ɹ', 'eɪ', 't'],
+  rainy: ['ɹ', 'eɪ', 'n', 'iː'],
+  days: ['d', 'eɪ', 'z'],
+  table: ['t', 'eɪ', 'b', 'ə', 'l'],
+  chair: ['tʃ', 'ɛ', 'ɹ'],
+  window: ['w', 'ɪ', 'n', 'd', 'oʊ'],
+  door: ['d', 'ɔː', 'ɹ'],
+  house: ['h', 'aʊ', 's'],
+  home: ['h', 'oʊ', 'm'],
+  name: ['n', 'eɪ', 'm'],
+  make: ['m', 'eɪ', 'k'],
+  take: ['t', 'eɪ', 'k'],
+  give: ['ɡ', 'ɪ', 'v'],
+  come: ['k', 'ʌ', 'm'],
+  some: ['s', 'ʌ', 'm'],
+  know: ['n', 'oʊ'],
+  right: ['ɹ', 'aɪ', 't'],
+  light: ['l', 'aɪ', 't'],
+  night: ['n', 'aɪ', 't'],
+  world: ['w', 'ɜː', 'l', 'd'],
+  first: ['f', 'ɜː', 's', 't'],
+  friend: ['f', 'ɹ', 'ɛ', 'n', 'd'],
+  family: ['f', 'æ', 'm', 'ə', 'l', 'iː'],
+  music: ['m', 'j', 'uː', 'z', 'ɪ', 'k'],
+  story: ['s', 't', 'ɔː', 'ɹ', 'iː'],
+  number: ['n', 'ʌ', 'm', 'b', 'ə', 'ɹ'],
+  apple: ['æ', 'p', 'ə', 'l'],
+  coffee: ['k', 'ɔː', 'f', 'iː'],
+  tomorrow: ['t', 'ə', 'm', 'ɑː', 'ɹ', 'oʊ'],
+  yesterday: ['j', 'ɛ', 's', 't', 'ə', 'ɹ', 'd', 'eɪ'],
 };
 
 /** Indonesian G2P — highly phonemic orthography with digraph handling. */
@@ -236,6 +289,9 @@ function indonesianWordToPhonemes(word: string): string[] {
     'kembali', 'memudahkan', 'mencari', 'terjemahan', 'presipitasi', 'merupakan',
     'kecepatan', 'keadaan', 'petang', 'besar', 'kecil', 'empat', 'enam', 'sembilan',
     'sepuluh', 'delapan', 'depan', 'belakang', 'telur', 'segar', 'pekan', 'peta',
+    'cerita', 'membantu', 'sedikit', 'kemarin', 'sepeda', 'teman', 'senang',
+    'cepat', 'keras', 'gelas', 'pedas', 'dekat', 'keluar', 'mengapa', 'bekerja',
+    'bermain', 'berjalan', 'sehat', 'berhasil', 'memiliki',
   ]);
   const eIsSchwa = schwaOverrides.has(w);
 
@@ -318,7 +374,7 @@ function germanWordToPhonemes(word: string): string[] {
       i += 2;
       continue;
     }
-    if (two === 'er' && i + 2 === w.length && w.length > 3) {
+    if (two === 'er' && w.length > 3 && (i + 2 === w.length || !/[aeiouäöü]/.test(w[i + 2] ?? ''))) {
       out.push('ɐ');
       i += 2;
       continue;
@@ -352,13 +408,20 @@ function germanWordToPhonemes(word: string): string[] {
       case 'ö': out.push(isOpenOrSingleCoda(w[i + 1] ?? '', w[i + 2] ?? '') ? 'øː' : 'œ'); break;
       case 'ü': out.push(isOpenOrSingleCoda(w[i + 1] ?? '', w[i + 2] ?? '') ? 'yː' : 'y'); break;
       case 'a': out.push('a'); break;
-      case 'e': out.push(atEnd && w.length > 2 ? 'ə' : 'e'); break;
+      case 'e': {
+        const nextCh = w[i + 1] ?? '';
+        const isUnstressedSuffix =
+          (atEnd && w.length > 2) ||
+          (i >= w.length - 2 && /[nslm]/.test(nextCh) && w.length >= 4 && !/[aeiouäöü]/.test(w[i + 2] ?? ''));
+        out.push(isUnstressedSuffix ? 'ə' : 'e');
+        break;
+      }
       case 'i': out.push(isOpenOrSingleCoda(w[i + 1] ?? '', w[i + 2] ?? '') && w.length <= 4 ? 'iː' : 'ɪ'); break;
       case 'o': out.push('o'); break;
       case 'u': out.push(isOpenOrSingleCoda(w[i + 1] ?? '', w[i + 2] ?? '') && w.length <= 4 ? 'uː' : 'ʊ'); break;
-      case 'b': out.push(atEnd ? 'p' : 'b'); break;
-      case 'd': out.push(atEnd ? 't' : 'd'); break;
-      case 'g': out.push(atEnd ? 'k' : 'ɡ'); break;
+      case 'b': out.push(atEnd || (i === w.length - 2 && w[i + 1] === 't') ? 'p' : 'b'); break;
+      case 'd': out.push(atEnd || (i === w.length - 2 && w[i + 1] === 't') ? 't' : 'd'); break;
+      case 'g': out.push(atEnd || (i === w.length - 2 && w[i + 1] === 't') ? 'k' : 'ɡ'); break;
       case 'j': out.push('j'); break;
       case 'v': out.push('f'); break;
       case 'w': out.push('v'); break;
@@ -384,9 +447,16 @@ function englishFallbackToPhonemes(word: string): string[] {
   let i = 0;
 
   while (i < w.length) {
+    const four = w.slice(i, i + 4);
+    const three = w.slice(i, i + 3);
     const two = w.slice(i, i + 2);
     const ch = w[i];
 
+    if (four === 'tion' || four === 'sion') { out.push('ʃ', 'ə', 'n'); i += 4; continue; }
+    if (three === 'igh') { out.push('aɪ'); i += 3; continue; }
+    if (two === 'wr' && i === 0) { out.push('ɹ'); i += 2; continue; }
+    if (two === 'kn' && i === 0) { out.push('n'); i += 2; continue; }
+    if (two === 'wh' && i === 0) { out.push('w'); i += 2; continue; }
     if (two === 'sh') { out.push('ʃ'); i += 2; continue; }
     if (two === 'ch') { out.push('tʃ'); i += 2; continue; }
     if (two === 'th') { out.push('θ'); i += 2; continue; }
@@ -394,6 +464,7 @@ function englishFallbackToPhonemes(word: string): string[] {
     if (two === 'ph') { out.push('f'); i += 2; continue; }
     if (two === 'ee' || two === 'ea') { out.push('iː'); i += 2; continue; }
     if (two === 'oo') { out.push('uː'); i += 2; continue; }
+    if (two === 'oa') { out.push('oʊ'); i += 2; continue; }
     if (two === 'ou' || two === 'ow') { out.push('aʊ'); i += 2; continue; }
     if (two === 'oi' || two === 'oy') { out.push('ɔɪ'); i += 2; continue; }
     if (two === 'ai' || two === 'ay') { out.push('eɪ'); i += 2; continue; }
@@ -401,18 +472,30 @@ function englishFallbackToPhonemes(word: string): string[] {
     if (two === 'ar') { out.push('ɑː', 'ɹ'); i += 2; continue; }
     if (two === 'or') { out.push('ɔː', 'ɹ'); i += 2; continue; }
     if (two === 'ck') { out.push('k'); i += 2; continue; }
+    if (two === 'ge' && i + 2 === w.length) { out.push('dʒ'); i += 2; continue; }
+    if (two[1] === ch && /[bdfgklmnprstz]/.test(ch)) {
+      out.push(ch === 'g' ? 'ɡ' : ch === 'r' ? 'ɹ' : ch);
+      i += 2;
+      continue;
+    }
 
     // Silent trailing e
     if (ch === 'e' && i === w.length - 1 && w.length > 2) { i += 1; continue; }
 
+    // Magic-e long vowel pattern (e.g. name, time, note, cute)
+    const hasMagicE =
+      i + 2 === w.length - 1 &&
+      /[bcdfgklmnprstvz]/.test(w[i + 1] ?? '') &&
+      w[i + 2] === 'e';
+
     switch (ch) {
-      case 'a': out.push('æ'); break;
-      case 'e': out.push('ɛ'); break;
-      case 'i': out.push('ɪ'); break;
-      case 'o': out.push('ɑː'); break;
-      case 'u': out.push('ʌ'); break;
+      case 'a': out.push(hasMagicE ? 'eɪ' : 'æ'); break;
+      case 'e': out.push(hasMagicE ? 'iː' : 'ɛ'); break;
+      case 'i': out.push(hasMagicE ? 'aɪ' : 'ɪ'); break;
+      case 'o': out.push(hasMagicE ? 'oʊ' : 'ɑː'); break;
+      case 'u': out.push(hasMagicE ? 'uː' : 'ʌ'); break;
       case 'c': out.push(/[eiy]/.test(w[i + 1] ?? '') ? 's' : 'k'); break;
-      case 'g': out.push('ɡ'); break;
+      case 'g': out.push(/[eiy]/.test(w[i + 1] ?? '') ? 'dʒ' : 'ɡ'); break;
       case 'j': out.push('dʒ'); break;
       case 'r': out.push('ɹ'); break;
       case 'x': out.push('k', 's'); break;

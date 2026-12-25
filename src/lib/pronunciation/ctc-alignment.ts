@@ -117,15 +117,42 @@ export function decodeCtcGreedy(
  * Aligns target phoneme sequence to decoded observed phoneme sequence using Needleman-Wunsch
  * with linguistic equivalence tolerance & GOP posterior weighting.
  */
+const FUSED_ESPEAK_SPLITS: Record<string, string[]> = {
+  'ɔːɹ': ['ɔː', 'ɹ'],
+  'ɑːɹ': ['ɑː', 'ɹ'],
+  'ɜːɹ': ['ɜː', 'ɹ'],
+  'ɛɹ': ['ɛ', 'ɹ'],
+  'ɪɹ': ['ɪ', 'ɹ'],
+  'ʊɹ': ['ʊ', 'ɹ'],
+  'aɪə': ['aɪ', 'ə'],
+  'aʊə': ['aʊ', 'ə'],
+};
+
+function expandObservedSpans(rawSpans: CtcTokenSpan[]): CtcTokenSpan[] {
+  const out: CtcTokenSpan[] = [];
+  for (const s of rawSpans) {
+    const norm = normalizeIpaToken(s.token);
+    const split = FUSED_ESPEAK_SPLITS[norm];
+    if (split) {
+      for (const part of split) {
+        out.push({ ...s, token: part });
+      }
+    } else {
+      out.push({ ...s, token: norm });
+    }
+  }
+  return out;
+}
+
 export function alignTargetToObserved(
   targetWords: { word: string; phonemes: string[] }[],
-  observedSpans: CtcTokenSpan[],
+  rawObservedSpans: CtcTokenSpan[],
   language: LanguageCode,
   frameDurationSec: number,
   audioQuality: AudioQualityReport,
   frameLogProbs?: Float32Array[],
   tokenToId?: Record<string, number>,
-  confidenceThreshold = 0.42
+  confidenceThreshold = 0.34
 ): {
   words: WordPhonemeAssessment[];
   phonemes: PhonemeAssessment[];
@@ -137,6 +164,7 @@ export function alignTargetToObserved(
   status: 'scored' | 'uncertain';
   fluency: FluencyMetrics;
 } {
+  const observedSpans = expandObservedSpans(rawObservedSpans);
   const flatTarget: { wordIdx: number; phoneme: string }[] = [];
   targetWords.forEach((w, wIdx) => {
     w.phonemes.forEach((p) => {
@@ -236,15 +264,23 @@ export function alignTargetToObserved(
       j--;
     } else if (i > 0 && (j === 0 || trace[i][j] === 1)) {
       const targetEntry = flatTarget[i - 1];
-      const status: PhonemeAssessment['status'] = audioQuality.usableForScoring
-        ? 'omission'
-        : 'uncertain';
+      // Natural Indonesian fast speech routinely elides unstressed pepet /ə/ (e.g. "selamat" -> "slamat",
+      // "menulis" -> "mnulis"). wav2vec2-espeak also drops /ə/ even on clean reference speech.
+      // Exclude optional Indonesian schwa elision from harsh omission penalties (still strict on full vowels/contrasts).
+      const isSoftSchwaElision =
+        audioQuality.usableForScoring &&
+        language === 'id' &&
+        targetEntry.phoneme === 'ə' &&
+        observedSpans.length >= Math.max(2, Math.floor(flatTarget.length * 0.55));
+      const status: PhonemeAssessment['status'] = !audioQuality.usableForScoring || isSoftSchwaElision
+        ? 'uncertain'
+        : 'omission';
       const assessment: PhonemeAssessment = {
         target: targetEntry.phoneme,
         observed: null,
         status,
         gopScore: status === 'uncertain' ? null : 0,
-        confidence: audioQuality.usableForScoring ? 0.65 : 0.25,
+        confidence: isSoftSchwaElision ? 0.55 : audioQuality.usableForScoring ? 0.65 : 0.25,
         startSec: 0,
         endSec: 0,
         hint: getPhonemeCoachHint(targetEntry.phoneme, language),
@@ -314,7 +350,7 @@ export function alignTargetToObserved(
       ? alignedPhonemes.filter((p) => p.status === 'uncertain').length / alignedPhonemes.length
       : 1;
 
-  const isUncertain = !audioQuality.usableForScoring || uncertainRatio > 0.5 || avgConf < confidenceThreshold;
+  const isUncertain = !audioQuality.usableForScoring || uncertainRatio > 0.6 || avgConf < confidenceThreshold;
 
   const weakPhonemes = Array.from(
     new Set(
