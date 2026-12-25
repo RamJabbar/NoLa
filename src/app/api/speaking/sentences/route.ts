@@ -22,6 +22,42 @@ function inferDifficultyFromLength(sentence: string): Difficulty {
   return 'hard';
 }
 
+function cleanSpokenCandidate(raw: string): string | null {
+  let s = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+
+  // Reject markdown headings or fragments containing heading markers
+  if (/(^|\s)#{1,6}(\s|$)/.test(s)) return null;
+
+  // Reject lines ending in dangling list numbering like "2." or "3)"
+  if (/\b\d+[.)]$/.test(s)) return null;
+
+  // Reject instructional / bilingual-meta headers (e.g. "Simple Sentences (Kalimat Sederhana...) – ...")
+  if (/^(catatan|penjelasan|contoh|tips|materi|ringkasan|rumus|catatan guru)\s*:/i.test(s)) return null;
+  if (/\([^)]{12,}\)\s*[–—-]/.test(s)) return null;
+
+  // Strip inline markdown formatting (*bold*, **bold**, _italic_, `code`, bullets)
+  s = s
+    .replace(/^[-*•+]+\s+/, '')
+    .replace(/^\d+[.)]\s+/, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/[*_`#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Reject pure parenthetical translations like "(I'm fine, thank you)"
+  if (/^\([^)]*\)$/.test(s)) return null;
+
+  // Reject anything that still looks like a noisy label/mixed annotation
+  if (!/[a-zA-ZäöüÄÖÜß]{2,}/.test(s)) return null;
+  if (s.includes('—') || s.includes('–') || s.includes('|')) return null;
+
+  return s;
+}
+
 function extractSentencesFromBoard(
   materialId: string,
   materialTitle: string,
@@ -38,7 +74,8 @@ function extractSentencesFromBoard(
     hintEn = '',
     hintDe = ''
   ) => {
-    const cleaned = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+    const cleaned = cleanSpokenCandidate(text);
+    if (!cleaned) return;
     const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
     if (cleaned.length < 8 || cleaned.length > 160 || wordCount < 3 || wordCount > 20) {
       return;
@@ -154,13 +191,24 @@ function extractSentencesFromBoard(
       }
     } else if (el.type === 'text') {
       const body = String(c.text ?? c.body ?? '');
-      const sentences = body
-        .split(/(?<=[.!?])\s+/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 3);
-      for (const s of sentences) {
-        pushSentence(s, elLang);
+      // Split by line FIRST so markdown headings (e.g. "### 2.") never fuse with prior lines
+      const lines = body
+        .split(/\r?\n+/)
+        .map((line) => line.trim())
+        .filter((line) => line && !/^#{1,6}\s/.test(line) && !/^\s*[-*•]\s*\*\*/.test(line));
+      let added = 0;
+      for (const line of lines) {
+        if (added >= 3) break;
+        const sentences = line
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        for (const s of sentences) {
+          if (added >= 3) break;
+          const before = results.length;
+          pushSentence(s, elLang);
+          if (results.length > before) added += 1;
+        }
       }
     }
   }
