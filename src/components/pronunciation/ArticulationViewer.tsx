@@ -93,11 +93,24 @@ function interpolatePose(
   };
 }
 
+/** Prevents IPA tokens like /iː/ from splitting across lines on narrow mobile screens. */
+function renderInstructionWithNoWrapIpa(text: string) {
+  const parts = text.split(/(\/[^/\s]+\/)/g);
+  return parts.map((part, i) =>
+    part.startsWith('/') && part.endsWith('/') ? (
+      <span key={i} className="font-mono font-bold text-[#0B1A33] whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      <span key={i}>{part}</span>
+    )
+  );
+}
+
 /**
- * Anatomical Sagittal Vocal-Tract Viewer (facing left, IPA phonetic reference).
- * Single continuous facial silhouette (forehead -> nose -> integrated lips -> chin -> neck),
- * bone-shaded hard palate & alveolar ridge, animated velum/uvula, sculpted incisors,
- * and a multi-segment organic tongue muscle (tip, blade, dorsum, root, epiglottis).
+ * Clean Editorial Sagittal Vocal-Tract Viewer (facing left, IPA phonetic reference).
+ * Tight viewBox keeps the head & tongue large on 360px phones; plain Indonesian status
+ * chips live below the illustration instead of cramped side callout labels.
  */
 export function ArticulationViewer({
   selectedIpa,
@@ -112,7 +125,6 @@ export function ArticulationViewer({
   const [pose, setPose] = useState<InterpolatedPose>(() => makePose(activeTarget));
   const [flowPhase, setFlowPhase] = useState(0);
 
-  // Auto-cycle contrast pair when comparison mode is playing
   useEffect(() => {
     if (compareIdx === null || !playingCompare) return;
     const preset = COMPARE_PRESETS[compareIdx];
@@ -123,7 +135,6 @@ export function ArticulationViewer({
     return () => window.clearInterval(timer);
   }, [compareIdx, playingCompare, selectedIpa, onSelectIpa]);
 
-  // Smooth morph transition whenever target phoneme changes
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -154,7 +165,6 @@ export function ArticulationViewer({
     return () => cancelAnimationFrame(raf);
   }, [activeTarget]);
 
-  // Continuous subtle airflow streamline phase (respects prefers-reduced-motion)
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -163,140 +173,158 @@ export function ArticulationViewer({
 
     let raf = 0;
     const loop = (now: number) => {
-      setFlowPhase((now * 0.0024) % 1);
+      setFlowPhase((now * 0.0022) % 1);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // --- ANATOMICAL SAGITTAL GEOMETRY (460 x 300, facing left) ---
-  const jawDrop = pose.jawOpen * 26;
-  const lipProtrude = pose.lipRounding * 14;
-  const lipGap = 5 + pose.lipOpen * 20;
+  // --- REFINED SAGITTAL GEOMETRY (tight viewBox="70 10 278 268", facing left) ---
+  const jawDrop = pose.jawOpen * 23;
+  const lipProtrude = pose.lipRounding * 8.5; // restrained, natural rounding (no duck beak)
+  const lipGap = 4.5 + pose.lipOpen * 16;
 
-  // Integrated upper & lower lip landmarks
-  const upperLipTipX = 112 - lipProtrude;
-  const upperLipTipY = 148 - pose.lipRounding * 2;
-  const lowerLipTipX = 114 - lipProtrude * 0.92 + jawDrop * 0.14;
-  const lowerLipTipY = upperLipTipY + lipGap + jawDrop * 0.55;
+  // Lip landmarks
+  const upperLipX = 117 - lipProtrude;
+  const upperLipY = 148 - pose.lipRounding * 1.5;
+  const lowerLipX = 118.5 - lipProtrude * 0.88 + jawDrop * 0.14;
+  const lowerLipY = upperLipY + lipGap + jawDrop * 0.56;
 
-  // Chin & lower jaw descend smoothly with jaw opening
-  const chinX = 124 + jawDrop * 0.28;
-  const chinY = 204 + jawDrop * 0.72;
-  const jawCornerY = 228 + jawDrop * 0.35;
+  // Chin & lower mandible
+  const chinX = 128 + jawDrop * 0.25;
+  const chinY = 202 + jawDrop * 0.68;
+  const jawCornerY = 224 + jawDrop * 0.3;
 
-  // Upper teeth (fixed to maxilla) & lower teeth (move with mandible)
-  const upperToothX = 136;
-  const upperToothY = 134;
-  const lowerToothX = 136 + jawDrop * 0.2;
-  const lowerToothY = 156 + jawDrop * 0.74;
+  // Incisors
+  const upperToothX = 138;
+  const upperToothY = 135;
+  const lowerToothX = 138 + jawDrop * 0.18;
+  const lowerToothY = 156 + jawDrop * 0.72;
 
-  // Velum / soft palate + uvula swings downward when nasal is active
-  const velumEndX = 248 + (1 - pose.velumOpen) * 18;
-  const velumEndY = 122 + pose.velumOpen * 25;
-  const velumCtrlX = 236 + (1 - pose.velumOpen) * 14;
-  const velumCtrlY = 104 + pose.velumOpen * 10;
+  // Velum / soft palate + uvula
+  const velumEndX = 247 + (1 - pose.velumOpen) * 16;
+  const velumEndY = 122 + pose.velumOpen * 24;
+  const velumCtrlX = 234 + (1 - pose.velumOpen) * 13;
+  const velumCtrlY = 104 + pose.velumOpen * 9;
 
-  // --- ORGANIC TONGUE MUSCLE (tip -> blade -> dorsum -> back -> root -> base) ---
-  // Calibrated inside oral vault: hard palate ceiling ~ y=104..116, alveolar ridge ~ (150, 122),
-  // pharynx back wall ~ x=284, floor of mouth ~ y=198 + jawDrop*0.45.
+  // --- SLENDER, NATURAL TONGUE CONTOUR (no bloated blob) ---
   const isInterdental = pose.ipa === 'θ' || pose.ipa === 'ð';
   const tipX = isInterdental
-    ? 119
-    : 138 + pose.tongueTipX * 52;
+    ? 130.5
+    : 141 + pose.tongueTipX * 44;
   const tipY = isInterdental
-    ? 150 + jawDrop * 0.24
-    : Math.max(122, 184 + jawDrop * 0.34 - pose.tongueTipY * 58);
+    ? 148.5 + jawDrop * 0.34
+    : Math.max(125, 184 + jawDrop * 0.38 - pose.tongueTipY * 50);
 
-  const bladeX = isInterdental ? 148 : tipX + 26 + pose.tongueBodyX * 12;
+  const bladeX = isInterdental ? 154 : tipX + 24 + pose.tongueBodyX * 10;
   const bladeY = isInterdental
-    ? 148 + jawDrop * 0.2
-    : Math.max(118, Math.min(tipY - 4, 182 + jawDrop * 0.25 - pose.tongueTipY * 54));
+    ? 147.5 + jawDrop * 0.25
+    : Math.max(121, Math.min(tipY - 2, 182 + jawDrop * 0.3 - pose.tongueTipY * 46));
 
-  const dorsX = 178 + pose.tongueBodyX * 72;
-  const dorsY = Math.max(116, 190 + jawDrop * 0.22 - pose.tongueBodyY * 72);
+  const dorsX = 180 + pose.tongueBodyX * 64;
+  const dorsY = Math.max(119, 189 + jawDrop * 0.28 - pose.tongueBodyY * 62);
 
-  const backX = 246 + pose.tongueBodyX * 22;
-  const backY = Math.max(124, 198 + jawDrop * 0.14 - pose.tongueBodyY * 62);
+  const backX = 243 + pose.tongueBodyX * 20;
+  const backY = Math.max(126, 194 + jawDrop * 0.18 - pose.tongueBodyY * 54);
 
-  const rootX = 266 - pose.tongueBodyX * 8;
-  const rootY = 236;
+  const rootX = 261 - pose.tongueBodyX * 6;
+  const rootY = 232;
 
-  // Floor of mouth / frenulum attachment behind chin
-  const baseFrontX = 152 + jawDrop * 0.2;
-  const baseFrontY = 192 + jawDrop * 0.56;
+  const baseFrontX = 152 + jawDrop * 0.22;
+  const baseFrontY = 190 + jawDrop * 0.56;
   const baseMidX = 204 + jawDrop * 0.1;
-  const baseMidY = 234 + jawDrop * 0.2;
+  const baseMidY = 228 + jawDrop * 0.18;
 
   const tonguePath = [
     `M ${baseFrontX} ${baseFrontY}`,
     isInterdental
-      ? `C ${baseFrontX - 18} ${tipY + 26}, ${tipX + 4} ${tipY + 11}, ${tipX} ${tipY + 2}`
-      : `C ${baseFrontX - 10} ${tipY + 18}, ${tipX - 8} ${tipY + 6}, ${tipX} ${tipY}`,
+      ? `C ${baseFrontX - 10} ${tipY + 18}, ${tipX + 6} ${tipY + 7}, ${tipX} ${tipY + 1}`
+      : `C ${baseFrontX - 6} ${tipY + 16}, ${tipX - 6} ${tipY + 6}, ${tipX} ${tipY}`,
     isInterdental
-      ? `C ${tipX - 2} ${tipY - 8}, ${bladeX - 14} ${bladeY - 7}, ${bladeX} ${bladeY}`
-      : `C ${tipX + 9} ${tipY - 8}, ${bladeX - 8} ${bladeY - 4}, ${bladeX} ${bladeY}`,
-    `C ${bladeX + 18} ${bladeY - 6}, ${dorsX - 24} ${dorsY - 6}, ${dorsX} ${dorsY}`,
-    `C ${dorsX + 26} ${dorsY + 2}, ${backX - 12} ${backY - 6}, ${backX} ${backY + 10}`,
-    `C ${backX + 12} ${backY + 34}, ${rootX + 8} ${rootY - 22}, ${rootX} ${rootY}`,
-    `Q ${baseMidX} ${baseMidY + 14}, ${baseFrontX} ${baseFrontY}`,
+      ? `C ${tipX - 1} ${tipY - 5}, ${bladeX - 12} ${bladeY - 5}, ${bladeX} ${bladeY}`
+      : `C ${tipX + 8} ${tipY - 7}, ${bladeX - 8} ${bladeY - 4}, ${bladeX} ${bladeY}`,
+    `C ${bladeX + 16} ${bladeY - 5}, ${dorsX - 22} ${dorsY - 4}, ${dorsX} ${dorsY}`,
+    `C ${dorsX + 24} ${dorsY + 2}, ${backX - 11} ${backY - 5}, ${backX} ${backY + 9}`,
+    `C ${backX + 11} ${backY + 30}, ${rootX + 7} ${rootY - 20}, ${rootX} ${rootY}`,
+    `Q ${baseMidX} ${baseMidY + 12}, ${baseFrontX} ${baseFrontY}`,
     'Z',
   ].join(' ');
 
-  // Continuous profile silhouette (forehead -> nose -> upper lip -> mouth -> lower lip -> chin -> neck -> back skull)
+  // Continuous human profile silhouette
   const headPath = [
-    'M 218 14',
-    'C 162 14, 126 38, 118 76', // forehead
-    'L 106 94', // bridge of nose
-    'C 92 114, 84 124, 90 130', // nose tip
-    'C 95 135, 114 134, 118 134', // underside of nose / columella
-    'C 118 140, 117 142, ' + upperLipTipX + ' ' + (upperLipTipY - 4), // philtrum
-    'C ' + (upperLipTipX - 6) + ' ' + upperLipTipY + ', ' + (upperLipTipX - 3) + ' ' + (upperLipTipY + 8) + ', ' + (upperLipTipX + 8) + ' ' + (upperLipTipY + 8), // upper lip curve
-    'C ' + (upperLipTipX + 18) + ' ' + (upperLipTipY + 8) + ', 134 146, 146 144', // inner upper lip to gum
-    'L 146 ' + (158 + jawDrop * 0.68), // inside mouth front gap
-    'C 134 ' + (lowerLipTipY - 5) + ', ' + (lowerLipTipX + 16) + ' ' + (lowerLipTipY - 5) + ', ' + (lowerLipTipX + 7) + ' ' + (lowerLipTipY - 4), // inner lower lip
-    'C ' + (lowerLipTipX - 4) + ' ' + (lowerLipTipY - 4) + ', ' + (lowerLipTipX - 5) + ' ' + (lowerLipTipY + 7) + ', ' + (lowerLipTipX + 8) + ' ' + (lowerLipTipY + 12), // outer lower lip
-    'C 118 ' + (lowerLipTipY + 18) + ', ' + (chinX - 8) + ' ' + (chinY - 12) + ', ' + chinX + ' ' + chinY, // chin curve
-    'C ' + (chinX + 12) + ' ' + (chinY + 16) + ', 170 ' + jawCornerY + ', 204 ' + (jawCornerY + 14), // underside of jaw
-    'L 206 286', // front neck
-    'L 322 286', // neck bottom
-    'C 320 252, 326 220, 336 196', // nape / back of neck
-    'C 356 154, 358 102, 338 62', // back of skull
-    'C 316 24, 272 14, 218 14', // crown
+    'M 218 22',
+    'C 164 22, 130 46, 122 80', // forehead
+    'L 111 98', // nasal bridge
+    'C 99 116, 94 124, 99 130', // refined nose tip
+    'C 103 135, 117 134, 122 134', // underside of nose
+    `C 122 139, 121 142, ${upperLipX} ${upperLipY - 3}`, // philtrum
+    `C ${upperLipX - 4.5} ${upperLipY + 1}, ${upperLipX - 2} ${upperLipY + 6.5}, ${upperLipX + 7} ${upperLipY + 6.5}`, // upper lip
+    `C ${upperLipX + 16} ${upperLipY + 6.5}, 136 146, 146 144`, // inner upper lip
+    `L 146 ${156 + jawDrop * 0.66}`, // front mouth cavity edge
+    `C 136 ${lowerLipY - 4}, ${lowerLipX + 14} ${lowerLipY - 4}, ${lowerLipX + 6} ${lowerLipY - 3.5}`, // inner lower lip
+    `C ${lowerLipX - 3} ${lowerLipY - 3}, ${lowerLipX - 4} ${lowerLipY + 6}, ${lowerLipX + 7} ${lowerLipY + 10}`, // lower lip
+    `C 122 ${lowerLipY + 16}, ${chinX - 7} ${chinY - 10}, ${chinX} ${chinY}`, // chin
+    `C ${chinX + 10} ${chinY + 14}, 170 ${jawCornerY}, 202 ${jawCornerY + 12}`, // jaw underside
+    'L 204 282', // front neck
+    'L 314 282', // back neck base
+    'C 312 248, 318 218, 326 196', // nape
+    'C 342 154, 344 104, 328 68', // back skull
+    'C 310 30, 268 22, 218 22', // crown
     'Z',
   ].join(' ');
 
-  // Dark oral-pharyngeal cavity background inside head (gives real depth!)
+  // Soft muted hair silhouette so profile reads immediately as a calm human head
+  const hairPath = [
+    'M 122 80',
+    'C 124 44, 162 18, 220 18',
+    'C 278 18, 322 40, 336 86',
+    'C 344 114, 342 150, 329 184',
+    'L 319 180',
+    'C 324 148, 320 118, 304 98',
+    'C 288 78, 266 64, 232 58',
+    'C 192 52, 152 58, 128 76',
+    'Z',
+  ].join(' ');
+
+  // Oral-pharyngeal cavity (soft warm plum so it reads as friendly anatomy, not a black cave)
   const cavityPath = [
-    'M 134 144',
-    'C 134 128, 146 116, 166 106', // behind upper teeth & alveolar ridge
-    'C 192 94, 232 92, 260 100', // roof of palate
-    'C 282 108, 294 128, 294 156', // upper pharynx wall
-    'L 296 284', // down trachea/larynx
-    'L 260 284', // front trachea wall
-    'L 260 242',
-    'C 226 240, 178 232, 152 ' + (192 + jawDrop * 0.56), // floor of mouth
-    'L 134 ' + (164 + jawDrop * 0.72), // behind lower teeth
+    'M 136 144',
+    'C 136 128, 147 117, 166 107',
+    'C 191 95, 231 93, 258 101',
+    'C 279 109, 290 128, 290 156',
+    'L 292 280',
+    'L 257 280',
+    'L 257 238',
+    `C 224 236, 178 228, 152 ${190 + jawDrop * 0.56}`,
+    `L 136 ${162 + jawDrop * 0.7}`,
     'Z',
   ].join(' ');
 
-  // Optional live camera lip opening indicator (clearly external to anatomy!)
-  const camOpenHeight = cameraLipMetrics ? 8 + cameraLipMetrics.mouthOpenness * 34 : 0;
+  const lipLabel =
+    pose.lipRounding > 0.6
+      ? 'Bibir bulat maju'
+      : pose.lipOpen > 0.65
+        ? 'Bibir terbuka'
+        : pose.lipRounding < 0.2
+          ? 'Bibir melebar'
+          : 'Bibir rileks';
+
+  const camOpenHeight = cameraLipMetrics ? 6 + cameraLipMetrics.mouthOpenness * 30 : 0;
 
   return (
     <div className="rounded-3xl border border-[#E7DFD3] bg-white p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-base font-black text-[#0B1A33]">
             Cara Gerak Mulut &amp; Lidah
           </h3>
           <p className="text-xs text-[#64748B]">
-            Penampang samping anatomi referensi IPA: lihat lengkung lidah, langit-langit, bibir, dan aliran udara.
+            Ilustrasi samping posisi lidah, langit-langit, bibir, dan aliran udara.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#FFD7BE] bg-[#FFF3EB] px-3 py-1">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FFD7BE] bg-[#FFF3EB] px-3 py-1 whitespace-nowrap">
           <span className="font-mono text-sm font-black text-[#B94100]">/{activeTarget.ipa}/</span>
           <span className="text-xs font-bold text-[#7C2D12]">
             {activeTarget.label.replace(/^[^ ]+\s*/, '')}
@@ -304,288 +332,269 @@ export function ArticulationViewer({
         </div>
       </div>
 
-      {/* Anatomical Sagittal Cross-Section */}
-      <div className="flex justify-center overflow-hidden rounded-2xl border border-[#EFE7DA] bg-gradient-to-b from-[#FAF5EC] to-[#F2E9DB] px-2 py-2">
+      {/* Tight-framed Anatomical Illustration (huge & crisp on 360px phones) */}
+      <div className="relative flex justify-center overflow-hidden rounded-2xl border border-[#EFE7DA] bg-gradient-to-b from-[#FAF5EC] to-[#F1E8DA]">
+        {cameraLipMetrics && (
+          <span className="absolute left-2.5 top-2.5 rounded-full border border-[#165DFC]/25 bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#165DFC]">
+            Kamera: bukaan bibir aktif
+          </span>
+        )}
         <svg
-          viewBox="0 0 460 292"
-          className="h-auto max-h-[320px] w-full max-w-[540px]"
+          viewBox="68 8 286 270"
+          className="h-auto max-h-[270px] w-full max-w-[350px]"
           role="img"
           aria-label={`Diagram penampang samping anatomi mulut dan lidah untuk bunyi ${activeTarget.ipa}`}
         >
           <defs>
-            <linearGradient id="nolaHeadSkin" x1="0.1" y1="0" x2="0.9" y2="1">
-              <stop offset="0%" stopColor="#FBE7D5" />
-              <stop offset="55%" stopColor="#F2D4BB" />
-              <stop offset="100%" stopColor="#E1BDA0" />
+            <linearGradient id="nolaHeadSkinV4" x1="0.1" y1="0" x2="0.9" y2="1">
+              <stop offset="0%" stopColor="#F8E4D3" />
+              <stop offset="100%" stopColor="#E9CBB2" />
             </linearGradient>
-            <linearGradient id="nolaCavityGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4A2029" />
-              <stop offset="60%" stopColor="#3B1821" />
-              <stop offset="100%" stopColor="#2A1017" />
+            <linearGradient id="nolaCavityGradV4" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#653841" />
+              <stop offset="100%" stopColor="#3F2129" />
             </linearGradient>
-            <linearGradient id="nolaTongueMuscle" x1="0" y1="0" x2="0.3" y2="1">
-              <stop offset="0%" stopColor="#FF9B85" />
-              <stop offset="48%" stopColor="#E55C55" />
-              <stop offset="100%" stopColor="#A8323A" />
+            <linearGradient id="nolaTongueV4" x1="0" y1="0" x2="0.2" y2="1">
+              <stop offset="0%" stopColor="#EB938C" />
+              <stop offset="65%" stopColor="#D4716B" />
+              <stop offset="100%" stopColor="#B85652" />
             </linearGradient>
-            <linearGradient id="nolaPalateBone" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#F4E5D3" />
-              <stop offset="100%" stopColor="#DFC6AF" />
+            <linearGradient id="nolaPalateV4" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#F2E2D0" />
+              <stop offset="100%" stopColor="#DDC3AA" />
             </linearGradient>
+            <clipPath id="nolaFrameClip">
+              <rect x="68" y="8" width="286" height="270" />
+            </clipPath>
           </defs>
 
-          {/* 1. Continuous human head silhouette with integrated lips & nose */}
-          <path
-            d={headPath}
-            fill="url(#nolaHeadSkin)"
-            stroke="#A88267"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-
-          {/* Subtle anatomical nose wing / nostril curve */}
-          <path
-            d="M 97 125 C 101 128, 108 128, 113 126"
-            fill="none"
-            stroke="#B48C70"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-
-          {/* Subtle ear contour for instant human profile recognition */}
-          <path
-            d="M 284 128 C 296 122, 304 134, 300 150 C 297 162, 288 166, 284 158"
-            fill="#EAC8AC"
-            stroke="#B89072"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            opacity="0.72"
-          />
-
-          {/* 2. Dark oral-pharyngeal cavity (makes pink tongue instantly recognizable!) */}
-          <path d={cavityPath} fill="url(#nolaCavityGrad)" />
-
-          {/* 3. Nasal cavity (strictly inside head & nasal bridge contour) */}
-          <path
-            d="M 124 120 C 142 98, 176 80, 212 80 C 242 80, 262 91, 272 111 L 256 105 C 234 96, 198 94, 158 104 C 142 109, 132 115, 126 120 Z"
-            fill={pose.nasal ? 'rgba(37, 99, 235, 0.28)' : '#5B2A34'}
-            stroke={pose.nasal ? '#2563EB' : '#8C6268'}
-            strokeWidth={pose.nasal ? '2' : '1.2'}
-            strokeLinejoin="round"
-          />
-          {/* Nasal conchae subtle ridges */}
-          <path
-            d="M 154 91 Q 188 81 228 86 M 162 98 Q 196 89 238 94"
-            fill="none"
-            stroke={pose.nasal ? '#93C5FD' : '#7D4852'}
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            opacity="0.65"
-          />
-
-          {/* 4. Hard palate & alveolar ridge (bone roof of mouth + gum bump) */}
-          <path
-            d="M 134 130 C 136 122, 144 114, 153 114 C 159 114, 162 111, 168 108 C 186 100, 212 98, 234 103 L 232 94 C 204 89, 174 92, 150 104 C 136 110, 130 118, 128 130 Z"
-            fill="url(#nolaPalateBone)"
-            stroke="#8B684E"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-
-          {/* 5. Soft palate / velum + uvula teardrop (lowers cleanly for /ŋ/) */}
-          <path
-            d={`M 232 99 Q ${velumCtrlX} ${velumCtrlY} ${velumEndX} ${velumEndY} C ${velumEndX + 5} ${velumEndY + 8}, ${velumEndX - 5} ${velumEndY + 12}, ${velumEndX - 7} ${velumEndY + 3} Q ${velumCtrlX - 4} ${velumCtrlY + 8} 228 104 Z`}
-            fill={pose.nasal ? '#60A5FA' : '#E7A39A'}
-            stroke={pose.nasal ? '#1D4ED8' : '#9E4B4C'}
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-          />
-
-          {/* 6. Epiglottis leaf rising behind tongue root */}
-          <path
-            d="M 271 246 Q 277 224 274 206 Q 268 214 267 238 Z"
-            fill="#DC7B75"
-            stroke="#8B353B"
-            strokeWidth="1.1"
-          />
-
-          {/* 7. Sculpted upper & lower incisor teeth */}
-          <path
-            d={`M ${upperToothX} ${upperToothY - 4} C ${upperToothX + 4} ${upperToothY - 6}, ${upperToothX + 10} ${upperToothY - 4}, ${upperToothX + 10} ${upperToothY + 1} L ${upperToothX + 9} ${upperToothY + 13} C ${upperToothX + 6} ${upperToothY + 17}, ${upperToothX + 1} ${upperToothY + 16}, ${upperToothX} ${upperToothY + 12} Z`}
-            fill="#FFFFFF"
-            stroke="#6B7280"
-            strokeWidth="1.2"
-          />
-          <path
-            d={`M ${lowerToothX} ${lowerToothY + 12} L ${lowerToothX + 1} ${lowerToothY} C ${lowerToothX + 3} ${lowerToothY - 3}, ${lowerToothX + 8} ${lowerToothY - 2}, ${lowerToothX + 9} ${lowerToothY + 2} L ${lowerToothX + 9} ${lowerToothY + 14} Z`}
-            fill="#FFFFFF"
-            stroke="#6B7280"
-            strokeWidth="1.2"
-          />
-
-          {/* 8. Organic Tongue Muscle (Tip -> Blade -> Dorsum -> Back -> Root) */}
-          <path
-            d={tonguePath}
-            fill="url(#nolaTongueMuscle)"
-            stroke="#7A1F28"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          {/* Dorsal surface highlight so the curved tongue reads unmistakably in 3D */}
-          <path
-            d={`M ${tipX + 4} ${tipY + 4} C ${bladeX - 6} ${bladeY + 3}, ${dorsX - 20} ${dorsY + 3}, ${dorsX + 14} ${dorsY + 6}`}
-            fill="none"
-            stroke="#FFD4C9"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            opacity="0.72"
-          />
-          {/* Subtle inner muscle fiber crease */}
-          <path
-            d={`M ${baseFrontX + 12} ${baseFrontY - 2} Q ${dorsX - 18} ${dorsY + 34} ${backX - 14} ${backY + 48}`}
-            fill="none"
-            stroke="#9E2A32"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            opacity="0.35"
-          />
-
-          {/* Lip vermilion tint integrated seamlessly on outer lips */}
-          <path
-            d={`M ${upperLipTipX - 3} ${upperLipTipY + 1} C ${upperLipTipX + 4} ${upperLipTipY - 4}, ${upperLipTipX + 14} ${upperLipTipY - 2}, ${upperLipTipX + 18} ${upperLipTipY + 6} C ${upperLipTipX + 10} ${upperLipTipY + 8}, ${upperLipTipX + 2} ${upperLipTipY + 8}, ${upperLipTipX - 3} ${upperLipTipY + 1} Z`}
-            fill="#D9534F"
-            opacity="0.88"
-          />
-          <path
-            d={`M ${lowerLipTipX - 2} ${lowerLipTipY + 1} C ${lowerLipTipX + 6} ${lowerLipTipY - 5}, ${lowerLipTipX + 15} ${lowerLipTipY - 4}, ${lowerLipTipX + 19} ${lowerLipTipY + 2} C ${lowerLipTipX + 12} ${lowerLipTipY + 10}, ${lowerLipTipX + 2} ${lowerLipTipY + 9}, ${lowerLipTipX - 2} ${lowerLipTipY + 1} Z`}
-            fill="#D9534F"
-            opacity="0.88"
-          />
-
-          {/* 9. Animated airflow streamlines */}
-          <path
-            d={`M 278 268 C 278 206, 280 144, 232 122 C 194 104, 154 114, ${upperLipTipX - 34} ${upperLipTipY + (lowerLipTipY - upperLipTipY) * 0.45}`}
-            fill="none"
-            stroke={pose.voiced ? '#34D399' : '#38BDF8'}
-            strokeWidth="2.4"
-            strokeDasharray="6 9"
-            strokeDashoffset={-flowPhase * 30}
-            opacity="0.78"
-            strokeLinecap="round"
-          />
-          {pose.nasal && (
+          <g clipPath="url(#nolaFrameClip)">
+            {/* 1. Head silhouette */}
             <path
-              d="M 278 232 C 280 162, 270 110, 224 90 C 184 74, 146 92, 92 122"
+              d={headPath}
+              fill="url(#nolaHeadSkinV4)"
+              stroke="#A9866D"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+
+            {/* Soft hair cap so profile immediately reads human */}
+            <path d={hairPath} fill="#1E293B" opacity="0.88" />
+
+            {/* Subtle eyebrow & calm closed eye arc */}
+            <path
+              d="M 129 88 Q 140 83 151 87"
               fill="none"
-              stroke="#60A5FA"
-              strokeWidth="2.6"
-              strokeDasharray="6 9"
-              strokeDashoffset={-flowPhase * 30}
-              opacity="0.95"
+              stroke="#334155"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              opacity="0.72"
+            />
+            <path
+              d="M 131 99 Q 140 103 149 99"
+              fill="none"
+              stroke="#475569"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+
+            {/* Nostril & ear hint */}
+            <path
+              d="M 105 126 C 109 128, 114 128, 118 126"
+              fill="none"
+              stroke="#B48C70"
+              strokeWidth="1.3"
               strokeLinecap="round"
             />
-          )}
-
-          {/* 10. Vocal folds inside larynx/trachea */}
-          <g transform="translate(278, 260)">
-            {pose.voiced && (
-              <circle r={12 + Math.sin(flowPhase * Math.PI * 2) * 3} fill="#10B981" opacity="0.28" />
-            )}
             <path
-              d="M -10 0 Q 0 -6 10 0 Q 0 6 -10 0 Z"
-              fill={pose.voiced ? '#10B981' : '#94A3B8'}
-              stroke="#0B1A33"
-              strokeWidth="1.2"
+              d="M 282 128 C 292 124, 298 134, 295 148 C 293 158, 285 161, 282 154"
+              fill="#EACAB0"
+              stroke="#B89072"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              opacity="0.78"
             />
-          </g>
 
-          {/* Optional live camera lip opening bar (external guide, never fakes tongue!) */}
-          {cameraLipMetrics && (
-            <g>
-              <line
-                x1="70"
-                y1={upperLipTipY}
-                x2="70"
-                y2={upperLipTipY + camOpenHeight}
-                stroke="#165DFC"
-                strokeWidth="5"
+            {/* 2. Oral-pharyngeal cavity */}
+            <path d={cavityPath} fill="url(#nolaCavityGradV4)" />
+
+            {/* 3. Nasal cavity */}
+            <path
+              d="M 128 120 C 145 100, 178 83, 212 83 C 240 83, 259 93, 268 112 L 253 106 C 232 97, 198 95, 160 105 C 144 110, 134 115, 129 120 Z"
+              fill={pose.nasal ? 'rgba(59, 130, 246, 0.30)' : '#73444D'}
+              stroke={pose.nasal ? '#2563EB' : '#966A70'}
+              strokeWidth={pose.nasal ? '1.8' : '1'}
+              strokeLinejoin="round"
+            />
+
+            {/* 4. Hard palate & alveolar ridge */}
+            <path
+              d="M 136 131 C 138 123, 145 115, 154 115 C 160 115, 163 112, 169 109 C 186 101, 211 99, 232 104 L 230 95 C 203 90, 175 93, 151 105 C 138 111, 132 119, 130 131 Z"
+              fill="url(#nolaPalateV4)"
+              stroke="#8B684E"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+
+            {/* 5. Soft palate / velum + uvula */}
+            <path
+              d={`M 230 100 Q ${velumCtrlX} ${velumCtrlY} ${velumEndX} ${velumEndY} C ${velumEndX + 4} ${velumEndY + 7}, ${velumEndX - 4} ${velumEndY + 11}, ${velumEndX - 6} ${velumEndY + 3} Q ${velumCtrlX - 4} ${velumCtrlY + 7} 226 105 Z`}
+              fill={pose.nasal ? '#60A5FA' : '#E7ACA4'}
+              stroke={pose.nasal ? '#1D4ED8' : '#9E5454'}
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+
+            {/* 6. Epiglottis */}
+            <path
+              d="M 268 242 Q 273 222 271 206 Q 266 213 264 235 Z"
+              fill="#D4847E"
+              stroke="#8F4344"
+              strokeWidth="1"
+            />
+
+            {/* 7. Upper & lower incisors */}
+            <path
+              d={`M ${upperToothX} ${upperToothY - 3} C ${upperToothX + 4} ${upperToothY - 5}, ${upperToothX + 9} ${upperToothY - 3}, ${upperToothX + 9} ${upperToothY + 1} L ${upperToothX + 8.5} ${upperToothY + 11.5} C ${upperToothX + 5.5} ${upperToothY + 15}, ${upperToothX + 1} ${upperToothY + 14}, ${upperToothX} ${upperToothY + 10.5} Z`}
+              fill="#FFFFFF"
+              stroke="#94A3B8"
+              strokeWidth="1.1"
+            />
+            <path
+              d={`M ${lowerToothX} ${lowerToothY + 11} L ${lowerToothX + 1} ${lowerToothY + 1} C ${lowerToothX + 3} ${lowerToothY - 2}, ${lowerToothX + 7.5} ${lowerToothY - 1}, ${lowerToothX + 8.5} ${lowerToothY + 2} L ${lowerToothX + 8.5} ${lowerToothY + 13} Z`}
+              fill="#FFFFFF"
+              stroke="#94A3B8"
+              strokeWidth="1.1"
+            />
+
+            {/* 8. Refined matte-editorial tongue muscle */}
+            <path
+              d={tonguePath}
+              fill="url(#nolaTongueV4)"
+              stroke="#8A3E3F"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            <path
+              d={`M ${tipX + 4} ${tipY + 3.5} C ${bladeX - 5} ${bladeY + 2.5}, ${dorsX - 18} ${dorsY + 2.5}, ${dorsX + 12} ${dorsY + 5}`}
+              fill="none"
+              stroke="#F9CFC8"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+
+            {/* Soft muted outer lip vermilion */}
+            <path
+              d={`M ${upperLipX - 2} ${upperLipY + 1} C ${upperLipX + 3} ${upperLipY - 3}, ${upperLipX + 11} ${upperLipY - 1.5}, ${upperLipX + 15} ${upperLipY + 5.5} C ${upperLipX + 9} ${upperLipY + 6.5}, ${upperLipX + 2} ${upperLipY + 6.5}, ${upperLipX - 2} ${upperLipY + 1} Z`}
+              fill="#C97470"
+              opacity="0.88"
+            />
+            <path
+              d={`M ${lowerLipX - 1.5} ${lowerLipY + 1} C ${lowerLipX + 4.5} ${lowerLipY - 4}, ${lowerLipX + 12} ${lowerLipY - 3}, ${lowerLipX + 16} ${lowerLipY + 2} C ${lowerLipX + 10} ${lowerLipY + 8.5}, ${lowerLipX + 2} ${lowerLipY + 7.5}, ${lowerLipX - 1.5} ${lowerLipY + 1} Z`}
+              fill="#C97470"
+              opacity="0.88"
+            />
+
+            {/* 9. Animated airflow streamlines */}
+            <path
+              d={`M 274 264 C 274 204, 276 144, 230 123 C 194 106, 156 115, ${Math.max(76, upperLipX - 28)} ${upperLipY + (lowerLipY - upperLipY) * 0.45}`}
+              fill="none"
+              stroke={pose.voiced ? '#34D399' : '#38BDF8'}
+              strokeWidth="2.3"
+              strokeDasharray="6 8"
+              strokeDashoffset={-flowPhase * 28}
+              opacity="0.85"
+              strokeLinecap="round"
+            />
+            {pose.nasal && (
+              <path
+                d="M 274 230 C 276 162, 266 112, 222 93 C 184 78, 148 94, 96 123"
+                fill="none"
+                stroke="#60A5FA"
+                strokeWidth="2.5"
+                strokeDasharray="6 8"
+                strokeDashoffset={-flowPhase * 28}
+                opacity="0.95"
                 strokeLinecap="round"
               />
-              <text x="50" y={upperLipTipY - 10} fontSize="10" fill="#165DFC" fontWeight="700">
-                Kamera
-              </text>
+            )}
+
+            {/* 10. Vocal folds inside larynx */}
+            <g transform="translate(274, 256)">
+              {pose.voiced && (
+                <circle r={11 + Math.sin(flowPhase * Math.PI * 2) * 2.5} fill="#10B981" opacity="0.28" />
+              )}
+              <path
+                d="M -9 0 Q 0 -5.5 9 0 Q 0 5.5 -9 0 Z"
+                fill={pose.voiced ? '#10B981' : '#94A3B8'}
+                stroke="#0B1A33"
+                strokeWidth="1.1"
+              />
             </g>
-          )}
 
-          {/* 11. Clean, non-overlapping external Indonesian callout labels */}
-          <g fontFamily="system-ui, sans-serif" fontSize="10.5" fontWeight="700">
-            {/* Nasal cavity callout (top-left) */}
-            <line x1="168" y1="84" x2="96" y2="48" stroke={pose.nasal ? '#1D4ED8' : '#64748B'} strokeWidth="1" />
-            <circle cx="168" cy="84" r="2.2" fill={pose.nasal ? '#1D4ED8' : '#64748B'} />
-            <text x="12" y="42" fill={pose.nasal ? '#1D4ED8' : '#475569'}>
-              {pose.nasal ? 'Udara lewat hidung' : 'Jalur hidung tertutup'}
-            </text>
-
-            {/* Hard palate callout (top-right) */}
-            <line x1="210" y1="98" x2="342" y2="56" stroke="#475569" strokeWidth="1" />
-            <circle cx="210" cy="98" r="2.2" fill="#475569" />
-            <text x="348" y="60" fill="#0B1A33">Langit-langit keras</text>
-
-            {/* Soft palate / Velum callout (right upper) */}
-            <line x1={velumEndX} y1={velumEndY} x2="346" y2="112" stroke={pose.nasal ? '#1D4ED8' : '#475569'} strokeWidth="1" />
-            <circle cx={velumEndX} cy={velumEndY} r="2.2" fill={pose.nasal ? '#1D4ED8' : '#475569'} />
-            <text x="352" y="116" fill={pose.nasal ? '#1D4ED8' : '#334155'}>
-              {pose.nasal ? 'Velum turun' : 'Velum naik'}
-            </text>
-
-            {/* Tongue label seated cleanly inside tongue muscle */}
-            <text
-              x={Math.max(176, Math.min(228, (baseFrontX + backX) / 2))}
-              y={Math.max(174, Math.min(216, (dorsY + baseMidY) / 2 + 8))}
-              textAnchor="middle"
-              fontSize="11.5"
-              fontWeight="800"
-              fill="#FFFFFF"
-              style={{ textShadow: '0 1px 2px rgba(122,31,40,0.65)' }}
-            >
-              Lidah
-            </text>
-
-            {/* Vocal folds callout (bottom-right) */}
-            <line x1="289" y1="260" x2="348" y2="254" stroke={pose.voiced ? '#059669' : '#64748B'} strokeWidth="1" />
-            <text x="354" y="252" fill={pose.voiced ? '#047857' : '#475569'}>Pita suara</text>
-            <text x="354" y="266" fontSize="9.8" fontWeight="600" fill="#64748B">
-              {pose.voiced ? 'Bergetar' : 'Tidak bergetar'}
-            </text>
-
-            {/* Lip shape callout (bottom-left) */}
-            <line x1={lowerLipTipX + 2} y1={lowerLipTipY + 4} x2="82" y2="220" stroke="#9A3412" strokeWidth="1" />
-            <circle cx={lowerLipTipX + 2} cy={lowerLipTipY + 4} r="2.2" fill="#9A3412" />
-            <text x="12" y="223" fill="#9A3412">
-              {pose.lipRounding > 0.6
-                ? 'Bibir bulat maju'
-                : pose.lipOpen > 0.65
-                  ? 'Bibir terbuka'
-                  : pose.lipRounding < 0.2
-                    ? 'Bibir melebar'
-                    : 'Bibir rileks'}
-            </text>
+            {/* Optional external lip opening bar from local camera */}
+            {cameraLipMetrics && (
+              <line
+                x1="82"
+                y1={upperLipY}
+                x2="82"
+                y2={upperLipY + camOpenHeight}
+                stroke="#165DFC"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+            )}
           </g>
         </svg>
       </div>
 
+      {/* Crisp live status legend below illustration (replaces cramped mobile SVG labels) */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EFE7DA] bg-[#FBF6EE] px-2.5 py-1 text-[#7C2D12]">
+          <span className="h-2 w-2 rounded-full bg-[#C97470]" />
+          {lipLabel}
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EFE7DA] bg-[#FBF6EE] px-2.5 py-1 text-[#7A3535]">
+          <span className="h-2 w-2 rounded-full bg-[#D4716B]" />
+          Lidah
+        </span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+            pose.nasal
+              ? 'border-blue-200 bg-blue-50 text-blue-800'
+              : 'border-[#EFE7DA] bg-[#FBF6EE] text-[#475569]'
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${pose.nasal ? 'bg-blue-500' : 'bg-[#966A70]'}`} />
+          {pose.nasal ? 'Udara lewat hidung' : 'Jalur hidung tertutup'}
+        </span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+            pose.voiced
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-[#EFE7DA] bg-[#FBF6EE] text-[#475569]'
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${pose.voiced ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+          Pita suara: {pose.voiced ? 'bergetar' : 'tidak bergetar'}
+        </span>
+      </div>
+
       {/* Plain-language instruction card */}
-      <p className="mt-3 rounded-2xl bg-[#FBF6EE] px-4 py-2.5 text-sm leading-relaxed text-[#1E293B]">
-        <strong className="text-[#B94100]">Tips cepat:</strong> {activeTarget.instructionId}
+      <p className="mt-3 rounded-2xl bg-[#FBF6EE] px-3.5 py-2.5 text-xs leading-relaxed text-[#1E293B] sm:px-4 sm:text-sm">
+        <strong className="text-[#B94100]">Tips cepat:</strong>{' '}
+        {renderInstructionWithNoWrapIpa(activeTarget.instructionId)}
       </p>
 
       {/* One-Click Pair Comparison */}
       <div className="mt-3">
         <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
           <ArrowLeftRight className="h-3.5 w-3.5 text-[#FF6B1A]" />
-          Bandingkan Gerak Dua Bunyi (Otomatis)
+          Bandingkan Gerak Dua Bunyi
         </p>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
           {COMPARE_PRESETS.map((preset, idx) => {
             const active = compareIdx === idx;
             return (
@@ -601,16 +610,16 @@ export function ArticulationViewer({
                     onSelectIpa(preset.pair[0]);
                   }
                 }}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-bold transition whitespace-nowrap ${
                   active
                     ? 'border-[#0B1A33] bg-[#0B1A33] text-white'
                     : 'border-[#E7DFD3] bg-white text-[#0B1A33] hover:bg-[#FFF3EB]'
                 }`}
               >
                 {active && playingCompare ? (
-                  <Pause className="h-3 w-3 text-[#FF6B1A]" />
+                  <Pause className="h-3 w-3 shrink-0 text-[#FF6B1A]" />
                 ) : (
-                  <Play className="h-3 w-3 text-[#FF6B1A]" />
+                  <Play className="h-3 w-3 shrink-0 text-[#FF6B1A]" />
                 )}
                 <span>{preset.label}</span>
               </button>
@@ -637,7 +646,7 @@ export function ArticulationViewer({
                 setPlayingCompare(false);
                 onSelectIpa(item.ipa);
               }}
-              className={`shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-bold transition ${
+              className={`shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-bold transition whitespace-nowrap ${
                 active
                   ? 'border-[#FF6B1A] bg-[#FF6B1A] text-white'
                   : 'border-[#E7DFD3] bg-white text-[#334155] hover:border-[#0B1A33]/30'
