@@ -171,7 +171,7 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
 
                 {unsupportedWebGpu && (
                   <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                    Membutuhkan WebGPU. Disarankan memakai FunctionGemma 270M atau parser lokal bawaan.
+                    Membutuhkan WebGPU (mis. Chrome/Edge terbaru). Disarankan memakai Qwen 3 0.6B atau parser lokal bawaan.
                   </p>
                 )}
 

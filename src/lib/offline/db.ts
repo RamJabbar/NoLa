@@ -101,7 +101,7 @@ export interface SyncQueueItem {
 }
 
 export interface AiModelRecord {
-  id: 'functiongemma-270m' | 'gemma-4-e2b';
+  id: 'qwen3-0.6b' | 'gemma-3-270m' | 'functiongemma-270m' | 'gemma-4-e2b';
   installed: boolean;
   sizeBytes: number;
   storageType: 'opfs' | 'cache';

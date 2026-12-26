@@ -11,7 +11,7 @@
  * - Auth, classes, sessions, quizzes, attendance, AI APIs, Socket.IO
  */
 
-const CACHE_NAME = 'nola-offline-v20';
+const CACHE_NAME = 'nola-offline-v21';
 
 const PRECACHE_PAGES = [
   '/',
@@ -110,7 +110,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key.startsWith('nola-offline-') && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     )

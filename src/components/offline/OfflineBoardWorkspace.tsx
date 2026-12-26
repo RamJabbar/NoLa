@@ -240,7 +240,7 @@ export function OfflineBoardWorkspace({
     const models = await getInstalledModels();
     const active = models.find((m) => m.installed && m.active);
     setActiveModelName(
-      active ? (active.id === 'gemma-4-e2b' ? 'Gemma 4 E2B' : 'FunctionGemma 270M') : null
+      active ? (active.id === 'gemma-4-e2b' ? 'Gemma 4 E2B' : 'Qwen 3 0.6B') : null
     );
   }, []);
 
@@ -1512,7 +1512,7 @@ export function OfflineBoardWorkspace({
             <button
               type="button"
               onClick={() => setAiModalOpen(true)}
-              title="Kelola Model AI On-Device (LiteRT / FunctionGemma)"
+              title="Kelola Model AI On-Device (LiteRT / Qwen 3)"
               className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#0B1A33] px-2.5 text-[11px] font-bold text-white hover:bg-[#162D54]"
             >
               <Cpu className="h-3.5 w-3.5 text-[#FF6B1A]" />
