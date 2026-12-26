@@ -370,7 +370,7 @@ export function LivePronunciationStudio({
         void sendClassroomEvent(res, ex);
         setStateSafe('FEEDBACK', 'assessment_done');
 
-        const willAdvance = res.status === 'scored' && (res.sentenceScore ?? 0) >= 0.65;
+        const willAdvance = res.status === 'scored' && (res.sentenceScore ?? 0) >= 0.72;
         setAutoNextNotice(willAdvance ? 'next' : 'retry');
         autoNextTimerRef.current = window.setTimeout(() => {
           setAutoNextNotice(null);
@@ -801,7 +801,7 @@ export function LivePronunciationStudio({
             <strong className="tabular-nums text-[#0B1A33]">{profile.totalExercises}</strong> kalimat selesai
           </span>
           <span>·</span>
-          <span>Auto-lanjut jika skor ≥ 65%</span>
+          <span>Auto-lanjut jika skor ≥ 72%</span>
           {weakList.length > 0 && (
             <>
               <span>·</span>
@@ -870,7 +870,7 @@ export function LivePronunciationStudio({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#334155]">
                 <span>
                   {autoNextNotice === 'next'
-                    ? 'Skor ≥ 65% — otomatis lanjut ke kalimat berikutnya dalam 3 detik.'
+                    ? 'Skor ≥ 72% — otomatis lanjut ke kalimat berikutnya dalam 3 detik.'
                     : 'Otomatis mendengarkan ulang dalam 3 detik agar kamu bisa coba lagi.'}
                 </span>
                 <button
