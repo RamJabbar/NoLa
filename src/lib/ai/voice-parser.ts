@@ -1535,7 +1535,6 @@ function buildVocabCardElement(
 
 function buildSentenceAnalysisElement(
   transcript: string,
-  defaultLang: LanguageCode | undefined,
   existingElements: BoardElement[]
 ): BoardElement {
   const explicitLang = detectExplicitTargetLanguage(transcript);
@@ -1750,7 +1749,6 @@ export function parseVoiceCommandFastPath(
   ) {
     const element = buildSentenceAnalysisElement(
       cleanTranscript,
-      defaultLang,
       existingElements
     );
     return {

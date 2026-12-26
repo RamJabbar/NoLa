@@ -297,7 +297,7 @@ SQLite with `PRAGMA foreign_keys = ON` and idempotent startup migrations (`initi
 | Group | Endpoints & Methods | Auth & Key Behavior |
 | :--- | :--- | :--- |
 | **Unified Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `POST /api/auth/logout` | Single HS256 JWT cookie (`nola_auth_token`), SMTP OTP password reset; `/api/auth/me` honors active `classId` from cookie |
-| **Role Auth** | `POST /api/auth/teacher/register`, `POST /api/auth/teacher/login`, `POST /api/auth/teacher/demo`, `POST /api/auth/student/join` | Demo login (`guru@nola.edu`), classroom code + nickname join (`409` PIN-claim guard) |
+| **Role Auth** | `POST /api/auth/teacher/demo`, `POST /api/auth/student/join` | Demo login (`guru@nola.edu`), classroom code + nickname join (`409` PIN-claim guard); legacy `/teacher/login` & `/teacher/register` removed in favor of unified auth |
 | **Student Multi-Class** | `GET /api/student/classes`, `POST /api/student/classes` | Lists all enrolled classes for a student account and switches active class cookie (`updated_at` persisted) |
 | **Admin RBAC** | `GET/POST/PATCH/DELETE /api/admin/manage`, `POST /api/admin/agent` | Admin/Superadmin CRUD provisioning; `/api/admin/agent` allows `mode: 'plan'` only (`503` on execute) |
 | **Classes & Sessions** | `GET/POST /api/classes`, `GET/PATCH /api/classes/[id]`, `GET/POST /api/sessions`, `GET/PATCH /api/sessions/[id]` | Draft & live-quiz stripped for students; edit-lock students may only update non-draft `boardElements` |

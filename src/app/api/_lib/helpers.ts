@@ -397,16 +397,6 @@ export function stripQuizAnswers(
   });
 }
 
-export function normalizeQuizAnswer(value: string): string {
-  return value
-    .normalize('NFC')
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/[.!?,;:]+$/g, '')
-    .trim();
-}
-
 export function listSessionAttendance(sessionId: string): AttendanceRecord[] {
   const db = getDb();
   const rows = db

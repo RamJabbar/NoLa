@@ -21,18 +21,6 @@ const VALID_BOARD_TYPES = new Set([
 ]);
 
 /**
- * Escapes HTML special characters for safe rendering in HTML contexts.
- */
-export function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/**
  * Sanitizes untrusted user text:
  * - removes null bytes and control characters (retaining \n and \t)
  * - strips <script> / <style> blocks and HTML tags
@@ -301,10 +289,6 @@ export class SlidingWindowRateLimiter {
       }
     }
   }
-}
-
-export function createRateLimiter(options: RateLimitOptions): SlidingWindowRateLimiter {
-  return new SlidingWindowRateLimiter(options);
 }
 
 const globalForRateLimit = globalThis as unknown as {

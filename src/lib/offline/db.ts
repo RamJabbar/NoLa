@@ -36,8 +36,6 @@ export interface OfflineQuizAnswer {
 const DB_NAME = 'nola_offline_db';
 const DB_VERSION = 1;
 
-export const OFFLINE_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
 export interface OfflineClassSummary {
   id: string;
   name: string;
@@ -240,14 +238,6 @@ export async function getOfflineBoard(key: string): Promise<OfflineBoardSnapshot
     return await idbGet<OfflineBoardSnapshot>('boards', key);
   } catch {
     return null;
-  }
-}
-
-export async function listOfflineBoards(): Promise<OfflineBoardSnapshot[]> {
-  try {
-    return await idbGetAll<OfflineBoardSnapshot>('boards');
-  } catch {
-    return [];
   }
 }
 

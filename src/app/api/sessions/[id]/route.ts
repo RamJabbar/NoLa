@@ -18,12 +18,10 @@ import {
 import { deleteSessionFromFirebase } from '@/lib/realtime/firebase-rtdb';
 import { sanitizeBoardElements, sanitizeText } from '@/lib/security';
 import {
-  computeQuizStats,
   computeQuizStatsAsync,
   emitBoardState,
   emitToSession,
   jsonError,
-  listSessionAttendance,
   listSessionAttendanceAsync,
   mapSessionRow,
   parseJsonBody,

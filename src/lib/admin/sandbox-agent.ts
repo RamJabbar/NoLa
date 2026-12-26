@@ -1,7 +1,4 @@
-import {
-  ManagementError,
-  type ProvisionResult,
-} from '@/lib/admin/provisioning';
+import { ManagementError } from '@/lib/admin/provisioning';
 import { sanitizeText } from '@/lib/security';
 import type { AdminSessionUser, MapelCode } from '@/types';
 
@@ -14,33 +11,6 @@ export interface AgentPlan {
   estimatedCount: number;
   summary: string;
   script: string;
-}
-
-export interface SandboxExecutionReport {
-  ok: boolean;
-  script: string;
-  logs: string[];
-  summary: {
-    totalOperations: number;
-    created: number;
-    skipped: number;
-    errors: number;
-  };
-  results: ProvisionResult[];
-  durationMs: number;
-}
-
-function slugifyEmailLocal(input: string): string {
-  return (
-    input
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '.')
-      .replace(/^\.+|\.+$/g, '') || 'user'
-  );
-}
-
-function padNumber(num: number, width = 3): string {
-  return String(num).padStart(width, '0');
 }
 
 function extractNamesList(prompt: string, forClass: boolean): string[] {

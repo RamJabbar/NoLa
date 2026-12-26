@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, getDb } from '@/lib/db';
 
-import { POST as registerTeacher } from '@/app/api/auth/teacher/register/route';
+import { POST as registerTeacher } from '@/app/api/auth/register/route';
 import { POST as demoLogin } from '@/app/api/auth/teacher/demo/route';
 import { POST as joinStudent } from '@/app/api/auth/student/join/route';
 import { POST as createClass, GET as listClasses } from '@/app/api/classes/route';
@@ -135,10 +135,12 @@ describe('P1 (1-8) & P2 End-to-End API Integration', () => {
 
     // Register Teacher B + Class B for P2.2 cross-teacher sharing
     const regB = await registerTeacher(
-      makeJsonReq('http://localhost/api/auth/teacher/register', 'POST', {
+      makeJsonReq('http://localhost/api/auth/register', 'POST', {
+        isGuru: true,
         name: 'Bu Nadia',
         email: 'nadia@nola.edu',
         password: 'password123',
+        mapel: 'EN',
       })
     );
     expect(regB.status).toBe(201);

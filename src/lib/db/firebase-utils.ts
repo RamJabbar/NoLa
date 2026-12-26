@@ -570,23 +570,6 @@ export interface MadingEntryRecord {
   updated_at: string;
 }
 
-export function normalizeMadingEntry(raw: Record<string, unknown>): MadingEntryRecord {
-  const lang = raw.language === 'id' || raw.language === 'en' || raw.language === 'de' ? raw.language : 'id';
-  return {
-    id: normStr(raw.id),
-    class_id: normStr(raw.class_id),
-    material_id: normNullableStr(raw.material_id),
-    teacher_id: normStr(raw.teacher_id),
-    title: normStr(raw.title),
-    summary: normStr(raw.summary),
-    content_json: normStr(raw.content_json, '[]'),
-    language: lang,
-    pinned: normNum(raw.pinned, 0),
-    published_at: normStr(raw.published_at),
-    updated_at: normStr(raw.updated_at),
-  };
-}
-
 export interface PasswordResetCodeRecord {
   email: string;
   code_hash: string;
@@ -608,19 +591,6 @@ export function normalizePasswordResetCode(raw: Record<string, unknown>): Passwo
 // ============================================================================
 // SQLite-Parity Integrity & Cascade Delete Helpers
 // ============================================================================
-
-export function assertSuperadminSlotAvailable(data: FirebaseSnapshot): void {
-  const count = snapRows(data, 'admin_users').filter(
-    (r) => r.role === 'superadmin'
-  ).length;
-  if (count >= 2) {
-    throw new FirebaseDomainError(
-      403,
-      'SUPERADMIN_LIMIT_REACHED',
-      'SUPERADMIN_LIMIT_REACHED: Maksimal hanya 2 akun superadmin.'
-    );
-  }
-}
 
 export function cascadeDeleteAdminUser(data: FirebaseSnapshot, adminId: string): boolean {
   const existed = snapDelete(data, 'admin_users', [adminId]);
@@ -645,32 +615,6 @@ export function cascadeDeleteStudentAccount(data: FirebaseSnapshot, accountId: s
     (r) => r.account_id === accountId,
     (r) => {
       delete r.account_id;
-    }
-  );
-  return true;
-}
-
-export function cascadeDeleteStudent(data: FirebaseSnapshot, studentId: string): boolean {
-  const existed = snapDelete(data, 'students', [studentId]);
-  if (!existed) return false;
-
-  snapDeleteWhere(data, 'attendance', (r) => r.student_id === studentId);
-  snapDeleteWhere(data, 'quiz_responses', (r) => r.student_id === studentId);
-  snapDeleteWhere(data, 'submissions', (r) => r.student_id === studentId);
-  snapUpdateWhere(
-    data,
-    'sessions',
-    (r) => r.edit_lock_student_id === studentId,
-    (r) => {
-      delete r.edit_lock_student_id;
-    }
-  );
-  snapUpdateWhere(
-    data,
-    'speaking_attempts',
-    (r) => r.student_id === studentId,
-    (r) => {
-      delete r.student_id;
     }
   );
   return true;

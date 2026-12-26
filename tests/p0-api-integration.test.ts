@@ -7,8 +7,8 @@ import { STUDENT_COOKIE_NAME, TEACHER_COOKIE_NAME } from '@/lib/auth';
 import { closeDb, getDb } from '@/lib/db';
 import type { BoardElement, QuizQuestion, WheelGroup } from '@/types';
 
-import { POST as teacherRegisterPost } from '@/app/api/auth/teacher/register/route';
-import { POST as teacherLoginPost } from '@/app/api/auth/teacher/login/route';
+import { POST as teacherRegisterPost } from '@/app/api/auth/register/route';
+import { POST as teacherLoginPost } from '@/app/api/auth/login/route';
 import { POST as teacherDemoPost } from '@/app/api/auth/teacher/demo/route';
 import { POST as studentJoinPost } from '@/app/api/auth/student/join/route';
 import { GET as classesGet, POST as classesPost } from '@/app/api/classes/route';
@@ -110,11 +110,12 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
   it('1. handles teacher register, login, 1-click demo login (guru@nola.edu), and enforces teacher-only auth', async () => {
     // Register a new teacher
     const regRes = await teacherRegisterPost(
-      makeJsonRequest('http://localhost:3000/api/auth/teacher/register', 'POST', {
+      makeJsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        isGuru: true,
         name: 'Pak Hendra Wijaya',
         email: 'hendra@nola.edu',
         password: 'password123',
-        preferredLanguage: 'id',
+        mapel: 'ID',
       })
     );
     expect(regRes.status).toBe(201);
@@ -127,7 +128,8 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
 
     // Wrong password rejected (401)
     const badLogin = await teacherLoginPost(
-      makeJsonRequest('http://localhost:3000/api/auth/teacher/login', 'POST', {
+      makeJsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+        isGuru: true,
         email: 'hendra@nola.edu',
         password: 'wrong-password',
       })
@@ -136,7 +138,8 @@ describe('P0 End-to-End API Integration Suite (KP 5.1 – 5.6)', () => {
 
     // Correct password succeeds (200)
     const loginRes = await teacherLoginPost(
-      makeJsonRequest('http://localhost:3000/api/auth/teacher/login', 'POST', {
+      makeJsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+        isGuru: true,
         email: 'hendra@nola.edu',
         password: 'password123',
       })

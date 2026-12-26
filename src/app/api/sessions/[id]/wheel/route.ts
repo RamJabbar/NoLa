@@ -18,7 +18,6 @@ import {
   emitBoardState,
   emitToSession,
   jsonError,
-  listSessionAttendance,
   listSessionAttendanceAsync,
   parseJsonBody,
   safeJsonParse,

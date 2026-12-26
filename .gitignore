@@ -26,10 +26,11 @@ coverage/
 .env*
 !.env.example
 
-# Local deployment, Rust build cache, and QA screenshot artifacts
+# Local deployment, Rust build cache, graphify cache, and QA screenshot artifacts
 .vercel/
 crates/**/target/
 qa-artifacts/
+graphify-out/
 
 # Logs & OS files
 npm-debug.log*

@@ -18,7 +18,6 @@ import {
 import { generateId, sanitizeText } from '@/lib/security';
 import {
   computeQuizStats,
-  computeQuizStatsAsync,
   computeQuizStatsFromResponses,
   emitToSession,
   jsonError,

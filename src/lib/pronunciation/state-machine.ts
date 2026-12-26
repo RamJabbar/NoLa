@@ -82,21 +82,3 @@ export class PracticeSessionFsm {
     return this.current;
   }
 }
-
-export function getStateLabel(state: PracticeSessionState, uiLang: 'id' | 'en' | 'de'): string {
-  const labels: Record<PracticeSessionState, Record<'id' | 'en' | 'de', string>> = {
-    IDLE: { id: 'Siap Mulai', en: 'Ready', de: 'Bereit' },
-    INITIALIZING: { id: 'Menyiapkan Mikrofon...', en: 'Initializing Mic...', de: 'Mikrofon wird gestartet...' },
-    CALIBRATING: { id: 'Kalibrasi Suara Ruang...', en: 'Calibrating Noise...', de: 'Kalibriere Umgebung...' },
-    PREPARING: { id: 'Menyiapkan Latihan...', en: 'Preparing Exercise...', de: 'Übung wird vorbereitet...' },
-    LISTENING: { id: 'Mendengarkan...', en: 'Listening...', de: 'Hört zu...' },
-    ANALYZING: { id: 'Menganalisis Lokal...', en: 'Analyzing Locally...', de: 'Analysiere lokal...' },
-    FEEDBACK: { id: 'Hasil & Saran', en: 'Feedback', de: 'Feedback' },
-    NEXT_EXERCISE: { id: 'Latihan Berikutnya...', en: 'Next Exercise...', de: 'Nächste Übung...' },
-    PAUSED: { id: 'Dijeda', en: 'Paused', de: 'Pausiert' },
-    STOPPED: { id: 'Sesi Berhenti', en: 'Stopped', de: 'Beendet' },
-    ERROR: { id: 'Terjadi Kendala', en: 'Error', de: 'Fehler' },
-    RECOVERING: { id: 'Memulihkan...', en: 'Recovering...', de: 'Wird wiederhergestellt...' },
-  };
-  return labels[state][uiLang];
-}

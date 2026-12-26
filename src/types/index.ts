@@ -139,26 +139,6 @@ export interface SpeakingSentence {
 
 export type MapelCode = 'EN' | 'ID' | 'DE';
 
-export interface Teacher {
-  id: string;
-  name: string;
-  email: string;
-  mapel: MapelCode;
-  preferredLanguage: LanguageCode;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface StudentAccount {
-  id: string;
-  nama: string;
-  kelas: string;
-  email: string | null;
-  nis: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface ClassRoom {
   id: string;
   teacherId: string;
@@ -242,18 +222,6 @@ export interface Quiz {
   updatedAt: string;
 }
 
-export interface QuizResponse {
-  id: string;
-  quizId: string;
-  sessionId: string | null;
-  studentId: string;
-  questionId: string;
-  answer: string;
-  isCorrect: boolean;
-  score: number;
-  answeredAt: string;
-}
-
 export interface QuizQuestionStats {
   questionId: string;
   totalResponses: number;
@@ -269,95 +237,7 @@ export interface QuizStats {
   questions: QuizQuestionStats[];
 }
 
-export interface Challenge {
-  id: string;
-  classId: string;
-  teacherId: string;
-  title: string;
-  description: string;
-  language: LanguageCode;
-  difficulty: Difficulty;
-  questions: QuizQuestion[];
-  dueAt: string | null;
-  maxAttempts: number;
-  shareCode: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export type ChallengeShareStatus = 'pending' | 'accepted' | 'declined';
-
-export interface ChallengeShare {
-  id: string;
-  challengeId: string;
-  sourceTeacherId: string;
-  targetClassId: string;
-  status: ChallengeShareStatus;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Submission {
-  id: string;
-  challengeId: string;
-  classId: string;
-  studentId: string;
-  attemptNumber: number;
-  answers: Record<string, string>;
-  score: number;
-  maxScore: number;
-  pointsAwarded: number;
-  submittedAt: string;
-}
-
-/**
- * Privacy-first speaking practice attempt: stores text evaluation metrics only, NEVER audio.
- */
-export interface SpeakingAttempt {
-  id: string;
-  classId: string | null;
-  sessionId: string | null;
-  studentId: string | null;
-  sentenceId: string | null;
-  targetSentence: string;
-  spokenText: string;
-  language: LanguageCode;
-  accuracy: number;
-  wrongWords: string[];
-  feedbackKey: SpeakingEvaluation['feedbackKey'];
-  createdAt: string;
-}
-
-export interface MadingEntry {
-  id: string;
-  classId: string;
-  materialId: string | null;
-  teacherId: string;
-  title: string;
-  summary: string;
-  content: BoardElement[];
-  language: LanguageCode;
-  pinned: boolean;
-  publishedAt: string;
-  updatedAt: string;
-}
-
-export interface CustomDictionaryEntry {
-  id: string;
-  teacherId: string;
-  classId: string | null;
-  word: string;
-  language: LanguageCode;
-  article?: 'der' | 'die' | 'das';
-  partOfSpeech: string;
-  translations: Record<LanguageCode, string>;
-  definition: Record<LanguageCode, string>;
-  exampleSentence: string;
-  exampleTranslations: Record<LanguageCode, string>;
-  createdAt: string;
-  updatedAt: string;
-}
 
 // ============================================================================
 // Authentication & Session Types
@@ -513,9 +393,4 @@ export interface ServerToClientEvents {
   wheel_result: (payload: WheelResultPayload) => void;
   edit_access_state: (payload: EditAccessState) => void;
   error_message: (payload: SocketErrorPayload) => void;
-}
-
-export interface SocketEvents {
-  clientToServer: ClientToServerEvents;
-  serverToClient: ServerToClientEvents;
 }
