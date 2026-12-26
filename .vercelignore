@@ -1,0 +1,6 @@
+# Ignore proposal documents, backups, and non-Vercel services during CLI deploy
+*.docx
+backups/
+qa-artifacts/
+services/
+crates/
