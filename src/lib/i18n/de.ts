@@ -503,40 +503,40 @@ export const de: Messages = {
     lastUpdated: 'Zuletzt aktualisiert: 2026',
     studentDataTitle: '1. Minimale Schülerdaten',
     studentDataBody:
-      'Schüler treten Klassen nur mit Klassencode, Spitzname und optionaler 4-stelliger PIN bei. NoLa erhebt oder speichert niemals E-Mail-Adressen, Telefonnummern oder Standortdaten von Schülern.',
-    noEmailCollected: 'Keine Schüler-E-Mails • Kein Werbe-Tracking • Keine öffentlichen globalen Profile.',
-    voiceAudioTitle: '2. Sprachverarbeitung & Null Audiospeicherung',
+      'Schüler können sofort als Gast nur mit Klassencode und Spitzname beitreten (ohne E-Mail) oder ein optionales NIS-Schülerkonto mit optionaler E-Mail für 6-stellige OTP-Passwort-Resets nutzen. NoLa zeigt keine Werbung und keine globalen Profile.',
+    noEmailCollected: 'Ohne E-Mail nutzbar (Gastmodus) • Kein Werbe-Tracking • Keine globalen Profile.',
+    voiceAudioTitle: '2. E2EE-Sprachverarbeitung & Null Audiospeicherung',
     voiceAudioBody:
-      'Tafel-Sprachbefehle und Sprechübungen laufen direkt über die Web Speech API im Browser. Es werden niemals Audioaufnahmen in der Datenbank gespeichert oder auf Server hochgeladen.',
-    noAudioStored: '0 gespeicherte Audioaufnahmen — nur Wortvergleichs-Auswertungen für den Unterricht.',
-    aiProcessingTitle: '3. KI-Verarbeitung & Schneller Lokalmodus',
+      'Tonhöhen- & Zungen-/Kiefer-DSP (Rust/WASM) sowie optionales Lip-Tracking (MediaPipe) laufen 100 % lokal im Browser. Für die IPA-Phonembewertung werden Äußerungen Ende-zu-Ende verschlüsselt (nola-e2ee-v1: ECDH P-256 + HKDF-SHA256 + AES-256-GCM) ohne Schülerdaten an Prana E2EE gesendet und nur im RAM verarbeitet (optionaler Offline-Download für Laptops verfügbar).',
+    noAudioStored: '0 gespeicherte Audioaufnahmen — nur Bewertungen und Zusammenfassungen für den Lernfortschritt.',
+    aiProcessingTitle: '3. KI-Verarbeitung & Kontrolle durch Lehrkräfte',
     aiProcessingBody:
-      'Standardmäßig laufen Sprachbefehl-Parser, Wörterbuchübersetzung und Quiz-Erstellung lokal auf dem Anwendungsserver ohne Drittanbieter. Wird optional ein Server-LLM-Schlüssel genutzt, wird nur Tafeltext übertragen — niemals personenbezogene Schülerdaten.',
+      'Die Tafel nutzt einen schnellen lokalen deterministischen Parser (< 50 ms) ohne API-Schlüssel sowie Google ADK (gemini-3.5-flash-lite) auf dem Server für Sprachkarten, SVG-Diagramme und AI Remediation. Übertragen werden nur Unterrichtstexte — niemals persönliche Schülerdaten.',
     localStorageTitle: '4. Datenspeicherung & Sitzungs-Cookies',
     localStorageBody:
-      'Die Anmeldung nutzt kryptografisch signierte HTTP-only-Cookies. Klassendaten liegen lokal in der SQLite-Datenbank der betreibenden Instanz.',
+      'Die Anmeldung nutzt signierte HTTP-only HS256-JWT-Cookies (inkl. 7-tägiger gerätegebundener Offline-Sitzung in IndexedDB für Lehrkräfte und Schüler). In der Vercel-Produktion liegen Klassendaten geschützt in der Firebase Realtime Database; lokal steht SQLite für Self-Hosting bereit.',
     teacherControlTitle: '5. Volle Kontrolle für Lehrkräfte',
     teacherControlBody:
-      'Lehrkräfte verwalten die Anwesenheit, prüfen Quiz-Entwürfe vor dem Start, steuern die optionale Klassenrangliste (standardmäßig aus) und können Schüler-Bearbeitungsrechte jederzeit sofort entziehen.',
-    offlineScopeTitle: '6. Transparenter Offline-Umfang',
+      'Lehrkräfte wählen den KI-Tafelmodus (Freigabe-Entwurf oder Auto), steuern Anwesenheit, prüfen Quizze & Fördermaterial vorab, schalten die optionale Rangliste (standardmäßig aus) und entziehen Bearbeitungsrechte jederzeit.',
+    offlineScopeTitle: '6. Transparenter Offline-Modus (PWA & WebRTC)',
     offlineScopeBody:
-      'Der PWA-Offline-Modus umfasst nur die lokale Lehrertafel, lokale Quiz-Übungen, das Offline-Wörterbuch und Browser-/Text-Sprechübungen. Live-Synchronisation, Pinnwand und Punktespeicherung benötigen eine Netzwerkverbindung.',
+      'Der Offline-Modus umfasst PWA-Cache, gemeinsames Offline-Whiteboard per lokalem WLAN-Hotspot & animiertem WebRTC-QR (/app/offline/board), das 75.443+-Wörterbuch, lokales Vokal-DSP und automatische Synchronisation bei Rückkehr ins Netz. Cloud-Pinnwand, dauerhafte Serverspeicherung und Cloud-KI benötigen Internet.',
   },
   credits: {
     title: 'Quellen & Open-Source-Lizenzen',
     subtitle: 'Transparent aufgebaut auf offenen Standards und freier Software.',
-    lexiconTitle: 'Klassenwörterbuch & Übungssätze',
+    lexiconTitle: 'Dreisprachiges Wörterbuch & Übungskorpus',
     lexiconBody:
-      'Das integrierte dreisprachige Offline-Wörterbuch (Indonesisch, Englisch, Deutsch) sowie die Sprechübungssätze wurden als NoLa Open Classroom Lexicon für freie Bildungsnutzung erstellt.',
-    lexiconLicense: 'Lizenz: CC0 1.0 Universal (Gemeinfrei)',
+      'Das Offline-Wörterbuch von NoLa (75.443+ Einträge ID, EN, DE) vereint 186 Kerneinträge des NoLa Open Classroom Lexicon (CC0 1.0) und 75.257 Einträge aus Langle / Wiktionary (CC BY-SA 4.0) sowie eigene Lehrkraft-Einträge.',
+    lexiconLicense: 'Lizenz: CC0 1.0 (NoLa-Kern) & CC BY-SA 4.0 (Langle / Wiktionary)',
     librariesTitle: 'Frameworks & Bibliotheken',
     librariesBody:
-      'Entwickelt mit Next.js, React, TypeScript, Tailwind CSS, Socket.IO, better-sqlite3, Zod, Lucide Icons, qrcode und Vitest gemäß deren jeweiligen Open-Source-Lizenzen (MIT / Apache-2.0).',
-    speechTechTitle: 'Browser-Sprachtechnologie',
+      'Entwickelt mit Next.js, React, TypeScript, Tailwind CSS, Firebase Realtime Database, Google ADK, Rust/WebAssembly, ONNX Runtime, WebRTC, jsqr, MediaPipe, better-sqlite3, Socket.IO, Zod, Lucide Icons, qrcode und Vitest unter ihren jeweiligen Open-Source-Lizenzen.',
+    speechTechTitle: 'Phonem-, DSP- & Sprachtechnologie',
     speechTechBody:
-      'Spracherkennung und Beispielaussprache nutzen die offene W3C Web Speech API moderner Browser.',
+      'Die IPA-Phonembewertung nutzt wav2vec2-lv-60-espeak-cv-ft (ONNX) & eSpeak-NG, lokales Rust/WASM-DSP, Supertonic 3 INT8 Referenz-Audio sowie W3C Web Speech API als Fallback.',
     projectNoteTitle: 'Über NoLa',
     projectNoteBody:
-      'NoLa (Intelligente Tafel für den Sprachunterricht) wurde sauber von Grund auf für den Unterricht in Indonesisch, Englisch und Deutsch entwickelt.',
+      'NoLa (kNOwledge LAnguage — Intelligente Tafel für den Sprachunterricht) wurde für den Unterricht und selbstständiges Sprechtraining in Indonesisch, Englisch und Deutsch entwickelt.',
   },
 };

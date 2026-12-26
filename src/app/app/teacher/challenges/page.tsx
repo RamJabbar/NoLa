@@ -651,20 +651,14 @@ function TeacherChallengesContent() {
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/app/teacher"
-              className="text-xs font-bold text-[var(--nola-primary)] hover:underline"
-            >
-              ← {messages.classes.title}
-            </Link>
-            {selectedClass && (
+          {selectedClass && (
+            <div className="mb-1 flex flex-wrap items-center gap-2">
               <span className="rounded-md bg-[var(--nola-primary-soft)] px-2 py-0.5 font-mono text-xs font-extrabold text-[var(--nola-primary-ink)]">
                 {selectedClass.classCode}
               </span>
-            )}
-          </div>
-          <h1 className="font-editorial mt-1.5 flex items-center gap-2 text-2xl font-normal text-[var(--nola-ink)] sm:text-3xl">
+            </div>
+          )}
+          <h1 className="font-editorial flex items-center gap-2 text-2xl font-normal text-[var(--nola-ink)] sm:text-3xl">
             <Trophy className="h-7 w-7 text-[var(--nola-accent)]" aria-hidden="true" />
             <span>{messages.challenges.title}</span>
           </h1>

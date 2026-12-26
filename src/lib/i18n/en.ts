@@ -501,40 +501,40 @@ export const en: Messages = {
     lastUpdated: 'Last updated: 2026',
     studentDataTitle: '1. Minimal Student Data',
     studentDataBody:
-      'Students join classes with only a class code, a nickname, and an optional 4-digit PIN. NoLa never asks for or stores student email addresses, phone numbers, or geolocation.',
-    noEmailCollected: 'No student emails • No ad tracking • No public global profiles.',
-    voiceAudioTitle: '2. Voice Processing & Zero Audio Storage',
+      'Students can join instantly as guests with only a class code and nickname (no email required), or create an optional NIS student account with an optional recovery email for 6-digit OTP password resets. NoLa never shows ads or global public profiles.',
+    noEmailCollected: 'No email required (guest mode) • No ad tracking • No public global profiles.',
+    voiceAudioTitle: '2. E2EE Voice Processing & Zero Audio Storage',
     voiceAudioBody:
-      'Whiteboard voice commands and speaking practice use the browser Web Speech API client-side. Audio recordings are never stored in the database or uploaded to any server.',
-    noAudioStored: 'Zero audio recordings stored — only word-matching text summaries are kept for teacher insights.',
-    aiProcessingTitle: '3. AI Processing & Fast Local Mode',
+      'Pitch & tongue/jaw DSP (Rust/WASM) and optional lip tracking (MediaPipe) run 100% locally in the browser. For IPA phoneme scoring, utterances are encrypted end-to-end (nola-e2ee-v1: ECDH P-256 + HKDF-SHA256 + AES-256-GCM) to the Prana E2EE service without student PII and processed strictly in RAM (optional full offline laptop download is also available).',
+    noAudioStored: 'Zero audio recordings stored — only evaluation scores and summaries are kept for learning progress.',
+    aiProcessingTitle: '3. AI Processing & Teacher Control',
     aiProcessingBody:
-      'By default, NoLa parses voice commands, translates classroom terms, and generates quizzes locally without sending data to third-party services. If an optional server LLM key is enabled, only whiteboard text is sent — never student personal data.',
+      'Whiteboard commands run with a fast local deterministic fallback (< 50 ms) without API keys, enhanced server-side via Google ADK (gemini-3.5-flash-lite) for language cards, SVG diagrams, and AI Remediation. Only lesson text is processed — never student personal data.',
     localStorageTitle: '4. Data Storage & Session Cookies',
     localStorageBody:
-      'Authentication uses cryptographically signed HTTP-only cookies. Class data is stored in the local SQLite database operated by your school or host.',
+      'Authentication uses signed HTTP-only HS256 JWT cookies (with a 7-day device-bound sliding offline session in IndexedDB for teachers and students). Production on Vercel stores protected class data in Firebase Realtime Database, with local SQLite available for self-hosting.',
     teacherControlTitle: '5. Full Teacher Control',
     teacherControlBody:
-      'Teachers control attendance, review draft quizzes before publishing, toggle the optional class leaderboard (OFF by default), and can revoke student board edit locks immediately.',
-    offlineScopeTitle: '6. Honest Offline Scope',
+      'Teachers choose AI board approval mode (Permission draft or Auto), manage attendance, review quizzes & remediation before publishing, toggle the optional leaderboard (OFF by default), and revoke student edit locks anytime.',
+    offlineScopeTitle: '6. Transparent Offline Mode (PWA & WebRTC)',
     offlineScopeBody:
-      'PWA offline mode covers single-device teacher whiteboarding, local quiz practice, offline dictionary lookup, and browser/text speaking practice. Live sync, class bulletin updates, and challenge points require network access.',
+      'Offline mode covers full PWA caching, collaborative offline whiteboarding over local Wi-Fi hotspot & animated WebRTC QR (/app/offline/board), the 75,443+ offline dictionary, local vocal DSP, and automatic sync when back online. Cloud bulletin updates, persistent server storage, and cloud AI require internet access.',
   },
   credits: {
     title: 'Credits & Open-Source Licenses',
     subtitle: 'Built transparently on open standards and open-source software.',
-    lexiconTitle: 'Classroom Lexicon & Speaking Sentences',
+    lexiconTitle: 'Trilingual Dictionary & Practice Corpus',
     lexiconBody:
-      'The bundled trilingual offline dictionary (Indonesian, English, German) and curated speaking practice sentences are authored as the NoLa Open Classroom Lexicon for unrestricted educational use.',
-    lexiconLicense: 'License: CC0 1.0 Universal (Public Domain)',
+      'NoLa’s offline dictionary (75,443+ ID, EN, DE entries) combines 186 curated NoLa Open Classroom Lexicon entries (CC0 1.0) and 75,257 Langle / Wiktionary entries (CC BY-SA 4.0), plus custom teacher entries.',
+    lexiconLicense: 'License: CC0 1.0 (NoLa Core) & CC BY-SA 4.0 (Langle / Wiktionary)',
     librariesTitle: 'Core Frameworks & Libraries',
     librariesBody:
-      'Powered by Next.js, React, TypeScript, Tailwind CSS, Socket.IO, better-sqlite3, Zod, Lucide Icons, qrcode, and Vitest under their respective open-source licenses (MIT / Apache-2.0).',
-    speechTechTitle: 'Browser Speech Standards',
+      'Powered by Next.js, React, TypeScript, Tailwind CSS, Firebase Realtime Database, Google ADK, Rust/WebAssembly, ONNX Runtime, WebRTC, jsqr, MediaPipe, better-sqlite3, Socket.IO, Zod, Lucide Icons, qrcode, and Vitest under their respective open-source licenses.',
+    speechTechTitle: 'Phoneme, DSP, & Speech Technology',
     speechTechBody:
-      'Speech recognition and example sentence playback rely on the open W3C Web Speech API built into modern web browsers.',
+      'IPA phoneme assessment uses open wav2vec2-lv-60-espeak-cv-ft (ONNX) & eSpeak-NG, local Rust/WASM DSP, Supertonic 3 INT8 reference TTS audio, and W3C Web Speech API fallback.',
     projectNoteTitle: 'About NoLa',
     projectNoteBody:
-      'NoLa (Smart Whiteboard for Language Learning) was built cleanly from scratch for Indonesian, English, and German language classrooms.',
+      'NoLa (kNOwledge LAnguage — Smart Whiteboard for Language Learning) is built for Indonesian, English, and German classroom instruction and independent speaking practice.',
   },
 };

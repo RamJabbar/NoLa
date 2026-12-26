@@ -177,7 +177,7 @@ Alur uji cepat (mengikuti PRD Bagian 9 — dibuka dengan elemen bahasa 5.1a):
 ### P0 — Inti Kelas Live
 - [x] **5.1 Papan AI berbasis suara:** Web Speech API (ID/EN/DE) + input teks cadangan, fast-path `< 50 ms`, edit manual semua jenis elemen, hapus, undo/redo (`Ctrl+Z`/`Ctrl+Y`), fallback templat kosong jika AI gagal.
 - [x] **5.1a Elemen bahasa di papan (Elemen 1, 2, 3):** Kartu kosakata (mengambil dari kamus bawaan + artikel `der/die/das` + tombol dengar TTS), bedah kalimat berwarna sesuai aturan bahasa (ID SPOK, EN SVO, DE V2), dan perbandingan dua bahasa berdampingan dengan penanda urutan kata; status draf sebelum dibagikan ke siswa; tombol langsung **Latihan Bicara**, **Buat Kuis**, dan **Simpan ke Kamus**.
-- [x] **5.2 Papan live guru & siswa:** Gabung kode kelas / QR tanpa instal aplikasi, sinkronisasi Socket.IO `< 1 dtk`, status koneksi & sambung ulang otomatis, zoom & geser nyaman di layar HP, baca-saja default untuk siswa.
+- [x] **5.2 Papan live guru & siswa:** Gabung kode kelas / QR tanpa instal aplikasi (tamu atau akun NIS multi-kelas), sinkronisasi real-time Firebase RTDB + SSE (`< 1 dtk`, fallback lokal Socket.IO), status koneksi & sambung ulang otomatis, zoom & geser nyaman di layar HP, baca-saja default untuk siswa.
 - [x] **5.3 Presensi otomatis & roda putar:** Hadir otomatis saat gabung, koreksi manual Hadir/Tidak Hadir, riwayat presensi per pertemuan, roda putar pilih 1 siswa & bagi N kelompok khusus siswa hadir, tampil di papan & tersimpan.
 - [x] **5.4 Kuis singkat di papan:** Draft otomatis AI dari isi papan atau manual, tipe pilihan ganda (termasuk artikel Jerman `der/die/das`) & isian rumpang, review & edit guru, kirim 1x per soal (anti-duplikat), jumlah penjawab live & ringkasan `% benar`.
 - [x] **5.5 Terjemahan langsung di papan:** Terjemahan ID/EN/DE langsung dari elemen papan menjadi kartu baru di samping teks asli, umlaut (`ä, ö, ü`) & `ß` tampil akurat, tanpa halaman terjemahan terpisah, teks asli tetap aman saat gagal.
@@ -185,35 +185,36 @@ Alur uji cepat (mengikuti PRD Bagian 9 — dibuka dengan elemen bahasa 5.1a):
 
 ### P1 — Pembelajaran Mandiri & Analitik (Urutan 1–8)
 - [x] **1. Challenge (PG & isian):** Dibuat dari materi (AI/manual), kesulitan Mudah/Sedang/Sulit, tenggat opsional, batas percobaan, perhitungan poin otomatis dengan peluruhan percobaan ulang (`100% -> 75% -> 50% -> 25%`), tampilan hasil per siswa.
-- [x] **2. Latihan berbicara Indonesia & Inggris:** Baca lalu dikoreksi per kata (`benar`, `salah`, `terlewat`), contoh TTS opsional, umpan balik jujur tanpa skor aksen, tanpa simpan audio, pesan jelas jika mikrofon ditolak / tidak ada suara, fallback ketik.
+- [x] **2. Live Pronunciation Indonesia, Inggris, & Jerman:** Evaluasi pelafalan tingkat kalimat, kata, hingga fonem IPA via **Prana E2EE** (`0` rekaman disimpan, lanjut otomatis **≥ 72%**, tanpa skor aksen), panduan **Posisi Lidah & Rahang** real-time (Rust/WASM + Peta F1–F2 mode guru/juri), penampang anatomi **Mulut & Lidah**, **Kata Mirip**, audio contoh Supertonic 3 INT8, dan pelacak bibir lokal opsional.
 - [x] **3. Mading digital:** Guru terbitkan/ubah/hapus dari materi tersimpan; siswa baca-saja dengan filter bahasa & pencarian; tanpa komentar atau unggahan siswa.
-- [x] **4. Dashboard progres guru:** Ringkasan kelas (rata-rata skor, siswa aktif), tabel per siswa, grafik SVG skor rata-rata & kata yang paling sering salah pada latihan berbicara.
-- [x] **5. Poin & level siswa:** Profil level & progres poin pribadi, pengaturan bobot poin per tingkat kesulitan oleh guru, papan peringkat opsional **nonaktif secara bawaan** dan hanya dapat dinyalakan guru.
-- [x] **6. Soal berbicara di dalam challenge:** Tipe soal `speaking` terintegrasi pada pembuat & pengerjaan challenge dengan verifikasi kecocokan kata di server.
-- [x] **7. Latihan berbicara Jerman:** Dukungan penuh `de-DE` termasuk ketelitian umlaut (`ä, ö, ü`), `ß`, dan artikel `der/die/das`.
-- [x] **8. Kamus offline:** 186 entri trilingual terbundel (`< 150 KB`, pencarian `< 10 ms` offline), artikel Jerman, contoh kalimat, tombol dengar, halaman Kredit/Lisensi, dan tambah kata kustom oleh guru.
+- [x] **4. Dashboard progres & direktori siswa guru:** Ringkasan kelas, tabel & halaman **Daftar & Profil Siswa** (`/app/teacher/students`), grafik skor rata-rata, kata/fonem yang sering meleset, serta **AI Remediation** berbasis Google ADK.
+- [x] **5. Poin & level siswa:** Profil level & progres poin pribadi (`/app/student/profile`), pengaturan bobot poin per tingkat kesulitan oleh guru, papan peringkat opsional **nonaktif secara bawaan** dan hanya dapat dinyalakan guru.
+- [x] **6. Soal berbicara di dalam challenge:** Tipe soal `speaking` terintegrasi pada pembuat & pengerjaan challenge dengan verifikasi di server.
+- [x] **7. Dukungan penuh Bahasa Jerman:** Dukungan `de-DE` termasuk ketelitian umlaut (`ä, ö, ü`), `ß`, artikel `der/die/das`, dan kontras fonem Jerman (mis. `Tür` vs `Tier`, `ich-Laut`/`ach-Laut`).
+- [x] **8. Kamus offline trilingual (`75.443+` entri):** Menggabungkan `186` kosakata inti (`CC0 1.0`), `75.257` entri Langle / Wiktionary (`CC BY-SA 4.0`), artikel Jerman, contoh kalimat, tombol dengar, halaman Kredit/Lisensi, dan tambah kata kustom oleh guru.
 
-### P2 — Kolaborasi Terkendali
-- [x] **Akses edit papan oleh siswa:** Siswa meminta akses edit, guru menyetujui/mencabut kapan saja, kunci edit maksimal 1 siswa pada satu waktu.
+### P2 — Kolaborasi Terkendali & Manajemen
+- [x] **Akses edit papan oleh siswa:** Siswa meminta akses edit, guru menyetujui/mencabut kapan saja, kunci edit maksimal 1 siswa pada satu waktu (termasuk pada Mode Offline WebRTC).
 - [x] **Berbagi challenge antar-guru:** Kirim challenge lewat kode kelas tujuan; hanya masuk ke kelas tujuan setelah disetujui guru pemilik kelas tersebut.
+- [x] **Portal Manajemen RBAC (`/app/manajemen/*`):** Konsol Admin & Superadmin untuk pengelolaan akun guru, siswa, dan kelas.
 
 ---
 
 ## Batasan yang Diketahui & Klaim Offline Jujur
 
-- **Cakupan Offline (PWA `nola-offline-v20`):** Mendukung penuh **Papan Tulis Offline Mode (`/app/offline/board`)** kolaboratif lewat **WebRTC hotspot Wi-Fi lokal tanpa internet** (QR animasi, izin edit 1 siswa, presensi lokal, spin wheel, kuis live offline, voice 2 arah/broadcast), kamus offline, Rust/WASM DSP lokal, serta model fonem lokal opsional khusus Laptop/PC (~188–303 MB) dan **AI on-device opsional** (Gemma 4 E2B / FunctionGemma 270M dari Hugging Face). Perubahan offline disimpan sementara di IndexedDB lalu **otomatis disinkronkan & dibersihkan** saat internet kembali. *Catatan: pairing WebRTC memerlukan kedua perangkat di Wi-Fi hotspot yang sama tanpa AP Isolation, dan Gemma 4 E2B memerlukan WebGPU.*
+- **Cakupan Offline (PWA `nola-offline-v20`):** Mendukung penuh **Papan Tulis Offline Mode (`/app/offline/board`)** kolaboratif lewat **WebRTC hotspot Wi-Fi lokal tanpa internet** (QR animasi, izin edit 1 siswa, presensi lokal, spin wheel, kuis live offline, voice 2 arah/broadcast), kamus offline `75.443+` entri, Rust/WASM DSP lokal, serta model fonem lokal opsional khusus Laptop/PC (~188–303 MB) dan **AI on-device opsional** (Gemma 4 E2B / FunctionGemma 270M dari Hugging Face). Perubahan offline disimpan sementara di IndexedDB lalu **otomatis disinkronkan & dibersihkan** saat internet kembali. *Catatan: pairing WebRTC memerlukan kedua perangkat di Wi-Fi hotspot yang sama tanpa AP Isolation, dan Gemma 4 E2B memerlukan WebGPU.*
 - **Prana E2EE & Keterbatasan Validasi:** Enkripsi `nola-e2ee-v1` melindungi audio & hasil melewati proxy/CDN/edge log, namun container Space `Daffaadityp/prana` tetap mendekripsi audio sementara di RAM untuk menjalankan `wav2vec2` (tanpa penyimpanan disk/log). Kualitas `model_uint8.onnx` belum di-benchmark PER/F1 pada dataset manusia non-native terkurasi, dan uji mikrofon/kamera di perangkat Android/iOS fisik perlu diverifikasi langsung oleh pengguna.
 - **Mading digital, penyimpanan permanen cloud, challenge server, dan portal Admin/Superadmin** tetap membutuhkan koneksi internet aktif.
-- **Web Speech API:** Ketersediaan pengenalan suara bergantung pada dukungan browser (Chrome/Edge/Android WebView sangat baik; Firefox/Safari tertentu terbatas). Selalu tersedia jalur input teks cadangan di papan suara dan latihan berbicara.
-- **Database Lokal:** SQLite lokal cocok untuk demo lomba, server tunggal, dan uji lapangan cepat; untuk skala multi-server produksi diperlukan migrasi ke database terkelola.
-- **Tidak Dibangun (Non-Goal / Roadmap):** Video call/chat suara, katalog kursus berlangganan, halaman translate mandiri, e-book terjemahan, peringkat publik global, percakapan bebas AI, dan paket bahasa Jepang (struktur `src/lib/i18n` sudah siap penambahan bahasa baru tanpa ubah logika inti).
+- **Web Speech API (Cadangan):** Perintah suara papan dan cadangan pengenalan suara bergantung pada dukungan browser (Chrome/Edge/Android WebView sangat baik; Firefox/Safari tertentu terbatas). Selalu tersedia jalur input teks cadangan.
+- **Database Produksi & Fallback Lokal:** Produksi di Vercel menggunakan **Firebase Realtime Database (`NOLA_DATA_STORE=firebase`)**, sedangkan **SQLite lokal (`better-sqlite3` WAL) + Socket.IO** disediakan sebagai opsi self-hosting mandiri pada server tunggal.
+- **Tidak Dibangun (Non-Goal / Roadmap):** Video call massal, katalog kursus berlangganan, halaman translate mandiri, e-book terjemahan, peringkat publik global, percakapan bebas AI, dan paket bahasa Jepang/Mandarin (struktur `src/lib/i18n` sudah siap penambahan bahasa baru tanpa ubah logika inti).
 
--   
 ## Privasi, Keamanan & Kredit Lisensi
 
-- **Privasi:** Siswa masuk cukup dengan nama panggilan (tanpa email), tidak ada rekaman suara yang disimpan ke database/disk, tidak ada pelacak pihak ketiga, dan inferensi fonem default lewat `Prana E2EE` (`nola-e2ee-v1`: ephemeral ECDH P-256 + HKDF-SHA256 + AES-256-GCM tanpa PII). Untuk audio 100% di browser tanpa keluar perangkat, gunakan mode offline Laptop/PC atau kamera lokal. Lihat `/app/privacy`.
+- **Privasi:** Siswa dapat masuk cukup dengan nama panggilan (tanpa email) atau memakai Akun Siswa NIS opsional, `0` rekaman suara disimpan ke database/disk, tanpa pelacak pihak ketiga, dan inferensi fonem default lewat `Prana E2EE` (`nola-e2ee-v1`: ephemeral ECDH P-256 + HKDF-SHA256 + AES-256-GCM tanpa PII). Untuk audio 100% di browser tanpa keluar perangkat, gunakan mode offline Laptop/PC atau kamera lokal. Lihat `/app/privacy`.
 - **Keamanan:** Sanitasi input, rate limiting pada endpoint AI, kunci API hanya di server, kode kelas acak kriptografis, cookie sesi `HttpOnly` HS256 JWT (`nola_auth_token`), otorisasi kepemilikan ketat pada profil siswa guru (`401`/`403`) dan hapus kelas/sesi papan tulis (`DELETE` + konfirmasi ketik ulang kode kelas + cascade cleanup yang tetap menjaga `student_accounts` global).
 - **Lisensi & Atribusi:**
   - *NoLa Open Classroom Lexicon* (`src/data/dictionary.json`, 186 entri) & *NoLa Classroom Speaking Sentences* (`src/data/speaking-sentences.json`, 48 kalimat): karya orisinal / domain publik **CC0 1.0 Universal**.
-  - Dependensi open-source (Next.js, React, Socket.IO, better-sqlite3, Tailwind CSS, Lucide Icons, Zod, qrcode, Vitest) tercatat lengkap di halaman `/app/credits`.
+  - *Langle / Wiktionary Trilingual Dictionary* (`public/data/langle.json`, 75.257 entri): **CC BY-SA 4.0** (atribusi tercatat di `/app/dictionary` dan `/app/credits`).
+  - Dependensi open-source (Next.js, React, Firebase RTDB, Google ADK, Rust/WASM, ONNX Runtime, WebRTC, jsqr, MediaPipe, better-sqlite3, Socket.IO, Tailwind CSS, Lucide Icons, Zod, qrcode, Vitest) tercatat lengkap di halaman `/app/credits`.
 - Dokumen kerja proyek: [docs/LIVE_PRONUNCIATION_ARCHITECTURE.md](./docs/LIVE_PRONUNCIATION_ARCHITECTURE.md), [docs/MODEL_LICENSES.md](./docs/MODEL_LICENSES.md), [QA_REPORT.md](./QA_REPORT.md), [docs/AUDIT.md](./docs/AUDIT.md), [docs/ASSUMPTIONS.md](./docs/ASSUMPTIONS.md), dan [docs/IDEAS.md](./docs/IDEAS.md).

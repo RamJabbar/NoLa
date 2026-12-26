@@ -376,7 +376,7 @@ export default function TeacherStudentProfilePage({
           <p className="mt-2 text-2xl font-black tabular-nums text-[#0B1A33]">
             {summary.speakingAttempts}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">rekaman tersimpan</p>
+          <p className="mt-0.5 text-[11px] text-[#64748B]">percobaan tercatat</p>
         </div>
         <div className="nola-card p-4 sm:p-5">
           <p className="flex items-center gap-1.5 text-xs font-bold text-[#64748B]">

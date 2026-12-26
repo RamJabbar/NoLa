@@ -501,40 +501,40 @@ export const id: Messages = {
     lastUpdated: 'Pembaruan terakhir: 2026',
     studentDataTitle: '1. Data Minimal untuk Siswa',
     studentDataBody:
-      'Siswa bergabung ke kelas hanya menggunakan kode kelas, nama panggilan, dan PIN 4 digit opsional. NoLa tidak pernah meminta atau menyimpan alamat email, nomor telepon, maupun lokasi siswa.',
-    noEmailCollected: 'Tanpa email siswa • Tanpa pelacakan iklan • Tanpa profil publik global.',
-    voiceAudioTitle: '2. Pemrosesan Suara & Tanpa Rekaman Audio',
+      'Siswa dapat bergabung instan sebagai tamu cukup dengan kode kelas dan nama panggilan (tanpa email), atau mendaftar Akun Siswa berbasis NIS dengan email opsional khusus untuk reset password OTP 6 digit. NoLa tidak menampilkan iklan maupun profil publik global.',
+    noEmailCollected: 'Bisa tanpa email (mode tamu) • Tanpa pelacakan iklan • Tanpa profil publik global.',
+    voiceAudioTitle: '2. Pemrosesan Suara E2EE & Tanpa Simpan Audio',
     voiceAudioBody:
-      'Perintah suara papan tulis dan latihan bicara menggunakan Web Speech API langsung di browser perangkat pengguna. Tidak ada berkas rekaman audio yang disimpan di database atau diunggah ke server.',
-    noAudioStored: '0 rekaman audio disimpan — hanya transkrip evaluasi kata yang dicatat untuk statistik guru.',
-    aiProcessingTitle: '3. Pemrosesan AI & Mode Lokal Cepat',
+      'Analisis pitch & posisi lidah/rahang (Rust/WASM DSP) serta pelacak bibir opsional (MediaPipe) berjalan 100% lokal di browser. Untuk evaluasi fonem IPA, audio latihan dienkripsi end-to-end (nola-e2ee-v1: ECDH P-256 + HKDF-SHA256 + AES-256-GCM) ke layanan Prana E2EE tanpa identitas siswa dan diproses hanya di RAM lalu langsung dihapus (opsi model offline penuh juga tersedia untuk laptop/PC).',
+    noAudioStored: '0 rekaman audio disimpan — hanya skor & ringkasan evaluasi yang dicatat untuk progres belajar.',
+    aiProcessingTitle: '3. Pemrosesan AI & Kendali Guru',
     aiProcessingBody:
-      'Secara bawaan, parser perintah suara, terjemahan kosakata, dan pembuat soal NoLa berjalan secara lokal di server aplikasi tanpa mengirim data ke pihak ketiga. Jika guru atau pengelola mengaktifkan kunci API LLM opsional, hanya teks materi papan yang dikirimkan — bukan data pribadi siswa.',
+      'Papan tulis mendukung jalur cepat deterministik lokal (< 50 ms) tanpa API key serta integrasi Google ADK (gemini-3.5-flash-lite) di server untuk menyusun elemen bahasa, diagram SVG, dan AI Remediation. Hanya teks materi kelas yang diproses — bukan identitas pribadi siswa.',
     localStorageTitle: '4. Penyimpanan Data & Cookie Sesi',
     localStorageBody:
-      'Sesi login menggunakan cookie HTTP-only bertanda tangan kriptografi. Data kelas disimpan di database SQLite milik instansi atau perangkat yang menjalankan NoLa.',
+      'Autentikasi memakai cookie HttpOnly HS256 JWT bertanda tangan kriptografi (dengan sesi offline sliding 7 hari terikat perangkat di IndexedDB untuk guru/siswa). Di produksi Vercel, data kelas tersimpan terproteksi di Firebase Realtime Database, dengan opsi SQLite lokal untuk self-hosting.',
     teacherControlTitle: '5. Kendali Penuh di Tangan Guru',
     teacherControlBody:
-      'Guru dapat mengatur absensi, meninjau draft kuis sebelum dibagikan, mengaktifkan atau menonaktifkan papan peringkat kelas (bawaan nonaktif), serta mencabut izin edit papan siswa kapan saja.',
-    offlineScopeTitle: '6. Transparansi Fitur Offline',
+      'Guru memilih mode papan AI (Izin draf atau Auto), mengelola absensi, meninjau kuis & remediasi sebelum dibagikan, mengaktifkan/mematikan papan peringkat (bawaan nonaktif), serta mencabut izin edit siswa kapan saja.',
+    offlineScopeTitle: '6. Transparansi Mode Offline (PWA & WebRTC)',
     offlineScopeBody:
-      'Mode offline PWA hanya mencakup papan tulis lokal guru, kuis lokal, kamus offline, dan latihan bicara teks/browser. Sinkronisasi antar perangkat, mading, dan penyimpanan poin memerlukan koneksi jaringan.',
+      'Mode offline mencakup PWA cache, Papan Tulis Offline kolaboratif via hotspot lokal & WebRTC QR animasi (/app/offline/board), kamus offline 75.443+ entri, DSP vokal lokal, serta sinkronisasi otomatis saat kembali online. Mading cloud, penyimpanan server permanen, dan AI cloud memerlukan koneksi internet.',
   },
   credits: {
     title: 'Kredit & Lisensi Sumber Terbuka',
     subtitle: 'Apresiasi bagi ekosistem terbuka yang memungkinkan NoLa berjalan ringan dan gratis.',
-    lexiconTitle: 'Kamus & Korpus Kalimat Kelas',
+    lexiconTitle: 'Kamus Trilingual & Korpus Latihan',
     lexiconBody:
-      'Entri kamus offline trilingual (Indonesia, Inggris, Jerman) beserta kalimat latihan bicara disusun khusus sebagai NoLa Open Classroom Lexicon untuk penggunaan pendidikan bebas.',
-    lexiconLicense: 'Lisensi: CC0 1.0 Universal (Domain Publik)',
+      'Kamus offline NoLa (75.443+ entri ID, EN, DE) menggabungkan 186 kosakata inti NoLa Open Classroom Lexicon (CC0 1.0) dan 75.257 entri Langle / Wiktionary (CC BY-SA 4.0), ditambah kosakata kustom guru.',
+    lexiconLicense: 'Lisensi: CC0 1.0 (Inti NoLa) & CC BY-SA 4.0 (Langle / Wiktionary)',
     librariesTitle: 'Pustaka & Kerangka Kerja',
     librariesBody:
-      'Dibangun menggunakan Next.js, React, TypeScript, Tailwind CSS, Socket.IO, better-sqlite3, Zod, Lucide Icons, qrcode, dan Vitest sesuai lisensi sumber terbuka masing-masing (MIT / Apache-2.0).',
-    speechTechTitle: 'Teknologi Suara Browser',
+      'Dibangun menggunakan Next.js, React, TypeScript, Tailwind CSS, Firebase Realtime Database, Google ADK, Rust/WebAssembly, ONNX Runtime, WebRTC, jsqr, MediaPipe, better-sqlite3, Socket.IO, Zod, Lucide Icons, qrcode, dan Vitest sesuai lisensi terbuka masing-masing.',
+    speechTechTitle: 'Teknologi Fonem, DSP, & Suara',
     speechTechBody:
-      'Pengenalan suara (SpeechRecognition) dan sintesis ucapan contoh (SpeechSynthesis) memanfaatkan standar terbuka W3C Web Speech API pada browser pengguna.',
+      'Evaluasi fonem IPA memanfaatkan model terbuka wav2vec2-lv-60-espeak-cv-ft (ONNX) & eSpeak-NG, modul DSP Rust/WASM lokal, audio contoh Supertonic 3 INT8 TTS, serta cadangan W3C Web Speech API.',
     projectNoteTitle: 'Tentang Proyek NoLa',
     projectNoteBody:
-      'NoLa (Papan Tulis Pintar untuk Pembelajaran Bahasa) dibangun bersih dari awal khusus untuk kebutuhan pembelajaran bahasa Indonesia, Inggris, dan Jerman di ruang kelas.',
+      'NoLa (kNOwledge LAnguage — Papan Tulis Pintar untuk Pembelajaran Bahasa) dirancang untuk pembelajaran Bahasa Indonesia, Inggris, dan Jerman di kelas maupun belajar mandiri.',
   },
 };
