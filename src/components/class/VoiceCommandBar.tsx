@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle,
   CheckCircle2,
+  Cpu,
   Loader2,
   Mic,
   MicOff,
   Send,
+  Settings2,
   ShieldCheck,
   Sparkles,
   Square,
@@ -15,6 +17,12 @@ import {
 } from 'lucide-react';
 import { getSpeechLocale } from '@/lib/i18n';
 import { useI18n } from '@/components/I18nProvider';
+import { OnDeviceAiModal } from '@/components/offline/OnDeviceAiModal';
+import {
+  cancelOnDeviceAi,
+  generateWithOnDeviceAi,
+  getInstalledModels,
+} from '@/lib/offline/on-device-ai';
 import type { BoardElement, LanguageCode } from '@/types';
 
 interface SpeechRecognitionAlternativeLike {
@@ -122,8 +130,11 @@ export function VoiceCommandBar({
 }: VoiceCommandBarProps) {
   const { lang, messages, isOnline } = useI18n();
 
-  const [mode, setMode] = useState<'fast' | 'adk'>('adk');
+  const [mode, setMode] = useState<'fast' | 'adk' | 'local'>('adk');
   const [permissionMode, setPermissionMode] = useState<'auto' | 'confirm'>('auto');
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [activeLocalModelName, setActiveLocalModelName] = useState<string | null>(null);
+  const [localStatus, setLocalStatus] = useState<string | null>(null);
   const [adkPreview, setAdkPreview] = useState<{
     source: 'adk' | 'local';
     reason?: string;
@@ -149,6 +160,22 @@ export function VoiceCommandBar({
   useEffect(() => {
     existingElementsRef.current = existingElements;
   }, [existingElements]);
+
+  const refreshActiveLocalModel = useCallback(async () => {
+    try {
+      const models = await getInstalledModels();
+      const active = models.find((m) => m.installed && m.active);
+      setActiveLocalModelName(
+        active ? (active.id === 'gemma-4-e2b' ? 'Gemma 4 E2B' : 'Qwen 3 0.6B') : null
+      );
+    } catch {
+      setActiveLocalModelName(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshActiveLocalModel();
+  }, [refreshActiveLocalModel]);
 
   useEffect(() => {
     setSpeechSupported(Boolean(getSpeechRecognitionCtor()));
@@ -210,6 +237,73 @@ export function VoiceCommandBar({
       onAgentBusyChange?.(true, cleaned);
 
       try {
+        if (mode === 'local') {
+          const installed = await getInstalledModels();
+          const activeModel = installed.find((m) => m.installed && m.active);
+          if (!activeModel) {
+            setWarningNotice(
+              lang === 'de'
+                ? 'Kein lokales Modell aktiv — Modell verwalten oder ADK-Agent nutzen.'
+                : lang === 'en'
+                  ? 'No local model active — install one or switch to ADK Agent.'
+                  : 'Belum ada model AI lokal aktif — atur/unduh model atau gunakan AI ADK.'
+            );
+            setAiModalOpen(true);
+            return;
+          }
+
+          setLocalStatus('Menjalankan model lokal di Web Worker...');
+          const localRes = await generateWithOnDeviceAi(
+            cleaned,
+            language,
+            undefined,
+            (msg) => setLocalStatus(msg)
+          );
+          if (!localRes || !localRes.text) {
+            setErrorMsg('Model lokal tidak mengembalikan teks. Coba perjelas perintah atau gunakan AI ADK.');
+            return;
+          }
+
+          const now = new Date().toISOString();
+          const idx = existingElementsRef.current.length;
+          const modelLabel = localRes.modelId === 'gemma-4-e2b' ? 'Gemma 4 E2B' : 'Qwen 3 0.6B';
+          const textCard: BoardElement = {
+            id: `local-ai-${Date.now()}`,
+            type: 'text',
+            language,
+            x: 120 + (idx % 3) * 80,
+            y: 120 + (idx % 4) * 70,
+            width: 380,
+            height: 220,
+            title: cleaned.slice(0, 60),
+            isDraft: false,
+            content: {
+              title: cleaned.slice(0, 60),
+              text: localRes.text,
+              body: localRes.text,
+              source: `local:${localRes.modelId}`,
+            },
+            createdAt: now,
+            updatedAt: now,
+          };
+
+          if (permissionMode === 'auto') {
+            onElementsCreated([textCard]);
+            setStatusNotice(
+              `Dijawab lokal oleh ${modelLabel}${localRes.backend ? ` (${localRes.backend})` : ''}.`
+            );
+          } else {
+            setAdkPreview({
+              source: 'local',
+              model: `${modelLabel}${localRes.backend ? ` · ${localRes.backend}` : ''}`,
+              elements: [textCard],
+              components: [],
+            });
+          }
+          setCommandText('');
+          return;
+        }
+
         if (mode === 'adk') {
           const res = await fetch('/api/ai/board-agent', {
             method: 'POST',
@@ -332,7 +426,19 @@ export function VoiceCommandBar({
             `${messages.whiteboard.aiErrorTitle}. ${messages.whiteboard.voiceManualHint}`
           );
         }
-      } catch {
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') {
+          setWarningNotice('Proses AI lokal dibatalkan.');
+          return;
+        }
+        if (mode === 'local') {
+          setErrorMsg(
+            err instanceof Error
+              ? `Gagal menjalankan AI lokal: ${err.message}`
+              : 'Gagal menjalankan AI lokal di browser.'
+          );
+          return;
+        }
         if (onFallbackTemplate) {
           onFallbackTemplate(cleaned);
           setWarningNotice(
@@ -351,6 +457,7 @@ export function VoiceCommandBar({
       } finally {
         processingRef.current = false;
         setProcessing(false);
+        setLocalStatus(null);
         onAgentBusyChange?.(false);
       }
     },
@@ -494,12 +601,12 @@ export function VoiceCommandBar({
           : 'nola-card p-4 sm:p-5'
       }
     >
-      {/* Engine Mode Toggle: Fast Voice/Text vs ADK Agent Preview */}
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+      {/* Engine Mode Toggle: Fast Voice/Text vs ADK Agent vs On-Device Local AI */}
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
         <div
           role="group"
           aria-label="Mode Asisten Papan"
-          className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 text-[11px] font-bold"
+          className="inline-flex items-center gap-0.5 rounded-full border border-[#E7DFD3] bg-[#F7F1E6] p-0.5 text-[11px] font-bold"
         >
           <button
             type="button"
@@ -507,18 +614,23 @@ export function VoiceCommandBar({
               setMode('fast');
               setAdkPreview(null);
             }}
-            className={`rounded-full px-3 py-1 transition ${
+            className={`rounded-full px-2.5 py-1 transition sm:px-3 ${
               mode === 'fast'
                 ? 'bg-[#0B1A33] text-white shadow-2xs'
                 : 'text-[#4A5568] hover:text-[#0B1A33]'
             }`}
           >
-            {lang === 'de' ? 'Schnellmodus' : lang === 'en' ? 'Fast Mode' : 'Mode Cepat'}
+            <span className="sm:hidden">
+              {lang === 'de' ? 'Schnell' : lang === 'en' ? 'Fast' : 'Cepat'}
+            </span>
+            <span className="hidden sm:inline">
+              {lang === 'de' ? 'Schnellmodus' : lang === 'en' ? 'Fast Mode' : 'Mode Cepat'}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setMode('adk')}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition sm:px-3 ${
               mode === 'adk'
                 ? 'bg-[#165DFC] text-white shadow-2xs'
                 : 'text-[#4A5568] hover:text-[#0B1A33]'
@@ -526,34 +638,61 @@ export function VoiceCommandBar({
           >
             <Sparkles className="h-3 w-3" aria-hidden="true" />
             <span>
-              {lang === 'de' ? 'ADK-Agent' : lang === 'en' ? 'ADK Agent' : 'AI ADK'}
+              {lang === 'de' ? 'ADK' : lang === 'en' ? 'ADK' : 'AI ADK'}
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('local')}
+            title="Jalankan model internal browser (Qwen 3 0.6B / Gemma 4 E2B)"
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition sm:px-3 ${
+              mode === 'local'
+                ? 'bg-[#059669] text-white shadow-2xs'
+                : 'text-[#4A5568] hover:text-[#0B1A33]'
+            }`}
+          >
+            <Cpu className="h-3 w-3" aria-hidden="true" />
+            <span>{lang === 'de' ? 'Lokal' : lang === 'en' ? 'Local' : 'Lokal'}</span>
           </button>
         </div>
         <div className="flex items-center gap-1.5">
-          {mode === 'adk' && (
+          {mode === 'local' && (
+            <button
+              type="button"
+              onClick={() => setAiModalOpen(true)}
+              aria-label="Atur Model AI Lokal"
+              title="Kelola model Qwen 3 0.6B / Gemma 4 E2B"
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              <Settings2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="max-w-[84px] truncate">
+                {activeLocalModelName ?? 'Atur Model'}
+              </span>
+            </button>
+          )}
+          {(mode === 'adk' || mode === 'local') && (
             <div
               role="group"
               aria-label="Mode izin AI Agent"
-              className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[11px] font-bold"
+              className="inline-flex items-center gap-0.5 rounded-full border border-[#E7DFD3] bg-[#FBF6EE] p-0.5 text-[11px] font-bold"
             >
               <button
                 type="button"
                 onClick={() => setPermissionMode('auto')}
-                title="Agent langsung menggambar & membuat materi tanpa perlu konfirmasi"
-                className={`rounded-full px-2.5 py-0.5 transition ${
+                title="Agent langsung membuat materi tanpa perlu konfirmasi"
+                className={`rounded-full px-2 py-0.5 transition ${
                   permissionMode === 'auto'
                     ? 'bg-[#FF6B1A] text-white shadow-2xs'
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
                 }`}
               >
-                {lang === 'de' ? 'Auto' : lang === 'en' ? 'Auto' : 'Auto'}
+                Auto
               </button>
               <button
                 type="button"
                 onClick={() => setPermissionMode('confirm')}
                 title="Agent meminta konfirmasi pratinjau sebelum diterapkan ke papan"
-                className={`rounded-full px-2.5 py-0.5 transition ${
+                className={`rounded-full px-2 py-0.5 transition ${
                   permissionMode === 'confirm'
                     ? 'bg-[#0B1A33] text-white shadow-2xs'
                     : 'text-[#4A5568] hover:text-[#0B1A33]'
@@ -626,22 +765,45 @@ export function VoiceCommandBar({
           />
         </div>
 
-        {/* Submit Text Command */}
-        <button
-          type="submit"
-          disabled={disabled || processing || !commandText.trim()}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] shadow-2xs transition hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6] disabled:opacity-45 sm:px-4 sm:text-sm"
-        >
-          {processing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          <span>
-            {processing ? messages.whiteboard.voiceProcessing : messages.common.submit}
-          </span>
-        </button>
+        {/* Submit Text Command (or Cancel while Local Web Worker is running) */}
+        {processing && mode === 'local' ? (
+          <button
+            type="button"
+            onClick={() => cancelOnDeviceAi()}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-700 shadow-2xs transition hover:bg-red-100 sm:px-4 sm:text-sm"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            <span>Batalkan</span>
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={disabled || processing || !commandText.trim()}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7DFD3] bg-white px-3 text-xs font-bold text-[#0B1A33] shadow-2xs transition hover:border-[#0B1A33]/30 hover:bg-[#F7F1E6] disabled:opacity-45 sm:px-4 sm:text-sm"
+          >
+            {processing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {processing ? messages.whiteboard.voiceProcessing : messages.common.submit}
+            </span>
+          </button>
+        )}
       </form>
+
+      {/* Live Local Web Worker Status */}
+      {processing && mode === 'local' && localStatus && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-2 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800"
+        >
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+          <span className="truncate">{localStatus}</span>
+        </p>
+      )}
 
       {/* Live Interim Transcript */}
       {isListening && (
@@ -678,11 +840,13 @@ export function VoiceCommandBar({
                 <span>
                   {adkPreview.source === 'adk'
                     ? `Gemini ADK${adkPreview.model ? ` (${adkPreview.model})` : ''}`
-                    : lang === 'de'
-                      ? 'Lokale ADK-Vorschau'
-                      : lang === 'en'
-                        ? 'Local ADK Preview'
-                        : 'Pratinjau Lokal ADK'}
+                    : adkPreview.model
+                      ? `AI Lokal (${adkPreview.model})`
+                      : lang === 'de'
+                        ? 'Lokale ADK-Vorschau'
+                        : lang === 'en'
+                          ? 'Local ADK Preview'
+                          : 'Pratinjau Lokal ADK'}
                 </span>
               </span>
               <span className="text-xs font-semibold text-[#4A5568]">
@@ -825,6 +989,11 @@ export function VoiceCommandBar({
           </div>
         </div>
       )}
+      <OnDeviceAiModal
+        open={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        onChange={() => void refreshActiveLocalModel()}
+      />
     </section>
   );
 }

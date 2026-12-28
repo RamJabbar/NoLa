@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Cpu, Download, HardDrive, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Cpu, Download, HardDrive, Trash2, X } from 'lucide-react';
 import type { AiModelRecord } from '@/lib/offline/db';
 import {
   detectAiDeviceCapabilities,
@@ -116,7 +116,11 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
               }`}
             >
               <Cpu className="h-3 w-3" />
-              {caps.webGpu ? 'WebGPU Siap' : 'WebGPU Tidak Tersedia'}
+              {caps.webGpu
+                ? caps.shaderF16
+                  ? 'WebGPU f16 Siap'
+                  : 'WebGPU (tanpa f16)'
+                : 'WebGPU Tidak Tersedia'}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
               <HardDrive className="h-3 w-3" />
@@ -127,6 +131,18 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
                 RAM: ~{caps.deviceMemoryGb} GB
               </span>
             )}
+          </div>
+        )}
+
+        {caps?.isMobile && (
+          <div className="mb-3 flex items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-950">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <div>
+              <p className="font-extrabold">Peringatan Perangkat HP (Browser)</p>
+              <p className="mt-0.5">
+                Berbeda dengan aplikasi native seperti <strong>Model Garden / AI Edge Gallery</strong> yang memakai <em>mmap</em> &amp; NPU langsung, browser HP membatasi RAM per tab (~1,5–2 GB meski HP RAM besar) dan tanpa <code>shader-f16</code> model berjalan di CPU WASM 1-thread. Inferensi sudah dipindah ke Web Worker agar UI tidak beku, tetapi di HP tetap disarankan memakai <strong>AI ADK (cloud)</strong> atau <strong>parser lokal instan</strong>.
+              </p>
+            </div>
           </div>
         )}
 
@@ -241,7 +257,7 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
         </div>
 
         <p className="mt-3 text-[11px] text-slate-500">
-          Tanpa download model pun, Offline Mode tetap menjalankan <strong>parser perintah bahasa lokal instan</strong> (kosakata, catatan, tabel, peta konsep, perbandingan).
+          Model berjalan di <strong>Web Worker</strong> terpisah agar tampilan tetap responsif &amp; bisa dibatalkan. Tanpa download model pun, papan tetap mendukung <strong>parser lokal instan</strong> dan <strong>AI ADK (online)</strong>.
         </p>
       </div>
     </div>

@@ -68,9 +68,21 @@ export interface DeviceAiCapabilities {
   webGpu: boolean;
   shaderF16: boolean;
   opfs: boolean;
+  isMobile: boolean;
   deviceMemoryGb: number | null;
   storageQuotaMb: number | null;
   storageFreeMb: number | null;
+}
+
+export function isMobileAiDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  try {
+    return window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 768;
+  } catch {
+    return false;
+  }
 }
 
 export async function detectAiDeviceCapabilities(): Promise<DeviceAiCapabilities> {
@@ -79,6 +91,7 @@ export async function detectAiDeviceCapabilities(): Promise<DeviceAiCapabilities
       webGpu: false,
       shaderF16: false,
       opfs: false,
+      isMobile: false,
       deviceMemoryGb: null,
       storageQuotaMb: null,
       storageFreeMb: null,
@@ -104,6 +117,7 @@ export async function detectAiDeviceCapabilities(): Promise<DeviceAiCapabilities
   }
 
   const opfs = Boolean(navigator.storage?.getDirectory);
+  const isMobile = isMobileAiDevice();
   const deviceMemoryGb =
     typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number'
       ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory!
@@ -124,14 +138,13 @@ export async function detectAiDeviceCapabilities(): Promise<DeviceAiCapabilities
     // ignore estimate errors
   }
 
-  return { webGpu, shaderF16, opfs, deviceMemoryGb, storageQuotaMb, storageFreeMb };
+  return { webGpu, shaderF16, opfs, isMobile, deviceMemoryGb, storageQuotaMb, storageFreeMb };
 }
 
 const OPFS_DIR = 'nola-models';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
-const TRANSFORMERS_CDN_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4/+esm';
-const LITERT_CDN_URL = 'https://cdn.jsdelivr.net/npm/@litert-lm/core@0.21/+esm';
 const QWEN3_REPO_ID = 'onnx-community/Qwen3-0.6B-ONNX';
+const ON_DEVICE_WORKER_URL = '/workers/on-device-llm-worker.js';
 
 // Explicit list of files required by Transformers.js for offline Qwen 3 0.6B q4f16 inference
 const QWEN3_Q4F16_FILES = [
@@ -175,63 +188,102 @@ interface HfProgressEvent {
   total?: number;
 }
 
-interface TransformersModule {
-  env: {
-    allowLocalModels: boolean;
-    allowRemoteModels: boolean;
-    useBrowserCache: boolean;
-    cacheKey: string;
-  };
-  AutoTokenizer: {
-    from_pretrained: (
-      modelId: string,
-      opts?: Record<string, unknown>
-    ) => Promise<{
-      apply_chat_template: (
-        messages: Array<{ role: string; content: string }>,
-        opts?: Record<string, unknown>
-      ) => { input_ids: { dims: number[] } } & Record<string, unknown>;
-      decode: (tokens: unknown, opts?: Record<string, unknown>) => string;
-    }>;
-  };
-  AutoModelForCausalLM: {
-    from_pretrained: (
-      modelId: string,
-      opts?: Record<string, unknown>
-    ) => Promise<{
-      generate: (
-        opts: Record<string, unknown>
-      ) => Promise<{ slice: (row: number, cols: [number, null]) => unknown }>;
-      dispose?: () => Promise<void>;
-    }>;
-  };
+interface PendingWorkerCall {
+  resolve: (val: { text: string; modelId: OnDeviceModelId; backend?: string }) => void;
+  reject: (err: unknown) => void;
+  onLoadProgress?: (evt: HfProgressEvent) => void;
+  onStatus?: (message: string) => void;
 }
 
-interface LiteRtChunk {
-  content?: Array<{ type?: string; text?: string }>;
-  finish_reason?: string;
+let llmWorker: Worker | null = null;
+let nextWorkerReqId = 1;
+const pendingWorkerCalls = new Map<number, PendingWorkerCall>();
+
+function rejectAllPendingWorkerCalls(err: Error) {
+  for (const [, pending] of pendingWorkerCalls) {
+    pending.reject(err);
+  }
+  pendingWorkerCalls.clear();
 }
 
-interface LiteRtConversation {
-  sendMessageStream: (text: string) => AsyncIterable<LiteRtChunk>;
-  close?: () => Promise<void>;
+function getOrCreateLlmWorker(): Worker {
+  if (typeof Worker === 'undefined') {
+    throw new Error('Browser ini tidak mendukung Web Worker untuk menjalankan AI lokal dengan aman.');
+  }
+  if (llmWorker) return llmWorker;
+
+  const worker = new Worker(ON_DEVICE_WORKER_URL, { type: 'module' });
+  worker.addEventListener('message', (event: MessageEvent) => {
+    const data = event.data as
+      | {
+          id?: number;
+          type?: string;
+          message?: string;
+          event?: HfProgressEvent;
+          result?: { text: string; modelId: OnDeviceModelId; backend?: string };
+          error?: string;
+        }
+      | undefined;
+    if (!data || typeof data.id !== 'number') return;
+
+    const pending = pendingWorkerCalls.get(data.id);
+    if (!pending) return;
+
+    if (data.type === 'status' && typeof data.message === 'string') {
+      pending.onStatus?.(data.message);
+      return;
+    }
+    if (data.type === 'progress' && data.event) {
+      pending.onLoadProgress?.(data.event);
+      return;
+    }
+    if (data.type === 'result' && data.result) {
+      pendingWorkerCalls.delete(data.id);
+      pending.resolve(data.result);
+      return;
+    }
+    if (data.type === 'unloaded') {
+      pendingWorkerCalls.delete(data.id);
+      pending.resolve({ text: '', modelId: 'qwen3-0.6b' });
+      return;
+    }
+    if (data.type === 'error') {
+      pendingWorkerCalls.delete(data.id);
+      pending.reject(new Error(data.error || 'Gagal menjalankan model AI lokal.'));
+    }
+  });
+
+  worker.addEventListener('error', (event) => {
+    const msg = event.message || 'Worker AI lokal mengalami kesalahan.';
+    if (llmWorker === worker) {
+      llmWorker = null;
+    }
+    try {
+      worker.terminate();
+    } catch {
+      // ignore terminate failure
+    }
+    rejectAllPendingWorkerCalls(new Error(msg));
+  });
+
+  llmWorker = worker;
+  return worker;
 }
 
-interface LiteRtEngine {
-  createConversation: (opts?: { systemMessage?: string }) => Promise<LiteRtConversation>;
-  close?: () => Promise<void>;
-}
-
-let cachedLiteRtEngine: LiteRtEngine | null = null;
-let cachedQwen3: {
-  tokenizer: Awaited<ReturnType<TransformersModule['AutoTokenizer']['from_pretrained']>>;
-  model: Awaited<ReturnType<TransformersModule['AutoModelForCausalLM']['from_pretrained']>>;
-} | null = null;
-
-// Dynamic CDN loader helper that bypasses Next.js bundler static analysis
-async function importRemoteEsm<T = Record<string, unknown>>(url: string): Promise<T> {
-  const loader = new Function('u', 'return import(u)') as (u: string) => Promise<T>;
-  return loader(url);
+/**
+ * Immediately terminates the on-device LLM Web Worker to abort inference and release RAM.
+ * Safe to call even when no inference is running.
+ */
+export function cancelOnDeviceAi(): void {
+  if (llmWorker) {
+    try {
+      llmWorker.terminate();
+    } catch {
+      // ignore terminate errors
+    }
+    llmWorker = null;
+  }
+  rejectAllPendingWorkerCalls(new DOMException('Proses AI lokal dibatalkan.', 'AbortError'));
 }
 
 async function downloadQwen3ToBrowserCache(params: {
@@ -381,15 +433,34 @@ export async function downloadModelToOpfs(params: {
 }
 
 export async function removeOnDeviceModel(id: OnDeviceModelId): Promise<void> {
-  if (id === 'qwen3-0.6b') {
-    if (cachedQwen3) {
+  // Always stop any running inference and free worker RAM before deleting cached weights
+  if (llmWorker) {
+    if (pendingWorkerCalls.size > 0) {
+      cancelOnDeviceAi();
+    } else {
       try {
-        await cachedQwen3.model.dispose?.();
+        const reqId = nextWorkerReqId++;
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, 1000);
+          pendingWorkerCalls.set(reqId, {
+            resolve: () => {
+              window.clearTimeout(timer);
+              resolve();
+            },
+            reject: () => {
+              window.clearTimeout(timer);
+              resolve();
+            },
+          });
+          llmWorker?.postMessage({ id: reqId, type: 'unload', modelId: id });
+        });
       } catch {
-        // ignore dispose errors
+        cancelOnDeviceAi();
       }
-      cachedQwen3 = null;
     }
+  }
+
+  if (id === 'qwen3-0.6b') {
     try {
       if (typeof caches !== 'undefined') {
         const cache = await caches.open(TRANSFORMERS_CACHE_NAME);
@@ -404,14 +475,6 @@ export async function removeOnDeviceModel(id: OnDeviceModelId): Promise<void> {
       // ignore cache cleanup failures
     }
   } else if (id === 'gemma-4-e2b') {
-    if (cachedLiteRtEngine) {
-      try {
-        await cachedLiteRtEngine.close?.();
-      } catch {
-        // ignore close errors
-      }
-      cachedLiteRtEngine = null;
-    }
     try {
       if (navigator.storage?.getDirectory) {
         const root = await navigator.storage.getDirectory();
@@ -427,113 +490,31 @@ export async function removeOnDeviceModel(id: OnDeviceModelId): Promise<void> {
 }
 
 /**
- * Runs a prompt through the active on-device model (Gemma 4 E2B via LiteRT-LM
- * or Qwen 3 0.6B via Transformers.js reading from `transformers-cache`).
+ * Runs a prompt through the active on-device model inside a dedicated module Web Worker
+ * so the main UI thread never freezes and cancelOnDeviceAi() always responds immediately.
  * Returns null if no model is active.
  */
 export async function generateWithOnDeviceAi(
   prompt: string,
   language: 'id' | 'en' | 'de' = 'id',
-  onLoadProgress?: (evt: HfProgressEvent) => void
-): Promise<{ text: string; modelId: OnDeviceModelId } | null> {
+  onLoadProgress?: (evt: HfProgressEvent) => void,
+  onStatus?: (message: string) => void
+): Promise<{ text: string; modelId: OnDeviceModelId; backend?: string } | null> {
   const installed = await getInstalledModels();
   const active = installed.find((m) => m.installed && m.active);
   if (!active) return null;
 
-  const sysHint =
-    language === 'de'
-      ? 'Du bist der NoLa-Assistent für eine Offline-Sprachtafel. Antworte kurz und klar auf Deutsch.'
-      : language === 'en'
-        ? 'You are the NoLa offline whiteboard assistant. Answer concisely and clearly.'
-        : 'Kamu asisten papan tulis bahasa NoLa (offline). Jawab singkat, jelas, dan langsung siap ditempel ke papan tulis.';
+  const worker = getOrCreateLlmWorker();
+  const reqId = nextWorkerReqId++;
 
-  if (active.id === 'gemma-4-e2b') {
-    if (!cachedLiteRtEngine) {
-      const fileHandle = await getModelOpfsFile(getOpfsFilename('gemma-4-e2b'), false);
-      const file = await fileHandle.getFile();
-      const mod = await importRemoteEsm<{
-        Engine: {
-          create: (opts: Record<string, unknown>) => Promise<LiteRtEngine>;
-        };
-      }>(LITERT_CDN_URL);
-      cachedLiteRtEngine = await mod.Engine.create({
-        model: file,
-        maxNumTokens: 2048,
-      });
-    }
-
-    const chat = await cachedLiteRtEngine.createConversation({
-      systemMessage: sysHint,
+  return new Promise((resolve, reject) => {
+    pendingWorkerCalls.set(reqId, { resolve, reject, onLoadProgress, onStatus });
+    worker.postMessage({
+      id: reqId,
+      type: 'generate',
+      modelId: active.id,
+      prompt,
+      language,
     });
-    try {
-      let output = '';
-      for await (const chunk of chat.sendMessageStream(prompt)) {
-        for (const item of chunk.content ?? []) {
-          if (item.type === 'text' && typeof item.text === 'string') {
-            output += item.text;
-          }
-        }
-      }
-      return { text: output.trim(), modelId: 'gemma-4-e2b' };
-    } finally {
-      await chat.close?.();
-    }
-  }
-
-  if (active.id === 'qwen3-0.6b') {
-    if (!cachedQwen3) {
-      const mod = await importRemoteEsm<TransformersModule>(TRANSFORMERS_CDN_URL);
-      // IMPORTANT (verified in Chromium 156): Transformers.js v4 throws if BOTH
-      // allowLocalModels and allowRemoteModels are false, even when all files are in
-      // `transformers-cache`. Keep allowRemoteModels=true; cached files resolve with 0 network calls.
-      mod.env.allowLocalModels = false;
-      mod.env.allowRemoteModels = true;
-      mod.env.useBrowserCache = true;
-      mod.env.cacheKey = TRANSFORMERS_CACHE_NAME;
-
-      const caps = await detectAiDeviceCapabilities();
-      const preferredDevice = caps.webGpu && caps.shaderF16 ? 'webgpu' : 'wasm';
-
-      const tokenizer = await mod.AutoTokenizer.from_pretrained(QWEN3_REPO_ID, {
-        progress_callback: onLoadProgress,
-      });
-      const model = await mod.AutoModelForCausalLM.from_pretrained(QWEN3_REPO_ID, {
-        dtype: 'q4f16',
-        device: preferredDevice,
-        progress_callback: onLoadProgress,
-      });
-      cachedQwen3 = { tokenizer, model };
-    }
-
-    const inputs = cachedQwen3.tokenizer.apply_chat_template(
-      [
-        { role: 'system', content: sysHint },
-        { role: 'user', content: prompt },
-      ],
-      {
-        tokenize: true,
-        add_generation_prompt: true,
-        enable_thinking: false,
-        return_dict: true,
-      }
-    );
-
-    const output = await cachedQwen3.model.generate({
-      ...inputs,
-      max_new_tokens: 160,
-      do_sample: true,
-      temperature: 0.4,
-      top_p: 0.9,
-      repetition_penalty: 1.1,
-    });
-
-    const decoded = cachedQwen3.tokenizer.decode(
-      output.slice(0, [inputs.input_ids.dims[1], null]),
-      { skip_special_tokens: true }
-    );
-    const cleaned = decoded.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-    return { text: cleaned, modelId: 'qwen3-0.6b' };
-  }
-
-  return null;
+  });
 }

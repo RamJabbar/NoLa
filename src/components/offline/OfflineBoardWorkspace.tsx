@@ -19,7 +19,6 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
   Square,
   Undo2,
   Users,
@@ -51,7 +50,11 @@ import {
   type OfflineVoiceState,
 } from '@/lib/offline/webrtc-hub';
 import { enqueueOfflineAction, flushOfflineSyncQueue, getPendingSyncCount } from '@/lib/offline/sync-queue';
-import { generateWithOnDeviceAi, getInstalledModels } from '@/lib/offline/on-device-ai';
+import {
+  cancelOnDeviceAi,
+  generateWithOnDeviceAi,
+  getInstalledModels,
+} from '@/lib/offline/on-device-ai';
 import type { BoardElement, LanguageCode } from '@/types';
 
 type DrawerTab = 'qr' | 'voice' | 'attendance' | 'quiz' | null;
@@ -694,6 +697,10 @@ export function OfflineBoardWorkspace({
       applyElementsChange([...elements, nextEl]);
       setPromptText('');
     } catch (err) {
+      if ((err as Error)?.name === 'AbortError') {
+        showToast('Proses AI lokal dibatalkan.');
+        return;
+      }
       const nextEl = buildQuickOfflineElement(prompt, language, elements.length);
       applyElementsChange([...elements, nextEl]);
       setPromptText('');
@@ -1536,14 +1543,25 @@ export function OfflineBoardWorkspace({
               }
               className="min-w-0 flex-1 bg-transparent px-1 text-xs font-medium text-[#0B1A33] outline-none placeholder:text-slate-400"
             />
-            <button
-              type="submit"
-              disabled={aiRunning || !promptText.trim()}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#165DFC] px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40"
-            >
-              {aiRunning ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : <Send className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">Kirim</span>
-            </button>
+            {aiRunning ? (
+              <button
+                type="button"
+                onClick={() => cancelOnDeviceAi()}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-700 hover:bg-red-100"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                <span>Batal</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!promptText.trim()}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#165DFC] px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Kirim</span>
+              </button>
+            )}
           </form>
         </div>
       )}

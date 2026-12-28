@@ -11,7 +11,7 @@
  * - Auth, classes, sessions, quizzes, attendance, AI APIs, Socket.IO
  */
 
-const CACHE_NAME = 'nola-offline-v21';
+const CACHE_NAME = 'nola-offline-v22';
 
 const PRECACHE_PAGES = [
   '/',
@@ -32,6 +32,7 @@ const PRECACHE_ASSETS = [
   '/data/langle.json',
   '/wasm/nola_dsp.wasm',
   '/workers/pronunciation-worker.js',
+  '/workers/on-device-llm-worker.js',
   '/worklets/pcm-capture-processor.js',
 ];
 

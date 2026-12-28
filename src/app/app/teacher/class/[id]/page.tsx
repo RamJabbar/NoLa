@@ -2168,9 +2168,9 @@ export default function TeacherClassStudioPage() {
           </div>
         )}
 
-        {/* Active Student Editor Pill (Top-Right on desktop, tucked cleanly below header on mobile) */}
+        {/* Active Student Editor Pill (Top-Right on desktop, cleanly below zoom toolbar on mobile) */}
         {activeEditorName && (
-          <div className="no-print absolute left-3 top-[4.25rem] z-30 inline-flex h-9 max-w-[calc(100vw-1.5rem)] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-bold text-amber-950 shadow-sm backdrop-blur-xs md:left-auto md:right-3 md:top-3">
+          <div className="no-print absolute left-1/2 top-[7.5rem] z-30 inline-flex h-8 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-bold text-amber-950 shadow-sm backdrop-blur-xs md:left-auto md:right-3 md:top-3 md:h-9 md:translate-x-0">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">Editor: {activeEditorName}</span>
             <button
