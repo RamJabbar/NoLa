@@ -786,73 +786,81 @@ export function OfflineBoardWorkspace({
         zoomControlsPositionClass="bottom-3 right-3"
       />
 
-      {/* Top-Left Mode Switcher Pill */}
-      <div className="no-print fixed left-3 top-3 z-40 flex max-w-[calc(100vw-8.5rem)] items-center gap-2 rounded-full border border-[#E5DFD5] bg-white/95 px-2.5 py-1.5 shadow-md backdrop-blur">
-        <Link
-          href={backHref}
-          aria-label="Kembali"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[#0B1A33] hover:bg-slate-200"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div className="min-w-0">
-          <p className="truncate text-xs font-extrabold leading-tight text-[#0B1A33]">
-            {displayName}
-            {studentNisn ? ` · ${studentNisn}` : ''}
-          </p>
-          <p className="flex items-center gap-1 text-[10px] font-bold text-amber-800">
-            <WifiOff className="h-2.5 w-2.5" />
-            WebRTC Offline · s/d {expiryLabel}
-          </p>
-        </div>
-        <Link
-          href={backHref}
-          title="Kembali ke Online Mode"
-          className={`hidden h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold sm:inline-flex ${
-            online
-              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-              : 'pointer-events-none bg-slate-100 text-slate-400'
-          }`}
-        >
-          <Wifi className="h-3 w-3" />
-          Online Mode
-        </Link>
-      </div>
-
-      {/* Top-Right Undo/Redo + Sync Queue */}
-      <div className="no-print fixed right-3 top-3 z-40 flex items-center gap-1.5 rounded-full border border-[#E5DFD5] bg-white/95 p-1 shadow-md backdrop-blur">
-        {editable && (
-          <>
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={historyPast.length === 0}
-              aria-label="Undo"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#0B1A33] hover:bg-slate-100 disabled:opacity-30"
-            >
-              <Undo2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleRedo}
-              disabled={historyFuture.length === 0}
-              aria-label="Redo"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#0B1A33] hover:bg-slate-100 disabled:opacity-30"
-            >
-              <Redo2 className="h-4 w-4" />
-            </button>
-          </>
-        )}
-        {isTeacher && (
-          <button
-            type="button"
-            onClick={() => void handleQueueBoardSave()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#FF6B1A] px-3 text-xs font-extrabold text-white shadow-xs hover:bg-[#E0530A]"
+      {/* Top Responsive Header Bar (single flex container so pills never collide on narrow phones) */}
+      <div className="no-print pointer-events-none fixed inset-x-2.5 top-2.5 z-40 flex items-center justify-between gap-2 sm:inset-x-3 sm:top-3">
+        {/* Left Mode Switcher Pill */}
+        <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2 rounded-full border border-[#E5DFD5] bg-white/95 px-2 py-1.5 shadow-md backdrop-blur sm:flex-none sm:px-2.5">
+          <Link
+            href={backHref}
+            aria-label="Kembali"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[#0B1A33] hover:bg-slate-200"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Simpan{pendingSync > 0 ? ` (${pendingSync})` : ''}
-          </button>
-        )}
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-extrabold leading-tight text-[#0B1A33]">
+              {displayName}
+              {studentNisn ? ` · ${studentNisn}` : ''}
+            </p>
+            <p className="flex items-center gap-1 truncate text-[10px] font-bold text-amber-800">
+              <WifiOff className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">Offline · {expiryLabel}</span>
+                <span className="hidden sm:inline">WebRTC Offline · s/d {expiryLabel}</span>
+              </span>
+            </p>
+          </div>
+          <Link
+            href={backHref}
+            title="Kembali ke Online Mode"
+            className={`hidden h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold sm:inline-flex ${
+              online
+                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                : 'pointer-events-none bg-slate-100 text-slate-400'
+            }`}
+          >
+            <Wifi className="h-3 w-3" />
+            Online Mode
+          </Link>
+        </div>
+
+        {/* Right Undo/Redo + Sync Queue */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-[#E5DFD5] bg-white/95 p-1 shadow-md backdrop-blur sm:gap-1.5">
+          {editable && (
+            <>
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={historyPast.length === 0}
+                aria-label="Undo"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#0B1A33] hover:bg-slate-100 disabled:opacity-30"
+              >
+                <Undo2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={historyFuture.length === 0}
+                aria-label="Redo"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#0B1A33] hover:bg-slate-100 disabled:opacity-30"
+              >
+                <Redo2 className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          {isTeacher && (
+            <button
+              type="button"
+              onClick={() => void handleQueueBoardSave()}
+              aria-label="Simpan"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#FF6B1A] px-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#E0530A] sm:px-3"
+            >
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden min-[400px]:inline">Simpan</span>
+              {pendingSync > 0 ? <span>({pendingSync})</span> : null}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Left Vertical Dock */}
@@ -993,7 +1001,7 @@ export function OfflineBoardWorkspace({
 
       {/* Side Drawer */}
       {drawerTab && (
-        <aside className="no-print fixed inset-x-3 bottom-20 top-16 z-30 flex flex-col overflow-hidden rounded-3xl border border-[#E5DFD5] bg-[#FFFCF7]/98 shadow-2xl backdrop-blur md:inset-x-auto md:bottom-3 md:left-[4.5rem] md:top-16 md:w-[350px]">
+        <aside className="no-print fixed inset-x-3 bottom-4 top-[4.5rem] z-50 flex flex-col overflow-hidden rounded-3xl border border-[#E5DFD5] bg-[#FFFCF7]/98 shadow-2xl backdrop-blur md:inset-x-auto md:bottom-3 md:left-[4.5rem] md:top-16 md:z-30 md:w-[350px]">
           <div className="flex items-center justify-between border-b border-[#E5DFD5] bg-white px-4 py-2.5">
             <h2 className="text-sm font-extrabold text-[#0B1A33]">
               {drawerTab === 'qr' && 'Pairing QR WebRTC (Hotspot)'}
@@ -1524,7 +1532,7 @@ export function OfflineBoardWorkspace({
               placeholder={
                 activeModelName
                   ? `Tanya ${activeModelName} (offline)...`
-                  : 'Tambah catatan / kosakata / tabel (instan)...'
+                  : 'Tambah catatan / kosakata...'
               }
               className="min-w-0 flex-1 bg-transparent px-1 text-xs font-medium text-[#0B1A33] outline-none placeholder:text-slate-400"
             />

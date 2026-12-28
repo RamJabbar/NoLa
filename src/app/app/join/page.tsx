@@ -221,20 +221,20 @@ function JoinClassForm() {
 
         {/* Class Code */}
         <div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="join-class-code"
-              className="block text-sm font-bold text-[var(--nola-ink)]"
+              className="whitespace-nowrap text-sm font-bold text-[var(--nola-ink)]"
             >
               {messages.auth.classCodeLabel}
             </label>
             <button
               type="button"
               onClick={() => setClassCode('NOLA26')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-0.5 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-primary)] hover:bg-[var(--nola-primary-soft)] hover:text-[var(--nola-primary-ink)]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--nola-border-strong)] bg-[var(--nola-surface-subtle)] px-2.5 py-0.5 text-xs font-bold text-[var(--nola-ink)] transition-colors hover:border-[var(--nola-primary)] hover:bg-[var(--nola-primary-soft)] hover:text-[var(--nola-primary-ink)]"
             >
               <span>{messages.common.demo}: NOLA26</span>
-              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
           </div>
           <input

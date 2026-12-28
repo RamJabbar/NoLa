@@ -2168,15 +2168,15 @@ export default function TeacherClassStudioPage() {
           </div>
         )}
 
-        {/* Active Student Editor Pill (Top-Right Floating) */}
+        {/* Active Student Editor Pill (Top-Right on desktop, tucked cleanly below header on mobile) */}
         {activeEditorName && (
-          <div className="no-print absolute right-3 top-3 z-30 inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-bold text-amber-950 shadow-sm backdrop-blur-xs">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Editor: {activeEditorName}</span>
+          <div className="no-print absolute left-3 top-[4.25rem] z-30 inline-flex h-9 max-w-[calc(100vw-1.5rem)] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-bold text-amber-950 shadow-sm backdrop-blur-xs md:left-auto md:right-3 md:top-3">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Editor: {activeEditorName}</span>
             <button
               type="button"
               onClick={() => revokeEditAccess(editLockStudentId ?? undefined)}
-              className="ml-1 underline hover:text-red-700"
+              className="ml-1 shrink-0 underline hover:text-red-700"
             >
               Cabut
             </button>
@@ -2223,7 +2223,7 @@ export default function TeacherClassStudioPage() {
           <aside
             ref={mobileDrawerAsideRef}
             aria-label="Panel Kontrol Kelas"
-            className="no-print nola-card fixed inset-x-3 top-16 bottom-20 z-40 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-16 md:bottom-3 md:w-[392px]"
+            className="no-print nola-card fixed inset-x-3 top-16 bottom-[4.5rem] z-50 flex flex-col overflow-hidden shadow-2xl md:inset-x-auto md:left-[4.5rem] md:top-16 md:bottom-3 md:z-40 md:w-[392px]"
           >
             {/* Drawer Header with Close */}
             <div className="flex items-center justify-between border-b border-[var(--nola-border)] bg-[var(--nola-surface-subtle)] px-2.5 py-2">
@@ -2450,9 +2450,9 @@ export default function TeacherClassStudioPage() {
                       Status Izin Edit Saat Ini
                     </span>
                     {editLockStudentId ? (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-2.5">
+                      <div className="flex flex-col gap-2.5 rounded-lg border border-emerald-300 bg-emerald-50 p-2.5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-emerald-950 truncate">
+                          <p className="truncate text-sm font-bold text-emerald-950">
                             {activeEditorName}
                           </p>
                           <p className="text-xs text-emerald-800">
@@ -2465,9 +2465,9 @@ export default function TeacherClassStudioPage() {
                             revokeEditAccess(editLockStudentId);
                             showToast('info', `Izin edit untuk ${activeEditorName} dicabut.`);
                           }}
-                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--nola-danger)] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-800"
+                          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg bg-[var(--nola-danger)] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-800"
                         >
-                          <ShieldOff className="h-3.5 w-3.5" /> Cabut Akses
+                          <ShieldOff className="h-3.5 w-3.5 shrink-0" /> Cabut Akses
                         </button>
                       </div>
                     ) : (
@@ -2491,17 +2491,17 @@ export default function TeacherClassStudioPage() {
                         {editRequests.map((req) => (
                           <li
                             key={req.studentId}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5"
+                            className="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-2.5 sm:flex-row sm:items-center sm:justify-between"
                           >
                             <div className="min-w-0">
-                              <p className="text-sm font-bold text-[var(--nola-ink)] truncate">
+                              <p className="truncate text-sm font-bold text-[var(--nola-ink)]">
                                 {req.nickname}
                               </p>
                               <p className="text-[11px] text-[var(--nola-ink-secondary)]">
                                 Meminta izin edit papan
                               </p>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex shrink-0 items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2511,15 +2511,16 @@ export default function TeacherClassStudioPage() {
                                     `Izin edit papan diberikan kepada ${req.nickname}.`
                                   );
                                 }}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--nola-primary)] px-2.5 py-1 text-xs font-bold text-white hover:bg-[var(--nola-primary-hover)]"
+                                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[var(--nola-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--nola-primary-hover)] sm:flex-none sm:px-2.5"
                               >
-                                Izinkan (1 siswa)
+                                <span className="sm:hidden">Izinkan</span>
+                                <span className="hidden sm:inline">Izinkan (1 siswa)</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => revokeEditAccess(req.studentId)}
                                 aria-label={`Tolak permintaan ${req.nickname}`}
-                                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[var(--nola-border-strong)] bg-white px-2 text-xs font-semibold text-[var(--nola-ink-secondary)] hover:bg-red-50 hover:text-[var(--nola-danger)]"
+                                className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-[var(--nola-border-strong)] bg-white px-2.5 text-xs font-semibold text-[var(--nola-ink-secondary)] hover:bg-red-50 hover:text-[var(--nola-danger)]"
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -2716,10 +2717,10 @@ export default function TeacherClassStudioPage() {
           <button
             type="button"
             onClick={() => setMobileAddSheetOpen(true)}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F172A] px-4 text-xs font-bold text-white shadow-sm transition-transform duration-150 active:scale-[0.97]"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0F172A] px-3 text-xs font-bold text-white shadow-sm transition-transform duration-150 active:scale-[0.97]"
           >
-            <Plus className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />
-            <span>Tambah Elemen</span>
+            <Plus className="h-4 w-4 shrink-0 text-[#FF6B1A]" aria-hidden="true" />
+            <span>Tambah</span>
           </button>
 
           <button

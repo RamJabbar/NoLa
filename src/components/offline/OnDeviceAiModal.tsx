@@ -87,8 +87,8 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-3xl border border-[#E5DFD5] bg-[#FFFCF7] p-5 shadow-2xl">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-4">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-[#E5DFD5] bg-[#FFFCF7] p-4 shadow-2xl sm:p-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-extrabold text-[#0B1A33]">
@@ -102,7 +102,7 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           >
             <X className="h-4 w-4" />
           </button>
