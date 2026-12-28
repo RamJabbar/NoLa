@@ -4,7 +4,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -28,7 +27,8 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/components/I18nProvider';
-import { ScrollReveal, useSlidingIndicator } from '@/components/MotionPrimitives';
+import { useSlidingIndicator } from '@/components/MotionPrimitives';
+import { useLandingGsap } from '@/components/LandingGsap';
 import { NolaLogo } from '@/components/NolaLogo';
 import { isSupportedLanguage, SUPPORTED_LANGUAGES } from '@/lib/i18n';
 
@@ -41,12 +41,13 @@ export default function HomePage() {
   const [boardTab, setBoardTab] = useState<'vocab' | 'sentence' | 'compare'>('vocab');
   const [quizChoice, setQuizChoice] = useState<number>(0);
   const [flippedLang, setFlippedLang] = useState<Record<string, boolean>>({});
-  const chartRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const sectionNavRef = useRef<HTMLDivElement>(null);
   const langNavRef = useRef<HTMLDivElement>(null);
   const scrollLockUntilRef = useRef(0);
   const lockedSectionRef = useRef<string | null>(null);
-  const [chartVisible, setChartVisible] = useState(false);
+
+  useLandingGsap(pageRef, lang);
 
   const HERO_NODES = {
     water: { en: 'Water Cycle', de: 'Wasserkreislauf' },
@@ -197,33 +198,6 @@ export default function HomePage() {
       window.removeEventListener('keydown', onKeyScroll);
       window.removeEventListener('scrollend', onScrollEnd);
     };
-  }, []);
-
-  useEffect(() => {
-    const el = chartRef.current;
-    if (!el) return;
-    if (
-      typeof window === 'undefined' ||
-      !('IntersectionObserver' in window) ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      setChartVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setChartVisible(true);
-            observer.disconnect();
-            break;
-          }
-        }
-      },
-      { threshold: 0.2 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
   }, []);
 
   const copy = {
@@ -679,7 +653,13 @@ export default function HomePage() {
   ];
 
   return (
-    <div id="top" className="nola-page-enter min-h-dvh overflow-x-clip text-[#0B1A33]">
+    <div id="top" ref={pageRef} className="min-h-dvh overflow-x-clip text-[#0B1A33]">
+      {/* GSAP Scroll Progress Bar */}
+      <div
+        aria-hidden="true"
+        data-gsap-progress
+        className="no-print pointer-events-none fixed left-0 top-0 z-50 h-[3px] w-full origin-left scale-x-0 bg-gradient-to-r from-[#FF6B1A] via-[#165DFC] to-[#FF6B1A]"
+      />
       {/* 1. DEDICATED LANDING NAVBAR (Intro links + Language + 1 Single Core App CTA) */}
       <header
         className={`no-print pointer-events-none sticky z-40 px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 ${
@@ -853,56 +833,53 @@ export default function HomePage() {
 
       <main>
         {/* 2. HERO */}
-        <section className="mx-auto max-w-6xl px-4 pb-14 pt-10 sm:px-8 sm:pt-14 lg:pb-20 lg:pt-16">
+        <section data-gsap-hero className="mx-auto max-w-6xl px-4 pb-14 pt-10 sm:px-8 sm:pt-14 lg:pb-20 lg:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_1fr]">
-            <div>
+            <div data-gsap-hero-text>
               <div
-                style={{ '--nola-delay': '0ms' } as CSSProperties}
-                className="nola-hero-stagger inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4A5568] shadow-xs"
+                data-gsap-hero-badge
+                className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4A5568] shadow-xs"
               >
                 <span className="h-2 w-2 rounded-full bg-[#FF6B1A]" />
                 {copy.badge}
               </div>
 
-              <h1 className="mt-6 font-sans text-5xl font-black leading-[0.98] tracking-tight sm:text-6xl lg:text-[4.5rem]">
-                <span
-                  style={{ '--nola-delay': '60ms' } as CSSProperties}
-                  className="nola-hero-stagger block text-[#0B1A33]"
-                >
-                  Bicara.
+              <h1 className="mt-6 font-sans text-5xl font-black leading-[1.02] tracking-tight sm:text-6xl lg:text-[4.5rem]">
+                <span className="block overflow-hidden pb-1">
+                  <span data-gsap-hero-word className="block text-[#0B1A33] will-change-transform">
+                    Bicara.
+                  </span>
                 </span>
-                <span
-                  style={{ '--nola-delay': '130ms' } as CSSProperties}
-                  className="nola-hero-stagger block text-[#FF6B1A]"
-                >
-                  Speak.
+                <span className="block overflow-hidden pb-1">
+                  <span data-gsap-hero-word className="block text-[#FF6B1A] will-change-transform">
+                    Speak.
+                  </span>
                 </span>
-                <span
-                  style={{ '--nola-delay': '200ms' } as CSSProperties}
-                  className="nola-hero-stagger block text-[#165DFC]"
-                >
-                  Sprich.
+                <span className="block overflow-hidden pb-1">
+                  <span data-gsap-hero-word className="block text-[#165DFC] will-change-transform">
+                    Sprich.
+                  </span>
                 </span>
               </h1>
 
               <p
-                style={{ '--nola-delay': '260ms' } as CSSProperties}
-                className="nola-hero-stagger mt-4 font-serif text-2xl italic text-[#0B1A33]/90 sm:text-3xl"
+                data-gsap-hero-copy
+                className="mt-4 font-serif text-2xl italic text-[#0B1A33]/90 sm:text-3xl"
               >
                 {copy.heroAccent}
               </p>
 
               <p
-                style={{ '--nola-delay': '320ms' } as CSSProperties}
-                className="nola-hero-stagger mt-4 max-w-lg text-base leading-relaxed text-[#4A5568] sm:text-lg"
+                data-gsap-hero-copy
+                className="mt-4 max-w-lg text-base leading-relaxed text-[#4A5568] sm:text-lg"
               >
                 {m.landing.heroSubtitle}
               </p>
 
               {/* Single Primary Action to Core App + Quiet Section Anchor */}
               <div
-                style={{ '--nola-delay': '380ms' } as CSSProperties}
-                className="nola-hero-stagger mt-8 flex flex-wrap items-center gap-5"
+                data-gsap-hero-copy
+                className="mt-8 flex flex-wrap items-center gap-5"
               >
                 <Link
                   href="/app"
@@ -921,20 +898,21 @@ export default function HomePage() {
               </div>
 
               <p
-                style={{ '--nola-delay': '430ms' } as CSSProperties}
-                className="nola-hero-stagger mt-5 text-xs font-medium text-[#64748B]"
+                data-gsap-hero-copy
+                className="mt-5 text-xs font-medium text-[#64748B]"
               >
                 {copy.microNote}
               </p>
             </div>
 
             {/* Hero Visual Showcase — Zero Overlap, Fully Interactive */}
-            <div className="relative mx-auto w-full max-w-[540px]">
+            <div data-gsap-hero-stage className="relative mx-auto w-full max-w-[540px] will-change-transform">
               <div className="relative overflow-hidden rounded-[2rem] bg-[#165DFC] p-5 text-white shadow-[0_24px_60px_rgba(22,93,252,0.28)] sm:p-6">
                 {/* Ambient floating glow orb inside stage */}
                 <div
                   aria-hidden="true"
-                  className="nola-float-slow pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FF6B1A]/25 blur-2xl"
+                  data-gsap-orb
+                  className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FF6B1A]/25 blur-2xl"
                 />
 
                 {/* Stage Top Header + Floating Sparkles Icon safely inside bounds */}
@@ -943,7 +921,10 @@ export default function HomePage() {
                     <Sparkles className="h-3.5 w-3.5 text-[#FFD1B3]" />
                     {copy.heroHint}
                   </span>
-                  <span className="nola-float flex h-10 w-10 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-md">
+                  <span
+                    data-gsap-spark
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FF6B1A] text-white shadow-md"
+                  >
                     <Sparkles className="h-5 w-5" />
                   </span>
                 </div>
@@ -980,6 +961,7 @@ export default function HomePage() {
                         <button
                           key={node.id}
                           type="button"
+                          data-gsap-hero-node
                           onClick={() => setActiveNode(node.id)}
                           className={`flex min-w-0 items-center rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-tight transition-all duration-200 sm:px-3 sm:text-xs ${
                             active
@@ -995,6 +977,7 @@ export default function HomePage() {
 
                     <button
                       type="button"
+                      data-gsap-hero-node
                       onClick={() => setActiveNode('water')}
                       className={`mx-auto rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 min-[420px]:col-span-2 ${
                         activeNode === 'water'
@@ -1005,7 +988,7 @@ export default function HomePage() {
                       Water Cycle
                     </button>
 
-                    <div className="inline-flex min-w-0 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold leading-tight text-[#165DFC] transition-all duration-200">
+                    <div data-gsap-hero-node className="inline-flex min-w-0 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold leading-tight text-[#165DFC] transition-all duration-200">
                       <span className="shrink-0 rounded bg-[#165DFC] px-1 py-0.5 text-[9px] text-white">
                         DE
                       </span>
@@ -1014,6 +997,7 @@ export default function HomePage() {
 
                     <button
                       type="button"
+                      data-gsap-hero-node
                       onClick={() => setActiveNode('precip')}
                       className={`flex items-center rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-tight transition-all duration-200 sm:px-3 sm:text-xs ${
                         activeNode === 'precip'
@@ -1047,7 +1031,7 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border-4 border-[#0B1A33] bg-white p-3.5 text-[#0B1A33] shadow-2xl transition-transform duration-300 hover:-translate-y-1">
+                  <div data-gsap-hero-quiz className="rounded-2xl border-4 border-[#0B1A33] bg-white p-3.5 text-[#0B1A33] shadow-2xl">
                     <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
                       <span>{copy.quizHeader}</span>
                       <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[#FF6B1A]">
@@ -1108,22 +1092,37 @@ export default function HomePage() {
 
         {/* 4. STATS */}
         <section className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-          <ScrollReveal>
-            <div className="nola-card grid grid-cols-2 divide-y divide-[#E7DFD3]/70 bg-white/95 p-6 backdrop-blur-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0 sm:p-8">
-              {copy.stats.map((st) => (
-                <div key={st.title} className="px-2 py-2 sm:px-5 sm:py-0">
-                  <p className={`font-sans text-4xl font-black sm:text-5xl ${st.color}`}>{st.val}</p>
+          <div
+            data-gsap-stats
+            className="nola-card grid grid-cols-2 divide-y divide-[#E7DFD3]/70 bg-white/95 p-6 backdrop-blur-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0 sm:p-8"
+          >
+            {copy.stats.map((st, idx) => {
+              const numericTarget = st.val.startsWith('<') ? 1 : Number(st.val);
+              const prefix = st.val.startsWith('<') ? '<' : '';
+              return (
+                <div key={st.title} data-gsap-stat-item className="px-2 py-2 sm:px-5 sm:py-0">
+                  <p
+                    className={`font-sans text-4xl font-black sm:text-5xl ${st.color}`}
+                    {...(idx === 0 || idx === 1
+                      ? {
+                          'data-gsap-count': String(numericTarget),
+                          'data-prefix': prefix,
+                        }
+                      : {})}
+                  >
+                    {st.val}
+                  </p>
                   <p className="mt-1.5 text-sm font-bold text-[#0B1A33]">{st.title}</p>
                   <p className="text-xs text-[#64748B]">{st.sub}</p>
                 </div>
-              ))}
-            </div>
-          </ScrollReveal>
+              );
+            })}
+          </div>
         </section>
 
         {/* 5. 01 CARA KERJA */}
         <section id="cara-kerja" className="mx-auto max-w-6xl px-4 py-12 sm:px-8 lg:py-16">
-          <ScrollReveal>
+          <div data-gsap-heading>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
               {copy.s01Tag}
             </p>
@@ -1133,9 +1132,9 @@ export default function HomePage() {
                 {copy.s01TitleItalic}
               </span>
             </h2>
-          </ScrollReveal>
+          </div>
 
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-gsap-steps className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 icon: Mic,
@@ -1143,7 +1142,6 @@ export default function HomePage() {
                 desc: copy.s01Steps[0].desc,
                 iconColor: 'text-[#FF6B1A]',
                 bgHover: 'group-hover:bg-[#FFF3EB]',
-                delay: 0,
               },
               {
                 icon: Sparkles,
@@ -1151,7 +1149,6 @@ export default function HomePage() {
                 desc: copy.s01Steps[1].desc,
                 iconColor: 'text-[#165DFC]',
                 bgHover: 'group-hover:bg-[#EEF4FF]',
-                delay: 80,
               },
               {
                 icon: QrCode,
@@ -1159,7 +1156,6 @@ export default function HomePage() {
                 desc: copy.s01Steps[2].desc,
                 iconColor: 'text-[#0B1A33]',
                 bgHover: 'group-hover:bg-[#EEF4FF]',
-                delay: 160,
               },
               {
                 icon: Award,
@@ -1167,10 +1163,9 @@ export default function HomePage() {
                 desc: copy.s01Steps[3].desc,
                 iconColor: 'text-[#FF6B1A]',
                 bgHover: 'group-hover:bg-[#FFF3EB]',
-                delay: 240,
               },
-            ].map(({ icon: Icon, title, desc, iconColor, bgHover, delay }) => (
-              <ScrollReveal key={title} delay={delay} className="h-full">
+            ].map(({ icon: Icon, title, desc, iconColor, bgHover }) => (
+              <div key={title} data-gsap-step className="h-full">
                 <div
                   className="nola-tilt-scene h-full"
                   onPointerMove={handleCardPointerMove}
@@ -1198,27 +1193,32 @@ export default function HomePage() {
                     </div>
                   </div>
                 </div>
-              </ScrollReveal>
+              </div>
             ))}
           </div>
         </section>
 
         {/* 6. 02 PAPAN */}
         <section id="papan" className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
-          <ScrollReveal>
-            <div className="rounded-[2.25rem] bg-[#165DFC] px-6 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.22)] sm:px-12 sm:py-16">
-              <p className="text-xs font-bold uppercase tracking-widest text-blue-200">
-                {copy.s02Tag}
-              </p>
-              <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                {copy.s02TitleLead}{' '}
-                <span className="font-serif font-normal italic">{copy.s02TitleItalic}</span>
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm text-blue-100 sm:text-base">
-                {copy.s02Desc}
-              </p>
+          <div
+            data-gsap-board-showcase
+            className="rounded-[2.25rem] bg-[#165DFC] px-6 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.22)] sm:px-12 sm:py-16"
+          >
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-200">
+              {copy.s02Tag}
+            </p>
+            <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+              {copy.s02TitleLead}{' '}
+              <span className="font-serif font-normal italic">{copy.s02TitleItalic}</span>
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm text-blue-100 sm:text-base">
+              {copy.s02Desc}
+            </p>
 
-              <div className="mt-8 min-w-0 overflow-hidden rounded-2xl bg-white p-4 text-[#0B1A33] shadow-2xl sm:p-6">
+            <div
+              data-gsap-board-inner
+              className="mt-8 min-w-0 overflow-hidden rounded-2xl bg-white p-4 text-[#0B1A33] shadow-2xl sm:p-6"
+            >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <NolaLogo />
                   <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
@@ -1340,12 +1340,11 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
-          </ScrollReveal>
         </section>
 
         {/* 7. 03 FITUR */}
         <section id="fitur" className="mx-auto max-w-6xl px-4 py-14 sm:px-8 lg:py-20">
-          <ScrollReveal>
+          <div data-gsap-heading>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
               {copy.s03Tag}
             </p>
@@ -1353,10 +1352,11 @@ export default function HomePage() {
               {copy.s03TitleLead}{' '}
               <span className="font-serif font-normal italic">{copy.s03TitleItalic}</span>
             </h2>
-          </ScrollReveal>
+          </div>
 
-          <div className="mt-10 grid gap-5 lg:grid-cols-6">
+          <div data-gsap-bento className="mt-10 grid gap-5 lg:grid-cols-6">
             <div
+              data-gsap-bento-card
               className="nola-tilt-scene h-full lg:col-span-3"
               data-tilt-power="8"
               onPointerMove={handleCardPointerMove}
@@ -1382,6 +1382,7 @@ export default function HomePage() {
             </div>
 
             <div
+              data-gsap-bento-card
               className="nola-tilt-scene h-full lg:col-span-3"
               data-tilt-power="5"
               onPointerMove={handleCardPointerMove}
@@ -1407,6 +1408,7 @@ export default function HomePage() {
             </div>
 
             <div
+              data-gsap-bento-card
               className="nola-tilt-scene h-full lg:col-span-2"
               data-tilt-power="6"
               onPointerMove={handleCardPointerMove}
@@ -1432,6 +1434,7 @@ export default function HomePage() {
             </div>
 
             <div
+              data-gsap-bento-card
               className="nola-tilt-scene h-full lg:col-span-2"
               data-tilt-power="6"
               onPointerMove={handleCardPointerMove}
@@ -1455,6 +1458,7 @@ export default function HomePage() {
             </div>
 
             <div
+              data-gsap-bento-card
               className="nola-tilt-scene h-full lg:col-span-2"
               data-tilt-power="6"
               onPointerMove={handleCardPointerMove}
@@ -1483,7 +1487,7 @@ export default function HomePage() {
 
         {/* 8. 04 DUA MODE */}
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
-          <ScrollReveal>
+          <div data-gsap-heading>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
               {copy.s04Tag}
             </p>
@@ -1491,10 +1495,10 @@ export default function HomePage() {
               {copy.s04TitleLead}{' '}
               <span className="font-serif font-normal italic">{copy.s04TitleItalic}</span>
             </h2>
-          </ScrollReveal>
+          </div>
 
-          <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <ScrollReveal delay={0} className="h-full">
+          <div data-gsap-modes className="mt-10 grid gap-6 lg:grid-cols-2">
+            <div data-gsap-mode="left" className="h-full">
               <div
                 className="nola-tilt-scene h-full"
                 data-tilt-power="4.5"
@@ -1526,9 +1530,9 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
-            </ScrollReveal>
+            </div>
 
-            <ScrollReveal delay={100} className="h-full">
+            <div data-gsap-mode="right" className="h-full">
               <div
                 className="nola-tilt-scene h-full"
                 data-tilt-power="4.5"
@@ -1560,14 +1564,16 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
-            </ScrollReveal>
+            </div>
           </div>
         </section>
 
         {/* 9. 05 TIGA BAHASA (3D Flip Cards) */}
         <section id="bahasa" className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
-          <ScrollReveal>
-            <div className="rounded-[2.25rem] bg-[#0B1A33] px-6 py-12 text-white shadow-xl sm:px-12 sm:py-16">
+          <div
+            data-gsap-lang-stage
+            className="rounded-[2.25rem] bg-[#0B1A33] px-6 py-12 text-white shadow-xl sm:px-12 sm:py-16"
+          >
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-[#FF6B1A]">
@@ -1642,6 +1648,7 @@ export default function HomePage() {
                   return (
                     <div
                       key={card.key}
+                      data-gsap-flip-slot
                       className="nola-flip-scene h-full cursor-pointer select-none"
                       onPointerMove={handleCardPointerMove}
                       onPointerLeave={handleCardPointerLeave}
@@ -1732,57 +1739,59 @@ export default function HomePage() {
                 })}
               </div>
             </div>
-          </ScrollReveal>
         </section>
 
         {/* 10. 06 PROGRES */}
         <section id="progres" className="mx-auto max-w-6xl px-4 py-14 sm:px-8 lg:py-20">
           <div className="grid items-center gap-10 lg:grid-cols-2">
-            <ScrollReveal>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
-                  {copy.s06Tag}
-                </p>
-                <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                  {copy.s06TitleLead}{' '}
-                  <span className="font-serif font-normal italic">{copy.s06TitleItalic}</span>
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#4A5568]">
-                  {copy.s06Desc}
-                </p>
-                <div className="mt-6 space-y-2.5 text-sm font-semibold text-[#0B1A33]">
-                  {copy.s06Bullets.map((bullet) => (
-                    <p key={bullet} className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
-                      {bullet}
-                    </p>
-                  ))}
-                </div>
+            <div data-gsap-heading>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
+                {copy.s06Tag}
+              </p>
+              <h2 className="mt-2 font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+                {copy.s06TitleLead}{' '}
+                <span className="font-serif font-normal italic">{copy.s06TitleItalic}</span>
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[#4A5568]">
+                {copy.s06Desc}
+              </p>
+              <div className="mt-6 space-y-2.5 text-sm font-semibold text-[#0B1A33]">
+                {copy.s06Bullets.map((bullet) => (
+                  <p key={bullet} className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-[#165DFC]" />
+                    {bullet}
+                  </p>
+                ))}
               </div>
-            </ScrollReveal>
+            </div>
 
-            <div ref={chartRef} className="nola-card p-6">
-              <div
-                data-visible={chartVisible ? 'true' : 'false'}
-                className="nola-reveal flex items-center justify-between border-b border-slate-100 pb-4"
-              >
+            <div data-gsap-progress-card className="nola-card p-6">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <span className="text-sm font-bold text-[#0B1A33]">{copy.s06CardTitle}</span>
                 <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#165DFC]">
                   {copy.s06ActiveStudents}
                 </span>
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3">
-                {copy.s06Stats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    data-visible={chartVisible ? 'true' : 'false'}
-                    style={{ '--nola-delay': `${stat.delay}ms` } as CSSProperties}
-                    className="nola-reveal rounded-xl bg-[#FBF6EE] p-3.5"
-                  >
-                    <p className="text-[11px] font-medium text-slate-500">{stat.label}</p>
-                    <p className={`text-xl font-black ${stat.color}`}>{stat.value}</p>
-                  </div>
-                ))}
+                {copy.s06Stats.map((stat) => {
+                  const hasPercent = stat.value.endsWith('%');
+                  const num = Number(stat.value.replace(/[^0-9]/g, ''));
+                  return (
+                    <div
+                      key={stat.label}
+                      className="rounded-xl bg-[#FBF6EE] p-3.5"
+                    >
+                      <p className="text-[11px] font-medium text-slate-500">{stat.label}</p>
+                      <p
+                        className={`text-xl font-black ${stat.color}`}
+                        data-gsap-count={String(num)}
+                        data-suffix={hasPercent ? '%' : ''}
+                      >
+                        {stat.value}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
               <div className="mt-5 flex h-32 items-end gap-2 rounded-xl bg-[#F8FAFC] px-4 pb-3 pt-6">
                 {[48, 62, 58, 76, 72, 84, 88].map((h, idx) => (
@@ -1794,15 +1803,10 @@ export default function HomePage() {
                       {h}%
                     </span>
                     <div
-                      data-visible={chartVisible ? 'true' : 'false'}
-                      style={
-                        {
-                          height: `${h}%`,
-                          '--nola-delay': `${300 + idx * 75}ms`,
-                        } as CSSProperties
-                      }
+                      data-gsap-bar
+                      style={{ height: `${h}%` }}
                       title={`${copy.s06WeekPrefix} ${idx + 1}: ${h}%`}
-                      className={`nola-bar-rise w-full rounded-t-md transition-opacity group-hover:opacity-85 ${
+                      className={`w-full origin-bottom rounded-t-md transition-opacity group-hover:opacity-85 ${
                         idx === 6 ? 'bg-[#FF6B1A]' : 'bg-[#165DFC]'
                       }`}
                     />
@@ -1815,7 +1819,7 @@ export default function HomePage() {
 
         {/* 11. 07 INKLUSIF DAN PRIVAT */}
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
-          <ScrollReveal>
+          <div data-gsap-heading>
             <p className="text-xs font-bold uppercase tracking-widest text-[#165DFC]">
               {copy.s07Tag}
             </p>
@@ -1823,59 +1827,61 @@ export default function HomePage() {
               {copy.s07TitleLead}{' '}
               <span className="font-serif font-normal italic">{copy.s07TitleItalic}</span>
             </h2>
-          </ScrollReveal>
+          </div>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-gsap-trust className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: ShieldCheck, color: 'text-[#165DFC]', ...copy.s07Cards[0], delay: 0 },
-              { icon: Lock, color: 'text-[#FF6B1A]', ...copy.s07Cards[1], delay: 70 },
-              { icon: BookOpen, color: 'text-[#165DFC]', ...copy.s07Cards[2], delay: 140 },
-              { icon: Mic, color: 'text-[#FF6B1A]', ...copy.s07Cards[3], delay: 210 },
-            ].map(({ icon: Icon, color, title, desc, delay }) => (
-              <ScrollReveal key={title} delay={delay}>
-                <div className="nola-card-interactive h-full p-5 sm:p-6">
-                  <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FBF6EE]">
-                    <Icon className={`h-5 w-5 ${color}`} />
-                  </div>
-                  <h3 className="mt-3.5 text-base font-bold text-[#0B1A33]">{title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#4A5568]">{desc}</p>
+              { icon: ShieldCheck, color: 'text-[#165DFC]', ...copy.s07Cards[0] },
+              { icon: Lock, color: 'text-[#FF6B1A]', ...copy.s07Cards[1] },
+              { icon: BookOpen, color: 'text-[#165DFC]', ...copy.s07Cards[2] },
+              { icon: Mic, color: 'text-[#FF6B1A]', ...copy.s07Cards[3] },
+            ].map(({ icon: Icon, color, title, desc }) => (
+              <div key={title} data-gsap-trust-card className="nola-card-interactive h-full p-5 sm:p-6">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FBF6EE]">
+                  <Icon className={`h-5 w-5 ${color}`} />
                 </div>
-              </ScrollReveal>
+                <h3 className="mt-3.5 text-base font-bold text-[#0B1A33]">{title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#4A5568]">{desc}</p>
+              </div>
             ))}
           </div>
         </section>
 
         {/* 12. 08 CTA (Single Clear Entry to Core App) */}
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
-          <ScrollReveal>
-            <div className="flex flex-col items-center justify-between gap-8 rounded-[2.25rem] bg-[#165DFC] px-8 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.25)] lg:flex-row lg:px-14">
-              <div className="max-w-xl">
-                <h2 className="font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                  {copy.s08TitleLead}{' '}
-                  <span className="font-serif font-normal italic">{copy.s08TitleItalic}</span>
-                </h2>
-                <p className="mt-3 text-sm text-blue-100 sm:text-base">
-                  {copy.s08Desc}
-                </p>
-                <div className="mt-7">
-                  <Link
-                    href="/app"
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-[#165DFC] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:shadow-lg"
-                  >
-                    <span>{m.landing.openApp}</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="flex flex-col items-center rounded-2xl bg-white p-5 text-[#0B1A33] shadow-2xl">
-                <QrCode className="h-28 w-28 text-[#0B1A33]" strokeWidth={1.5} />
-                <span className="mt-2 rounded-full bg-[#FBF6EE] px-3 py-1 text-xs font-black tracking-widest text-[#0B1A33]">
-                  NOLA26
-                </span>
+          <div
+            data-gsap-cta
+            className="flex flex-col items-center justify-between gap-8 rounded-[2.25rem] bg-[#165DFC] px-8 py-12 text-white shadow-[0_24px_60px_rgba(22,93,252,0.25)] lg:flex-row lg:px-14"
+          >
+            <div className="max-w-xl">
+              <h2 className="font-sans text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+                {copy.s08TitleLead}{' '}
+                <span className="font-serif font-normal italic">{copy.s08TitleItalic}</span>
+              </h2>
+              <p className="mt-3 text-sm text-blue-100 sm:text-base">
+                {copy.s08Desc}
+              </p>
+              <div className="mt-7">
+                <Link
+                  href="/app"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-[#165DFC] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:shadow-lg"
+                >
+                  <span>{m.landing.openApp}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </div>
-          </ScrollReveal>
+
+            <div
+              data-gsap-qr
+              className="flex flex-col items-center rounded-2xl bg-white p-5 text-[#0B1A33] shadow-2xl"
+            >
+              <QrCode className="h-28 w-28 text-[#0B1A33]" strokeWidth={1.5} />
+              <span className="mt-2 rounded-full bg-[#FBF6EE] px-3 py-1 text-xs font-black tracking-widest text-[#0B1A33]">
+                NOLA26
+              </span>
+            </div>
+          </div>
         </section>
       </main>
 
@@ -1935,7 +1941,10 @@ export default function HomePage() {
             </div>
           </div>
 
-          <p className="mt-12 select-none text-center font-sans text-3xl font-black tracking-tight text-white/10 sm:text-6xl">
+          <p
+            data-gsap-watermark
+            className="mt-12 select-none text-center font-sans text-3xl font-black tracking-tight text-white/10 will-change-transform sm:text-6xl"
+          >
             Bicara. Speak. Sprich.
           </p>
 
