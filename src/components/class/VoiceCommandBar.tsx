@@ -760,7 +760,13 @@ export function VoiceCommandBar({
             onChange={(e) => setCommandText(e.target.value)}
             disabled={disabled || processing}
             aria-label={messages.whiteboard.voiceButton}
-            placeholder={messages.whiteboard.voiceHint}
+            placeholder={
+              mode === 'local'
+                ? activeLocalModelName
+                  ? `Tanya ${activeLocalModelName}...`
+                  : 'Tanya AI lokal...'
+                : messages.whiteboard.voiceHint
+            }
             className="h-10 w-full min-w-0 rounded-xl bg-transparent px-2 text-sm text-[#0B1A33] placeholder:text-[#64748B] focus:outline-none disabled:opacity-60 sm:px-3"
           />
         </div>

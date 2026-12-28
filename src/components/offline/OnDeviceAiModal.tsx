@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, Cpu, Download, HardDrive, Trash2, X } from 'lucide-react';
 import type { AiModelRecord } from '@/lib/offline/db';
 import {
@@ -41,7 +42,13 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
     }
   }, [open]);
 
-  if (!open) return null;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!open || !mounted) return null;
 
   const startDownload = async (id: OnDeviceModelId) => {
     setError(null);
@@ -86,7 +93,7 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
     onChange?.();
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-4">
       <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-[#E5DFD5] bg-[#FFFCF7] p-4 shadow-2xl sm:p-5">
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -260,6 +267,7 @@ export function OnDeviceAiModal({ open, onClose, onChange }: OnDeviceAiModalProp
           Model berjalan di <strong>Web Worker</strong> terpisah agar tampilan tetap responsif &amp; bisa dibatalkan. Tanpa download model pun, papan tetap mendukung <strong>parser lokal instan</strong> dan <strong>AI ADK (online)</strong>.
         </p>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
